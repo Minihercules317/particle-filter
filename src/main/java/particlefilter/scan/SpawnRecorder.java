@@ -108,7 +108,7 @@ final class SpawnRecorder {
         Scan s = scan;
         if (s == null) return;
         double distSq = s.center.distanceToSqr(x, y, z);
-        if (distSq > s.radiusSq) return;
+        if (!(distSq <= s.radiusSq)) return; // also skips a NaN position, which compares false either way
         synchronized (this) {
             if (scan != s) return; // stopped or replaced while waiting for the lock
             Entry e = entries.computeIfAbsent(particle, k -> new Entry());

@@ -47,4 +47,13 @@ class SpawnRecorderTest {
         recorder.record("b", true, 0, 0, 0, false);
         assertEquals(1, recorder.collect().size());
     }
+
+    @Test
+    void spawnAtANaNPositionIsSkipped() {
+        SpawnRecorder recorder = new SpawnRecorder();
+        recorder.start(Vec3.ZERO, 2);
+        recorder.record("a", true, Double.NaN, 0, 0, false);
+        recorder.record("b", true, 0, Double.NaN, 0, true);
+        assertTrue(recorder.collect().isEmpty(), "a NaN spawn was recorded");
+    }
 }
