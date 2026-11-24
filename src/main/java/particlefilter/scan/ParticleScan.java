@@ -13,6 +13,7 @@ import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.ParticleKey;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -327,16 +328,17 @@ public final class ParticleScan {
     }
 
     /**
-     * Names of the rules hiding [particle] around [spawns] right now: "Everywhere" and zone names. Rules for groups it
-     * belongs to count too, such as the particle from any block or a mod's particles ({@link FilterRules#entryMatches}).
+     * Names of the rules hiding [particle] at the blocks it spawned at, [spawnBlocks], right now: "Everywhere" and the
+     * names of zones holding one of them. Rules for groups it belongs to count too, such as the particle from any block
+     * or a mod's particles ({@link FilterRules#entryMatches}).
      */
-    public static List<String> hiddenBy(String particle, AABB spawns) {
+    public static List<String> hiddenBy(String particle, Collection<BlockPos> spawnBlocks) {
         List<String> by = new ArrayList<>();
         if (anyMatches(PfConfig.hiddenParticles(), particle)) {
             by.add(Component.translatable("particlefilter.scan.col_everywhere").getString());
         }
         for (Zone zone : PfConfig.zonesHere()) {
-            if (anyMatches(zone.particles, particle) && zone.box().intersects(spawns.inflate(0.5))) by.add("\"" + zone.name + "\"");
+            if (anyMatches(zone.particles, particle) && zone.containsAny(spawnBlocks)) by.add("\"" + zone.name + "\"");
         }
         return by;
     }

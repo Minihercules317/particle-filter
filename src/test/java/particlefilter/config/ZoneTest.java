@@ -195,4 +195,16 @@ class ZoneTest {
         assertEquals(Zone.MAX_SIZE, zone.height);
         assertEquals(Zone.MIN_SIZE, zone.length);
     }
+
+    @Test
+    void zoneBetweenSpawnsContainsNoneOfThem() {
+        // Scan's "Hidden by" names a zone only if a spawn was in it, not if it just sits between two spawns.
+        Zone zone = new Zone();
+        zone.setBox(5, 0, 0, 2, 2, 2);
+        List<BlockPos> spawns = List.of(new BlockPos(0, 0, 0), new BlockPos(12, 1, 1));
+
+        assertFalse(zone.containsAny(spawns));
+        assertTrue(zone.containsAny(List.of(new BlockPos(0, 0, 0), new BlockPos(6, 1, 1))));
+        assertFalse(zone.containsAny(List.of()));
+    }
 }

@@ -76,6 +76,12 @@ public final class Zone {
         return contains(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
+    /** True if any of [blocks] is inside the zone. */
+    public boolean containsAny(Iterable<BlockPos> blocks) {
+        for (BlockPos block : blocks) if (contains(block)) return true;
+        return false;
+    }
+
     /** True if the two boxes share any space, face, edge or corner, so their outlines can meet. */
     public boolean touches(Zone o) {
         return minX() <= o.minX() + o.width && o.minX() <= minX() + width

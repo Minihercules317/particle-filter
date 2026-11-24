@@ -570,7 +570,7 @@ public class ScanPage extends Page {
         if (result.hiddenCount() == 0) return tip.append(Component.translatable("particlefilter.scan.row_appeared", appeared, where));
         tip.append(result.allHidden() ? Component.translatable("particlefilter.scan.row_hidden", result.count(), where)
             : Component.translatable("particlefilter.scan.row_mixed", appeared, result.hiddenCount(), where));
-        List<String> by = ParticleScan.hiddenBy(particle, result.spawns());
+        List<String> by = ParticleScan.hiddenBy(particle, result.spawnBlocks().keySet());
         String rules = by.isEmpty() ? Component.translatable("particlefilter.scan.hidden_by_changed").getString() : String.join(", ", by);
         return tip.append("\n").append(Component.translatable("particlefilter.scan.hidden_by", rules));
     }
