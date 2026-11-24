@@ -586,6 +586,15 @@ public final class PfConfig {
         return data.hiddenParticles.contains(particle);
     }
 
+    /**
+     * A switched-on everywhere entry other than [entry] that covers it ("*@#c:ores" for "*@minecraft:iron_ore"), whatever
+     * Active rules is set to; null if none.
+     */
+    public static String everywhereRuleCovering(String entry, ParticlePattern.TagCheck tags) {
+        for (String e : data.hiddenParticles) if (!e.equals(entry) && ParticlePattern.covers(e, entry, tags)) return e;
+        return null;
+    }
+
     /** Hiding adds [particle] (or switches it back on); showing deletes the entry. */
     public static void setHiddenEverywhere(String particle, boolean hidden) {
         if (hidden) hide(data.hiddenParticles, data.disabledParticles, particle);

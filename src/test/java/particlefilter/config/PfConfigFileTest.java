@@ -2,6 +2,7 @@ package particlefilter.config;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import particlefilter.filter.ParticlePattern;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,6 +13,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -66,6 +68,20 @@ class PfConfigFileTest {
         assertFalse(Files.readString(file).contains("null"));
         PfConfig.load(file);
         assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenParticles());
+    }
+
+    @Test
+    void blockHiddenByABroaderEverywhereRuleIsFoundWhateverTheActiveRules() throws IOException {
+        // Toggle block asks this; with Active rules on Zones only, the compiled rules hold no everywhere rules.
+        ParticlePattern.TagCheck ores = (block, tag) -> tag.equals("c:ores") && block.equals("minecraft:iron_ore");
+        Path file = dir.resolve("particlefilter.json");
+        Files.writeString(file, "{\"hiddenParticles\": [\"*@#c:ores\"], \"disabledParticles\": [\"*@minecraft:*\"], \"mode\": \"ZONES\"}");
+
+        PfConfig.load(file);
+
+        assertEquals("*@#c:ores", PfConfig.everywhereRuleCovering("*@minecraft:iron_ore", ores));
+        assertNull(PfConfig.everywhereRuleCovering("*@minecraft:stone", ores), "switched-off rules don't count");
+        assertNull(PfConfig.everywhereRuleCovering("*@#c:ores", ores), "an entry doesn't cover itself");
     }
 
     @Test
