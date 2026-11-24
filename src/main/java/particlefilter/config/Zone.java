@@ -6,6 +6,7 @@ import net.minecraft.world.phys.AABB;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -122,6 +123,8 @@ public final class Zone {
         if (dimension == null) dimension = "";
         if (particles == null) particles = new ArrayList<>();
         if (disabledParticles == null) disabledParticles = new ArrayList<>();
+        particles.removeIf(Objects::isNull);
+        disabledParticles.removeIf(Objects::isNull);
         disabledParticles.removeAll(particles);
         if (radius != null) {
             int r = Math.max(0, radius);

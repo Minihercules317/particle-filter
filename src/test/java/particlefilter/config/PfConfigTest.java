@@ -126,6 +126,36 @@ class PfConfigTest {
         assertEquals(List.of("minecraft:smoke", "*@minecraft:stone"), data.hiddenParticles);
     }
 
+    @Test
+    void nullEntriesAndZonesAreDropped() {
+        // Gson reads a trailing comma in a list as one more null, so a hand edit makes these easily.
+        PfConfig.Data data = PfConfig.parse("""
+            {
+              "hiddenParticles": ["minecraft:smoke",], "disabledParticles": [null, "minecraft:flame"],
+              "hiddenBlocks": ["minecraft:stone", null],
+              "zones": [null, {"id": "a", "particles": ["minecraft:smoke", null], "disabledParticles": [null]},]
+            }
+            """);
+
+        assertEquals(List.of("minecraft:smoke", "*@minecraft:stone"), data.hiddenParticles);
+        assertEquals(List.of("minecraft:flame"), data.disabledParticles);
+        assertEquals(1, data.zones.size());
+        assertEquals(List.of("minecraft:smoke"), data.zones.get(0).particles);
+        assertEquals(List.of(), data.zones.get(0).disabledParticles);
+    }
+
+    @Test
+    void zoneCopiedInTheFileGetsItsOwnId() {
+        // Zones are looked up by id, so a copy pasted in the file must not share the original's.
+        PfConfig.Data data = PfConfig.parse("""
+            {"zones": [{"id": "a", "name": "First"}, {"id": "a", "name": "Copy"}, {"id": "b"}, {"id": "a"}]}
+            """);
+
+        assertEquals("a", data.zones.get(0).id);
+        assertEquals("b", data.zones.get(2).id);
+        assertEquals(4, data.zones.stream().map(z -> z.id).distinct().count());
+    }
+
     // ---- block entries from before 1.3.0 ----
 
     @Test

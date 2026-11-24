@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -50,6 +51,21 @@ class PfConfigFileTest {
 
         assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenParticles());
         assertEquals(List.of(file), files());
+    }
+
+    @Test
+    void trailingCommaLoadsAndIsSavedWithoutTheNull() throws IOException {
+        // Used to crash the game on every launch: load() saved the null back, then compiling the rules threw.
+        Path file = dir.resolve("particlefilter.json");
+        Files.writeString(file, "{\"hiddenParticles\": [\"minecraft:smoke\",], \"zones\": [null]}");
+
+        PfConfig.load(file);
+
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenParticles());
+        assertEquals(List.of(file), files()); // read fine, so no broken-file copy
+        assertFalse(Files.readString(file).contains("null"));
+        PfConfig.load(file);
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenParticles());
     }
 
     @Test

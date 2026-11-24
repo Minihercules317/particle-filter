@@ -26,8 +26,12 @@ import java.nio.file.attribute.PosixFileAttributes;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
@@ -108,6 +112,10 @@ public final class PfConfig {
             if (zones == null) zones = new ArrayList<>();
             if (mode == null) mode = FilterMode.ALL; // missing or unknown value
             if (disabledParticles == null) disabledParticles = new ArrayList<>();
+            // A hand-edited list can hold nulls (Gson reads a trailing comma as one); nothing below expects them.
+            hiddenParticles.removeIf(Objects::isNull);
+            disabledParticles.removeIf(Objects::isNull);
+            zones.removeIf(Objects::isNull);
             moveBlockEntries(hiddenBlocks, hiddenParticles);
             moveBlockEntries(disabledBlocks, disabledParticles);
             hiddenBlocks = disabledBlocks = null;
@@ -127,6 +135,11 @@ public final class PfConfig {
             if (zoneTracers == null) zoneTracers = false;
             if (window != null && !window.valid()) window = null;
             zones.forEach(Zone::normalize);
+            // Zones are found by id, so a zone copied in the file gets a new one; the first keeps it.
+            Set<String> ids = new HashSet<>();
+            for (Zone zone : zones) {
+                while (!ids.add(zone.id)) zone.id = UUID.randomUUID().toString();
+            }
         }
 
         /** Adds each block entry from before 1.3.0 to [particles] as the entry hiding everything made from it. */
