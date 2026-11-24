@@ -4,7 +4,7 @@
 A client-side Minecraft mod, built from one source for NeoForge 1.21.1 (Java 21) and Forge 1.20.1 (Java 17). It scans which particles are on screen and hides the chosen ones everywhere or inside named zones, one by one or in groups (a mod's particles, everything made from a block, a mod's blocks or a block tag). `/particles` opens the menu (Scan, Hidden and Zones pages; Active rules switch); Config in the mod list opens a small settings screen (walking in the menu, lines to zones). Public on GitHub (Minihercules317/particle-filter, MIT) and CurseForge (project 1760372). Modrinth is off-limits: its rules bar mostly-AI projects.
 
 ## Rules (for Codex)
-- **AI disclosure stays prominent.** Codex writes all code; the owner contributed the idea, design decisions, testing, media and icon, never code. Keep that in the README ("Who did what"), mod metadata, release notes and store pages. Never overstate the owner's coding role.
+- **AI disclosure stays prominent.** Claude writes all code; the owner contributed the idea, design decisions, testing, media and icon, never code. Keep that in the README ("Who did what"), mod metadata, release notes and store pages. Never overstate the owner's coding role.
 - **Broad wording.** User-facing text must cover any source of unwanted particles (lag, clutter, visibility), not just machines or one modpack.
 - **Descriptive commits:** "Bump version to 1.2.0" or "Fix zone resize", never "Release 1.2.0". Commit as the repo-local identity `Minihercules317 <62471385+Minihercules317@users.noreply.github.com>`, never a personal email.
 - **Media must be honest:** never fake or paint out particles; before/after shots differ only in particles.
