@@ -32,7 +32,8 @@ import java.util.function.Function;
  * </pre>
  *
  * Each mod is a folder for its own particles and everything made from its blocks. Folders with only one folder in them
- * take that folder's contents, and below the top level a folder with only one particle in it is replaced by it.
+ * take that folder's contents (except Other, which has no switch of its own), and below the top level a folder with
+ * only one particle in it is replaced by it.
  */
 public final class ResultTree {
 
@@ -188,13 +189,14 @@ public final class ResultTree {
     }
 
     /**
-     * Shortens [node]'s branches: a folder holding only one folder takes that folder's contents (keeping its own rules,
-     * which cover them), and below the top level a folder holding only one particle is replaced by it.
+     * Shortens [node]'s branches: a folder with rules holding only one folder takes that folder's contents (keeping its
+     * own rules, which cover them; Other has none, so it keeps the folder and its switch), and below the top level a
+     * folder holding only one particle is replaced by it.
      */
     private static Node simplify(Node node, boolean top) {
         if (!node.isFolder()) return node;
         List<Node> children = node.children.stream().map(c -> simplify(c, false)).toList();
-        while (children.size() == 1 && children.get(0).isFolder()) children = children.get(0).children;
+        while (!node.rules.isEmpty() && children.size() == 1 && children.get(0).isFolder()) children = children.get(0).children;
         if (!top && children.size() == 1) return children.get(0);
         return folder(node.id, node.kind, node.name, node.rules, children);
     }

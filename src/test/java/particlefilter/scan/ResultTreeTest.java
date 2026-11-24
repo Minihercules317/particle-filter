@@ -107,6 +107,18 @@ class ResultTreeTest {
     }
 
     @Test
+    void otherKeepsTheFolderOfItsOnlyUntypedParticle() {
+        // Other has no switch, so taking its one folder's contents would lose that particle's own row and switch.
+        List<Node> tree = ResultTree.build(List.of(item(TERRAIN + "@minecraft:stone", 3), item(TERRAIN + "@minecraft:dirt", 1)));
+
+        Node other = top(tree, ResultTree.OTHER);
+        assertEquals(List.of(TERRAIN), other.children.stream().map(c -> c.name).toList());
+        Node terrain = child(other, TERRAIN);
+        assertEquals(List.of(TERRAIN), terrain.rules);
+        assertEquals(2, terrain.leaves.size());
+    }
+
+    @Test
     void allHiddenGroupsComeLast() {
         List<Node> tree = ResultTree.build(List.of(new Item("minecraft:smoke", 50, true), item("minecraft:flame", 1)));
 
