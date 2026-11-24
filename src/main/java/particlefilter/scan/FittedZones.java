@@ -9,9 +9,7 @@ import particlefilter.filter.ParticlePattern;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +25,8 @@ import java.util.function.Predicate;
  * of the smaller one merge into one zone around both ({@link ZoneFit#merge}).
  *
  * The zones the latest scan made are regrouped whenever an entry is switched on or off or a setting changes, until the
- * player edits one by hand or starts a new scan. Zones from earlier scans and zones made by hand count as hiding a
+ * player edits one by hand or starts a new scan. A regroup keeps what the player did to each zone: an entry switched off
+ * or deleted in one, or a zone deleted, stays so ({@link Regroup}). Zones from earlier scans and zones made by hand count as hiding a
  * particle here when they list an entry for it and contain or touch a block where it spawned in this scan.
  */
 public final class FittedZones {
@@ -37,6 +36,8 @@ public final class FittedZones {
     private static int sourcesDistance;
     /** Zones the latest scan made and still resizes and regroups. */
     private static final Set<String> managedIds = new LinkedHashSet<>();
+    /** Which zone the last regroup put each source of each entry in, so the next keeps what the player did to it. */
+    private static List<Regroup.Placed> placed = List.of();
     private static boolean capped;
 
     private static final Map<List<String>, List<ZoneFit.Box>> hereBoxesCache = new HashMap<>();
@@ -48,6 +49,7 @@ public final class FittedZones {
     static void reset() {
         sources.clear();
         managedIds.clear();
+        placed = List.of();
         hereBoxesCache.clear();
         capped = false;
     }
@@ -166,10 +168,10 @@ public final class FittedZones {
             listed.addAll(zones);
         }
         if (allListed && listed.stream().noneMatch(z -> managedIds.contains(z.id))) return listed.stream().map(ZoneFit.Box::of).toList();
-        Plan plan = plan(entries);
+        Regroup.Plan plan = plan(entries);
         List<ZoneFit.Box> boxes = new ArrayList<>();
         for (ZoneFit.Merged group : plan.groups()) {
-            if (group.members().stream().anyMatch(i -> entries.contains(plan.members().get(i).entry))) boxes.add(group.box());
+            if (group.members().stream().anyMatch(i -> entries.contains(plan.members().get(i).entry()))) boxes.add(group.box());
         }
         return List.copyOf(boxes);
     }
@@ -181,24 +183,26 @@ public final class FittedZones {
 
     /**
      * Hides [entries] in fitted zones, one per source, merged with zones they overlap enough. An entry already listed
-     * in zones here is switched back on in them instead.
+     * in zones here is switched back on in them instead; if the latest scan's zones list it, it is hidden at every
+     * source again, including any the player switched off or deleted.
      */
     static void hide(List<String> entries) {
         PfConfig.batch(() -> {
             List<String> added = new ArrayList<>();
-            boolean managed = false;
             for (String entry : entries) {
                 List<Zone> zones = zonesFor(entry);
                 if (zones.isEmpty()) {
                     if (!hereSources(entry).isEmpty()) added.add(entry);
                     continue;
                 }
+                boolean managed = false;
                 for (Zone zone : zones) {
                     PfConfig.setHiddenInZone(zone, entry, true);
                     managed |= managedIds.contains(zone.id);
                 }
+                if (managed) added.add(entry);
             }
-            if (!added.isEmpty() || managed) regroup(added);
+            if (!added.isEmpty()) regroup(added);
         });
     }
 
@@ -259,55 +263,29 @@ public final class FittedZones {
 
     // ---------------------------------------------------------------- Regrouping
 
-    /** One source of an entry in a zone the latest scan made; [on] is false while switched off. */
-    private record Member(String entry, boolean on, ZoneFit.Box box) {}
-
-    /**
-     * How the zones the latest scan made would be grouped with [added] switched on: every source of each entry they
-     * list, and the groups {@link ZoneFit#merge} makes of them.
-     */
-    private record Plan(List<Zone> managed, List<Member> members, List<ZoneFit.Merged> groups) {}
-
     /**
      * Rebuilds the zones the latest scan made from the entries they list (plus [added]): each entry gets a box per
-     * source, and boxes overlapping enough merge ({@link ZoneFit#merge}). Zones are reused where they overlap a group's
+     * source, as the player left it (switched off or deleted stays so, see {@link Regroup}), and boxes overlapping
+     * enough merge ({@link ZoneFit#merge}). Zones are reused where they overlap a group's
      * box (then where they list one of its entries), created when needed, and deleted when no longer needed.
      */
     private static void regroup(List<String> added) {
         PfConfig.batch(() -> applyPlan(plan(added)));
     }
 
-    private static Plan plan(List<String> added) {
-        List<Zone> managed = managedZones();
-        Map<String, Boolean> entries = new LinkedHashMap<>();
-        Map<String, Zone> fallback = new HashMap<>();
-        for (Zone zone : managed) {
-            for (String e : zone.particles) entries.put(e, true);
-            for (String e : zone.disabledParticles) entries.putIfAbsent(e, false);
-            for (String e : zone.particles) fallback.putIfAbsent(e, zone);
-            for (String e : zone.disabledParticles) fallback.putIfAbsent(e, zone);
-        }
-        for (String e : added) entries.put(e, true);
-
-        List<Member> members = new ArrayList<>();
-        entries.forEach((entry, on) -> {
-            List<ZoneFit.Source> own = hereSources(entry);
-            if (!own.isEmpty()) own.forEach(s -> members.add(new Member(entry, on, s.box())));
-            else if (fallback.containsKey(entry)) members.add(new Member(entry, on, ZoneFit.Box.of(fallback.get(entry))));
-        });
-        members.sort(Comparator.comparingLong((Member m) -> m.box.volume()).reversed());
-        List<ZoneFit.Merged> merged = ZoneFit.merge(members.stream().map(Member::box).toList(), PfConfig.mergePercent());
-        return new Plan(managed, members, merged);
+    private static Regroup.Plan plan(List<String> added) {
+        return Regroup.plan(managedZones(), placed, added, entry -> hereSources(entry).stream().map(ZoneFit.Source::box).toList(), PfConfig.mergePercent());
     }
 
     /** Makes the managed zones match [plan]: reuses, resizes, creates and deletes zones. */
-    private static void applyPlan(Plan plan) {
-        List<Member> members = plan.members();
+    private static void applyPlan(Regroup.Plan plan) {
+        List<Regroup.Member> members = plan.members();
         List<Zone> unused = new ArrayList<>(plan.managed());
+        List<Regroup.Placed> nowPlaced = new ArrayList<>();
         ParticlePattern.TagCheck tags = FilterRules.tags();
         capped = false;
         for (ZoneFit.Merged zoneGroup : plan.groups()) {
-            List<Member> group = zoneGroup.members().stream().map(members::get).toList();
+            List<Regroup.Member> group = zoneGroup.members().stream().map(members::get).toList();
             ZoneFit.Box box = zoneGroup.box();
             capped |= box.capped();
             Zone zone = reusable(unused, group, box);
@@ -318,9 +296,10 @@ public final class FittedZones {
             }
             unused.remove(zone);
             box.applyTo(zone);
+            for (Regroup.Member m : group) nowPlaced.add(new Regroup.Placed(zone.id, m.entry(), m.box()));
             Set<String> on = new LinkedHashSet<>();
             Set<String> off = new LinkedHashSet<>();
-            for (Member m : group) (m.on ? on : off).add(m.entry);
+            for (Regroup.Member m : group) (m.on() ? on : off).add(m.entry());
             // A group switched on in the zone makes narrower entries in it redundant.
             on.removeIf(e -> on.stream().anyMatch(o -> !o.equals(e) && ParticlePattern.covers(o, e, tags)));
             off.removeIf(e -> on.stream().anyMatch(o -> ParticlePattern.covers(o, e, tags)));
@@ -331,6 +310,7 @@ public final class FittedZones {
             PfConfig.deleteZone(zone);
             managedIds.remove(zone.id);
         }
+        placed = List.copyOf(nowPlaced);
         PfConfig.changed();
     }
 
@@ -338,7 +318,7 @@ public final class FittedZones {
      * The unused zone to keep for [group] in [groupBox], so zones keep their names and colors: the one overlapping it
      * most, else one listing its largest entry, else one listing any of its entries. Null if none: make a zone.
      */
-    private static Zone reusable(List<Zone> unused, List<Member> group, ZoneFit.Box groupBox) {
+    private static Zone reusable(List<Zone> unused, List<Regroup.Member> group, ZoneFit.Box groupBox) {
         AABB box = groupBox.aabb();
         Zone best = null;
         double bestOverlap = 0;
@@ -352,9 +332,9 @@ public final class FittedZones {
             }
         }
         if (best != null) return best;
-        String lead = group.get(0).entry;
+        String lead = group.get(0).entry();
         for (Zone zone : unused) if (lists(zone, lead)) return zone;
-        for (Zone zone : unused) if (group.stream().anyMatch(m -> lists(zone, m.entry))) return zone;
+        for (Zone zone : unused) if (group.stream().anyMatch(m -> lists(zone, m.entry()))) return zone;
         return null;
     }
 

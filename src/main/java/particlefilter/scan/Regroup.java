@@ -1,0 +1,120 @@
+package particlefilter.scan;
+
+import particlefilter.config.Zone;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * How {@link FittedZones} regroups the zones the latest scan made: which source of which entry goes in which zone. Only
+ * plain inputs (zones, source boxes), so it runs without the game and is unit tested.
+ *
+ * Each source of an entry keeps what the player left it as in the zone the last regroup put it in: switched on, switched
+ * off, or gone, when the player deleted the entry from that zone or the zone itself, or edited the zone by hand (which
+ * leaves it to itself). Only switching Here on for the entry again brings every source back.
+ */
+final class Regroup {
+
+    private Regroup() {}
+
+    /** One source of an entry in a zone the latest scan made; [on] is false while switched off. */
+    record Member(String entry, boolean on, ZoneFit.Box box) {}
+
+    /** A source of [entry], [box], that the last regroup put in the zone [zoneId]. */
+    record Placed(String zoneId, String entry, ZoneFit.Box box) {}
+
+    /** The [members] and the groups {@link ZoneFit#merge} makes of them, one zone each, for the zones [managed]. */
+    record Plan(List<Zone> managed, List<Member> members, List<ZoneFit.Merged> groups) {}
+
+    /** What became of a placed source: still in its zone, on or off, or gone from it. */
+    private enum State { ON, OFF, GONE }
+
+    private record Known(ZoneFit.Box box, State state) {}
+
+    /**
+     * How the zones [managed] would be grouped with [added] switched on: a member per source of each entry, from
+     * [sources], in the state the player left it in ([placed] says which zone each source was put in), and the groups
+     * {@link ZoneFit#merge} makes of them at [mergePercent]. An entry in [added] is on at every source. An entry the
+     * scan has no source for stays in each managed zone listing it, with that zone's box.
+     */
+    static Plan plan(List<Zone> managed, List<Placed> placed, Collection<String> added, Function<String, List<ZoneFit.Box>> sources, int mergePercent) {
+        Map<String, Zone> byId = new HashMap<>();
+        for (Zone zone : managed) byId.put(zone.id, zone);
+        Map<String, List<Known>> known = new HashMap<>();
+        for (Placed p : placed) known.computeIfAbsent(p.entry(), e -> new ArrayList<>()).add(new Known(p.box(), stateIn(byId.get(p.zoneId()), p.entry())));
+
+        Set<String> entries = new LinkedHashSet<>();
+        for (Zone zone : managed) {
+            entries.addAll(zone.particles);
+            entries.addAll(zone.disabledParticles);
+        }
+        entries.addAll(added);
+
+        List<Member> members = new ArrayList<>();
+        for (String entry : entries) {
+            List<ZoneFit.Box> own = sources.apply(entry);
+            if (own.isEmpty()) {
+                for (Zone zone : managed) {
+                    State state = stateIn(zone, entry);
+                    if (state != State.GONE) members.add(new Member(entry, state == State.ON, ZoneFit.Box.of(zone)));
+                }
+                continue;
+            }
+            boolean fresh = added.contains(entry);
+            List<Known> past = known.getOrDefault(entry, List.of());
+            for (ZoneFit.Box box : own) {
+                State state = fresh ? State.ON : stateAt(box, past, entry, managed);
+                if (state != State.GONE) members.add(new Member(entry, state == State.ON, box));
+            }
+        }
+        members.sort(Comparator.comparingLong((Member m) -> m.box().volume()).reversed());
+        List<ZoneFit.Merged> merged = ZoneFit.merge(members.stream().map(Member::box).toList(), mergePercent);
+        return new Plan(managed, members, merged);
+    }
+
+    /** [entry] in [zone]: on, off, or gone (not listed, or no zone: deleted or no longer managed). */
+    private static State stateIn(Zone zone, String entry) {
+        if (zone == null) return State.GONE;
+        if (zone.particles.contains(entry)) return State.ON;
+        if (zone.disabledParticles.contains(entry)) return State.OFF;
+        return State.GONE;
+    }
+
+    /**
+     * The state for [entry]'s source [box]: that of the placed sources it overlaps (on if any is on, else off if any is
+     * off, else gone). A source none overlaps, new since settings changed, takes the entry's state in the zones: on if
+     * on in any, else off.
+     */
+    private static State stateAt(ZoneFit.Box box, List<Known> past, String entry, List<Zone> managed) {
+        boolean overlapped = false;
+        boolean off = false;
+        for (Known k : past) {
+            if (!k.box().aabb().intersects(box.aabb())) continue;
+            overlapped = true;
+            if (k.state() == State.ON) return State.ON;
+            off |= k.state() == State.OFF;
+        }
+        if (off) return State.OFF;
+        if (overlapped) return State.GONE;
+        State any = State.GONE;
+        for (Known k : past) {
+            if (k.state() == State.ON) return State.ON;
+            if (k.state() == State.OFF) any = State.OFF;
+        }
+        if (any != State.GONE || !past.isEmpty()) return any;
+        // Nothing placed yet for this entry (e.g. listed in a zone before tracking began): read the zones.
+        for (Zone zone : managed) {
+            State state = stateIn(zone, entry);
+            if (state == State.ON) return State.ON;
+            if (state == State.OFF) any = State.OFF;
+        }
+        return any;
+    }
+}
