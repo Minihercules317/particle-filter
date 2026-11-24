@@ -52,7 +52,6 @@ public final class PfConfig {
     public static final int NEW_ZONE_WIDTH = 9;
     public static final int NEW_ZONE_HEIGHT = 5;
     public static final int NEW_ZONE_LENGTH = 9;
-    public static final int NEW_ZONE_DEPTH_BELOW = 2;
 
     public static final int MIN_SCAN_SECONDS = 1;
     public static final int MAX_SCAN_SECONDS = 60;
@@ -616,13 +615,13 @@ public final class PfConfig {
         return zone;
     }
 
-    /** Creates and adds a default-sized zone around [pos], [NEW_ZONE_DEPTH_BELOW] blocks below it. Null when not in a world. */
-    public static Zone createZone(BlockPos pos) {
+    /** Creates and adds a default-sized zone centered on [feet], with [feet] as its bottom layer. Null when not in a world. */
+    public static Zone createZone(BlockPos feet) {
         Zone zone = newZone();
         if (zone == null) return null;
-        zone.x = pos.getX();
-        zone.y = pos.getY() - NEW_ZONE_DEPTH_BELOW;
-        zone.z = pos.getZ();
+        zone.x = feet.getX();
+        zone.y = feet.getY();
+        zone.z = feet.getZ();
         zone.width = NEW_ZONE_WIDTH;
         zone.height = NEW_ZONE_HEIGHT;
         zone.length = NEW_ZONE_LENGTH;

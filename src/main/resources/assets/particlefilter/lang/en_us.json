@@ -144,7 +144,7 @@
   "particlefilter.zones.empty": "No zones in this world yet",
   "particlefilter.zones.empty.body": "Scan somewhere and switch on Here, or create a zone around you with New zone.",
   "particlefilter.zones.new": "New zone",
-  "particlefilter.zones.new.tooltip": "Creates a 9 × 5 × 9 zone around you, with its bottom 2 blocks below your feet",
+  "particlefilter.zones.new.tooltip": "Creates a 9 × 5 × 9 zone around you, with its bottom at your feet",
   "particlefilter.zones.always_show": "Show outlines while playing",
   "particlefilter.zones.always_show.tooltip": "Show zone outlines in the world, not just while this menu is open",
 

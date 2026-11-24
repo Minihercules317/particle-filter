@@ -71,7 +71,7 @@ public class ZonesPage extends Page {
         var minecraft = screen.minecraft();
         screen.headerButton(Style.PRIMARY, Component.translatable("particlefilter.zones.new"), () -> {
             if (minecraft.player == null) return;
-            Zone zone = PfConfig.createZone(minecraft.player.blockPosition().above(PfConfig.NEW_ZONE_DEPTH_BELOW));
+            Zone zone = PfConfig.createZone(minecraft.player.blockPosition());
             if (zone != null) minecraft.setScreen(new ZoneEditScreen(screen, zone));
         }).tooltip(Component.translatable("particlefilter.zones.new.tooltip"));
 
