@@ -138,7 +138,10 @@ public class ScanPage extends Page {
         } else if (ParticleScan.target() != null) {
             int found = results.size();
             long hidden = results.stream().filter(ParticleScan.Result::allHidden).count();
-            if (hidden > 0) return Component.translatable("particlefilter.scan.status_done_hidden", found, ParticleScan.targetName(), hidden);
+            if (hidden > 0) {
+                return Component.translatable(found == 1 ? "particlefilter.scan.status_done_hidden_one" : "particlefilter.scan.status_done_hidden",
+                    found, ParticleScan.targetName(), hidden);
+            }
             return Component.translatable(found == 1 ? "particlefilter.scan.status_done_one" : "particlefilter.scan.status_done", found, ParticleScan.targetName());
         }
         return Component.translatable("particlefilter.scan.status_idle");

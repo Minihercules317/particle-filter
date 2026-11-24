@@ -47,6 +47,7 @@
   "particlefilter.scan.status_done": "%s particle types found around %s",
   "particlefilter.scan.status_done_one": "1 particle type found around %2$s",
   "particlefilter.scan.status_done_hidden": "%s particle types found around %s; your rules already hide %s of them",
+  "particlefilter.scan.status_done_hidden_one": "1 particle type found around %2$s; your rules already hide it",
   "particlefilter.scan.empty_first": "Look at the particles, then press Scan",
   "particlefilter.scan.empty_first.body": "Aim at where the unwanted particles come from (a block, mob, farm, or just the area around you). Every particle that spawns within %s blocks over the next %s seconds is listed here, including those your rules already hide, so you don't need to know its name.",
   "particlefilter.scan.empty_running": "Scanning...",
