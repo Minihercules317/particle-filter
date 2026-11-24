@@ -281,7 +281,7 @@ public final class FittedZones {
     private static void applyPlan(Regroup.Plan plan) {
         List<Regroup.Member> members = plan.members();
         List<Zone> unused = new ArrayList<>(plan.managed());
-        List<Regroup.Placed> nowPlaced = new ArrayList<>();
+        List<String> zoneIds = new ArrayList<>();
         ParticlePattern.TagCheck tags = FilterRules.tags();
         capped = false;
         for (ZoneFit.Merged zoneGroup : plan.groups()) {
@@ -296,7 +296,7 @@ public final class FittedZones {
             }
             unused.remove(zone);
             box.applyTo(zone);
-            for (Regroup.Member m : group) nowPlaced.add(new Regroup.Placed(zone.id, m.entry(), m.box()));
+            zoneIds.add(zone.id);
             Set<String> on = new LinkedHashSet<>();
             Set<String> off = new LinkedHashSet<>();
             for (Regroup.Member m : group) (m.on() ? on : off).add(m.entry());
@@ -310,7 +310,7 @@ public final class FittedZones {
             PfConfig.deleteZone(zone);
             managedIds.remove(zone.id);
         }
-        placed = List.copyOf(nowPlaced);
+        placed = Regroup.placedAfter(plan, zoneIds);
         PfConfig.changed();
     }
 

@@ -67,6 +67,32 @@ class RegroupTest {
     }
 
     @Test
+    void zoneDeletedByThePlayerStaysDeletedAcrossRegroups() {
+        // Seen in game: the deleted zone stayed gone for one regroup and came back at the next.
+        List<Zone> managed = List.of(zone("a", A, List.of(SMOKE), List.of()));
+        Regroup.Plan first = plan(managed, SMOKE_PLACED, List.of(FLAME), SOURCES);
+        List<String> ids = first.groups().stream().map(g -> first.members().get(g.members().get(0)).entry().equals(SMOKE) ? "a" : "f").toList();
+        List<Zone> after = List.of(zone("a", A, List.of(SMOKE), List.of()), zone("f", C, List.of(FLAME), List.of()));
+
+        Regroup.Plan second = plan(after, Regroup.placedAfter(first, ids), List.of(), SOURCES);
+
+        assertEquals(List.of("on@0"), of(second, SMOKE));
+        assertEquals(List.of("on@200"), of(second, FLAME));
+    }
+
+    @Test
+    void switchingHereOnAgainForgetsDeletedSources() {
+        List<Zone> managed = List.of(zone("a", A, List.of(SMOKE), List.of()));
+        Regroup.Plan first = plan(managed, SMOKE_PLACED, List.of(SMOKE), SOURCES);
+        List<String> ids = first.groups().stream().map(g -> "z" + first.members().get(g.members().get(0)).box().minX()).toList();
+        List<Zone> after = List.of(zone("z0", A, List.of(SMOKE), List.of()), zone("z100", B, List.of(SMOKE), List.of()));
+
+        Regroup.Plan second = plan(after, Regroup.placedAfter(first, ids), List.of(), SOURCES);
+
+        assertEquals(List.of("on@0", "on@100"), of(second, SMOKE));
+    }
+
+    @Test
     void entrySwitchedOffInOneZoneStaysOffThere() {
         List<Zone> managed = List.of(zone("a", A, List.of(SMOKE), List.of()), zone("b", B, List.of(), List.of(SMOKE)));
 

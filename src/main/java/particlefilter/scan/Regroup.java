@@ -30,8 +30,27 @@ final class Regroup {
     /** A source of [entry], [box], that the last regroup put in the zone [zoneId]. */
     record Placed(String zoneId, String entry, ZoneFit.Box box) {}
 
-    /** The [members] and the groups {@link ZoneFit#merge} makes of them, one zone each, for the zones [managed]. */
-    record Plan(List<Zone> managed, List<Member> members, List<ZoneFit.Merged> groups) {}
+    /**
+     * The [members] and the groups {@link ZoneFit#merge} makes of them, one zone each, for the zones [managed]; [removed]
+     * are the sources the player took out, remembered so later regroups leave them out too.
+     */
+    record Plan(List<Zone> managed, List<Member> members, List<ZoneFit.Merged> groups, List<Placed> removed) {}
+
+    /**
+     * The sources placed after applying [plan], with [zoneIds] the id of the zone each of its groups went to, plus the
+     * ones the player removed (with no zone): what the next {@link #plan} reads back.
+     */
+    static List<Placed> placedAfter(Plan plan, List<String> zoneIds) {
+        List<Placed> placed = new ArrayList<>();
+        for (int g = 0; g < plan.groups().size(); g++) {
+            for (int i : plan.groups().get(g).members()) {
+                Member m = plan.members().get(i);
+                placed.add(new Placed(zoneIds.get(g), m.entry(), m.box()));
+            }
+        }
+        placed.addAll(plan.removed());
+        return List.copyOf(placed);
+    }
 
     /** What became of a placed source: still in its zone, on or off, or gone from it. */
     private enum State { ON, OFF, GONE }
@@ -48,7 +67,13 @@ final class Regroup {
         Map<String, Zone> byId = new HashMap<>();
         for (Zone zone : managed) byId.put(zone.id, zone);
         Map<String, List<Known>> known = new HashMap<>();
-        for (Placed p : placed) known.computeIfAbsent(p.entry(), e -> new ArrayList<>()).add(new Known(p.box(), stateIn(byId.get(p.zoneId()), p.entry())));
+        List<Placed> removed = new ArrayList<>();
+        for (Placed p : placed) {
+            State state = stateIn(p.zoneId() == null ? null : byId.get(p.zoneId()), p.entry());
+            known.computeIfAbsent(p.entry(), e -> new ArrayList<>()).add(new Known(p.box(), state));
+            // Switching Here on for the entry again forgets what was removed.
+            if (state == State.GONE && !added.contains(p.entry())) removed.add(new Placed(null, p.entry(), p.box()));
+        }
 
         Set<String> entries = new LinkedHashSet<>();
         for (Zone zone : managed) {
@@ -76,7 +101,7 @@ final class Regroup {
         }
         members.sort(Comparator.comparingLong((Member m) -> m.box().volume()).reversed());
         List<ZoneFit.Merged> merged = ZoneFit.merge(members.stream().map(Member::box).toList(), mergePercent);
-        return new Plan(managed, members, merged);
+        return new Plan(managed, members, merged, List.copyOf(removed));
     }
 
     /** [entry] in [zone]: on, off, or gone (not listed, or no zone: deleted or no longer managed). */
