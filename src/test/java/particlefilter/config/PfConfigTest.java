@@ -198,6 +198,18 @@ class PfConfigTest {
     }
 
     @Test
+    void enterHidesTheTextAsAParticleElseAsABlock() {
+        // Enter in the Hidden page's box: a particle when the text reads as one, else what is made from the block.
+        assertEquals("minecraft:smoke", PfConfig.enterEntry(" minecraft:smoke "));
+        assertEquals("geore:*", PfConfig.enterEntry("geore:*"));
+        assertEquals("minecraft:block@#c:ores", PfConfig.enterEntry("minecraft:block@#c:ores"));
+        assertEquals("*@#c:ores", PfConfig.enterEntry("#c:ores"), "the box's own example");
+        assertEquals("*@#minecraft:logs", PfConfig.enterEntry("#logs"));
+        assertNull(PfConfig.enterEntry("   "));
+        assertNull(PfConfig.enterEntry("not an id!"));
+    }
+
+    @Test
     void scanLengthIsPutInRange() {
         assertEquals(PfConfig.MIN_SCAN_SECONDS, PfConfig.parse("{\"scanSeconds\": 0}").scanSeconds);
         assertEquals(PfConfig.MAX_SCAN_SECONDS, PfConfig.parse("{\"scanSeconds\": 999}").scanSeconds);

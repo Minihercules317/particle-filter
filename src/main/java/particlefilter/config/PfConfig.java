@@ -163,6 +163,26 @@ public final class PfConfig {
     }
 
     /**
+     * The entry that [text], typed in the Hidden page's box, hides as a particle or, with [block], as a block; null if
+     * it isn't valid.
+     */
+    public static String typedEntry(String text, boolean block) {
+        String typed = text.trim();
+        if (typed.isEmpty()) return null;
+        ParticlePattern pattern = ParticlePattern.parse(block ? blockEntry(typed) : typed);
+        return pattern == null ? null : pattern.toString();
+    }
+
+    /**
+     * The entry Enter in the Hidden page's box hides: [text] as a particle if it reads as one, else as a block (so
+     * "#c:ores" hides everything made from those blocks); null if it is neither.
+     */
+    public static String enterEntry(String text) {
+        String particle = typedEntry(text, false);
+        return particle != null ? particle : typedEntry(text, true);
+    }
+
+    /**
      * The menu window's position and size in GUI pixels, as the player left it. Screens fit it to the screen they
      * open on, since the GUI scale or game window may have changed since.
      */

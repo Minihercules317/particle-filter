@@ -93,42 +93,34 @@ public class HiddenPage extends Page {
         });
         showValidity();
         screen.button(Style.SECONDARY, Component.translatable("particlefilter.hidden.add_particle"), particleX, bodyTop, ADD_BUTTON_WIDTH, BUTTON_HEIGHT,
-            () -> addTyped(false)).tooltip(Component.translatable("particlefilter.hidden.add_particle.tooltip"));
+            () -> addTyped(PfConfig.typedEntry(idInputText, false))).tooltip(Component.translatable("particlefilter.hidden.add_particle.tooltip"));
         screen.button(Style.SECONDARY, Component.translatable("particlefilter.hidden.add_block"), blockX, bodyTop, ADD_BUTTON_WIDTH, BUTTON_HEIGHT,
-            () -> addTyped(true)).tooltip(Component.translatable("particlefilter.hidden.add_block.tooltip"));
+            () -> addTyped(PfConfig.typedEntry(idInputText, true))).tooltip(Component.translatable("particlefilter.hidden.add_block.tooltip"));
 
         int listTop = bodyTop + BUTTON_HEIGHT + LIST_GAP;
         screen.addPanel(cx, listTop, cw, bodyBottom - listTop, 2);
         screen.setRows(hiddenRows());
     }
 
-    /** The entry the box's text hides as a particle or, with [block], as a block; null if it isn't valid. */
-    private static String typedEntry(String text, boolean block) {
-        String typed = text.trim();
-        if (typed.isEmpty()) return null;
-        ParticlePattern pattern = ParticlePattern.parse(block ? PfConfig.blockEntry(typed) : typed);
-        return pattern == null ? null : pattern.toString();
-    }
-
     /** Text that is neither a valid particle nor a valid block entry turns red. */
     private void showValidity() {
-        boolean valid = idInputText.isBlank() || typedEntry(idInputText, false) != null || typedEntry(idInputText, true) != null;
+        boolean valid = idInputText.isBlank() || PfConfig.enterEntry(idInputText) != null;
         idInput.setTextColor((valid ? Theme.TEXT : Theme.DANGER) & 0xFFFFFF);
     }
 
-    private void addTyped(boolean block) {
-        String entry = typedEntry(idInputText, block);
+    /** Hides [entry], read from the box, everywhere and empties the box; null (text that isn't valid) does nothing. */
+    private void addTyped(String entry) {
         if (entry == null) return;
         PfConfig.setHiddenEverywhere(entry, true);
         idInputText = "";
         screen.refresh();
     }
 
-    /** Enter in the id box hides that particle. */
+    /** Enter in the id box hides that particle, or what is made from that block if the text only reads as a block. */
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (idInput != null && idInput.isFocused() && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
-            addTyped(false);
+            addTyped(PfConfig.enterEntry(idInputText));
             return true;
         }
         return false;

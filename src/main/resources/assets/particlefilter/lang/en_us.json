@@ -121,7 +121,7 @@
   "particlefilter.hidden.input": "Particle, block or group",
   "particlefilter.hidden.input_hint": "e.g. ae2:energy_fx, geore:* or #c:ores",
   "particlefilter.hidden.add_particle": "Hide particle",
-  "particlefilter.hidden.add_particle.tooltip": "Hide this particle everywhere (or press Enter). Takes a particle type ID, mod:* for every particle of a mod, or particle@block for a particle made from a block, where the block can be mod:* or #tag. Red text isn't a valid ID.",
+  "particlefilter.hidden.add_particle.tooltip": "Hide this particle everywhere (or press Enter, which hides text that only works as a block, such as #c:ores, as a block). Takes a particle type ID, mod:* for every particle of a mod, or particle@block for a particle made from a block, where the block can be mod:* or #tag. Red text isn't a valid ID.",
   "particlefilter.hidden.add_block": "Hide block",
   "particlefilter.hidden.add_block.tooltip": "Hide everything made from this block everywhere: breaking, mining and dust particles. Takes a block ID, mod:* for every block of a mod, or #tag for the blocks in a tag.",
   "particlefilter.hidden.section_everywhere": "Everywhere · %s",
