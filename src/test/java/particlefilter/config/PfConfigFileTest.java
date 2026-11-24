@@ -99,6 +99,22 @@ class PfConfigFileTest {
     }
 
     @Test
+    void zonesMoveFromAWorldsOldKeyToItsNewOne() throws IOException {
+        // Singleplayer zones used to be keyed by the world's name; they move to its save folder's name.
+        Path file = dir.resolve("particlefilter.json");
+        Files.writeString(file, """
+            {"zones": [{"id": "a", "world": "My World"}, {"id": "b", "world": "play.example.net"}, {"id": "c", "world": "My World"}]}
+            """);
+        PfConfig.load(file);
+
+        assertEquals(2, PfConfig.moveZones("My World", "My World (1)"));
+
+        assertEquals(List.of("My World (1)", "play.example.net", "My World (1)"), PfConfig.zones().stream().map(z -> z.world).toList());
+        assertTrue(Files.readString(file).contains("My World (1)"), "not saved");
+        assertEquals(0, PfConfig.moveZones("My World", "My World (1)"));
+    }
+
+    @Test
     void saveLeavesAnUnrelatedTmpFileAloneAndCleansUpItsOwn() throws IOException {
         Path file = dir.resolve("particlefilter.json");
         Files.writeString(file, "{\"hiddenParticles\": [\"minecraft:smoke\"]}");

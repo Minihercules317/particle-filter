@@ -635,6 +635,19 @@ public final class PfConfig {
         return data.zones.stream().filter(z -> z.id.equals(id)).findFirst().orElse(null);
     }
 
+    /** Moves the zones of the world [from] to the world [to] and saves; returns how many moved. */
+    public static int moveZones(String from, String to) {
+        if (from.equals(to)) return 0;
+        int moved = 0;
+        for (Zone zone : data.zones) {
+            if (!zone.world.equals(from)) continue;
+            zone.world = to;
+            moved++;
+        }
+        if (moved > 0) changed();
+        return moved;
+    }
+
     public static boolean isInCurrentWorld(Zone zone) {
         return zone.world.equals(FilterRules.currentWorld()) && zone.dimension.equals(FilterRules.currentDimension());
     }

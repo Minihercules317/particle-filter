@@ -20,6 +20,7 @@ All code in this project is written by Claude (Anthropic's AI model); see the RE
 - Config in the Mods list now opens two new settings, both off by default, instead of the menu (a button there still opens it in a world): **Walk while the menu is open** (move, jump and sneak while a Particle Filter screen is open, except while typing in a box) and **Lines to zones** (a line from your crosshair to each zone in its outline color, shown through blocks whenever outlines show)
 - Long text in the menus wraps instead of being cut off with "…"
 - If the config file can't be read (for example after a typo in a hand edit), it is kept as a backup copy (`particlefilter.broken-<time>.json`) instead of being overwritten with defaults
+- Zones in singleplayer now belong to the save itself rather than the world's name, so two worlds with the same name no longer share zones, and renaming a world keeps its zones. Zones from earlier versions move over the first time you open the world (unless another save's folder has that exact name, as their owner can't be told apart)
 - Config files from earlier versions load as they are: block entries become the matching group rules, and the new settings get defaults. An earlier version opening the config afterwards no longer sees those block entries
 
 ## 1.2.0
