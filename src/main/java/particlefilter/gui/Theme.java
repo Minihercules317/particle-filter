@@ -4,6 +4,8 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import particlefilter.config.Zone;
+import particlefilter.filter.ParticleKey;
+import particlefilter.filter.ParticlePattern;
 
 import java.util.Locale;
 
@@ -48,6 +50,16 @@ public final class Theme {
     public static final int NEW_ZONE = 0xFF40E6FF;
 
     private Theme() {}
+
+    /**
+     * The dot color of a rule entry in a list: groups of particles made from blocks ("*@minecraft:stone") like the old
+     * block entries, others by whether the particle is typed.
+     */
+    public static int entryColor(String entry) {
+        ParticlePattern pattern = ParticlePattern.parse(entry);
+        if (pattern != null && pattern.anyParticle()) return BLOCK;
+        return ParticleKey.isTyped(entry) ? TYPED : UNTYPED;
+    }
 
     /** The color of [zone]'s outline in the world, also used for it in the menu. */
     public static int zoneColor(Zone zone) {

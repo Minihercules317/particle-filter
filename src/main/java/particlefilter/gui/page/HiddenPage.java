@@ -6,8 +6,6 @@ import org.lwjgl.glfw.GLFW;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
-import particlefilter.filter.ParticleKey;
-import particlefilter.filter.ParticlePattern;
 import particlefilter.gui.RuleNames;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen.Piece;
@@ -142,7 +140,7 @@ public class HiddenPage extends Page {
         if (!everywhere.isEmpty()) {
             rows.add(section(Theme.caps("particlefilter.hidden.section_everywhere", everywhere.size()), !mode.global, pausedTip));
             for (String p : everywhere) {
-                rows.add(screen.entryRow(RuleNames.of(p), p, particleColor(p), !mode.global,
+                rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.global,
                     () -> PfConfig.isHiddenEverywhere(p), on -> PfConfig.setEverywhereOn(p, on), () -> PfConfig.setHiddenEverywhere(p, false), null));
             }
         }
@@ -154,7 +152,7 @@ public class HiddenPage extends Page {
             boolean here = PfConfig.isInCurrentWorld(zone);
             rows.add(zoneSection(zone, here, !mode.zones, pausedTip));
             for (String p : listed(zone.particles, zone.disabledParticles)) {
-                rows.add(screen.entryRow(RuleNames.of(p), p, particleColor(p), !mode.zones,
+                rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.zones,
                     () -> zone.particles.contains(p), on -> PfConfig.setZoneEntryOn(zone, p, on), () -> PfConfig.setHiddenInZone(zone, p, false),
                     here ? zone : null));
             }
@@ -162,12 +160,6 @@ public class HiddenPage extends Page {
         return rows;
     }
 
-    /** Dot color: groups of particles made from blocks like the old block entries, others by whether they're typed. */
-    private static int particleColor(String entry) {
-        ParticlePattern pattern = ParticlePattern.parse(entry);
-        if (pattern != null && pattern.anyParticle()) return Theme.BLOCK;
-        return ParticleKey.isTyped(entry) ? Theme.TYPED : Theme.UNTYPED;
-    }
 
     /** Room the Paused pill takes after a heading's last line, counting the gap before it. */
     private int pausedRoom(String pausedText) {
