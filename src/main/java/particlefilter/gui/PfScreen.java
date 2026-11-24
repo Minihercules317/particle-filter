@@ -11,6 +11,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
+import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.gui.widget.FlatButton;
 import particlefilter.gui.widget.ScrollPanel;
@@ -91,6 +92,7 @@ public abstract class PfScreen extends Screen {
     @Override
     public void removed() {
         ZoneRenderer.clear();
+        PfConfig.flush();
     }
 
     /** Rebuilds the screen after a change, keeping the list scrolled where it was. */

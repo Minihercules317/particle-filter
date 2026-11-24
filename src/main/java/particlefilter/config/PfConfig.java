@@ -232,8 +232,8 @@ public final class PfConfig {
     }
 
     /**
-     * Runs [changes] without writing them to the file, for live previews such as a slider being dragged: they apply
-     * in the game at once, and the next save (when the drag ends) writes them along with everything else.
+     * Runs [changes] without writing them to the file, for live previews such as a slider being dragged or typing a
+     * zone name: they apply in the game at once, and the next save or {@link #flush} writes them.
      */
     public static void unsaved(Runnable changes) {
         saveHolds++;
@@ -241,6 +241,17 @@ public final class PfConfig {
             changes.run();
         } finally {
             saveHolds--;
+        }
+    }
+
+    /**
+     * Writes changes made with {@link #unsaved} that nothing has saved yet. Called when a Particle Filter screen closes
+     * and on client ticks while none is open, so a cut-off slider drag or a typed zone name is never lost.
+     */
+    public static void flush() {
+        if (saveHolds == 0 && savePending) {
+            savePending = false;
+            save();
         }
     }
 

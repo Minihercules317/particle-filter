@@ -83,7 +83,7 @@ public class ZoneEditScreen extends PfScreen {
         name.setValue(zone.name);
         name.setResponder(s -> {
             zone.name = s;
-            PfConfig.changed();
+            PfConfig.unsaved(PfConfig::changed); // written when the screen closes, not once per character
         });
         rows.add(new Row(FIELD_ROW, (g, x, y, rw, h, hovered) -> {}).add(name, 0));
 

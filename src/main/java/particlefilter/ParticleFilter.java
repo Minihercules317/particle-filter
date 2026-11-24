@@ -22,6 +22,7 @@ import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.filter.FilterRules;
 import particlefilter.gui.ParticleFilterScreen;
+import particlefilter.gui.PfScreen;
 import particlefilter.gui.ParticleFilterScreen.Tab;
 import particlefilter.gui.SettingsScreen;
 import particlefilter.render.ZoneRenderer;
@@ -110,6 +111,8 @@ public final class ParticleFilter {
             ParticleScan.reset();
         }
         ParticleScan.tick();
+        // Changes kept unsaved while a screen was open (a zone name, a slider drag) are written once it is closed.
+        if (!(mc.screen instanceof PfScreen)) PfConfig.flush();
         if (pendingScreen != null) {
             Supplier<Screen> screen = pendingScreen;
             pendingScreen = null;

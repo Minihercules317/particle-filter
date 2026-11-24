@@ -85,6 +85,20 @@ class PfConfigFileTest {
     }
 
     @Test
+    void unsavedChangeIsWrittenByFlushNotBefore() throws IOException {
+        // Typing a zone name or dragging a slider applies at once but writes the file once, when the screen closes.
+        Path file = dir.resolve("particlefilter.json");
+        PfConfig.load(file);
+
+        PfConfig.unsaved(() -> PfConfig.setScanSeconds(9));
+        assertEquals(9, PfConfig.scanSeconds());
+        assertFalse(Files.readString(file).contains("\"scanSeconds\": 9"), "written before the flush");
+
+        PfConfig.flush();
+        assertTrue(Files.readString(file).contains("\"scanSeconds\": 9"), "the flush didn't write it");
+    }
+
+    @Test
     void saveLeavesAnUnrelatedTmpFileAloneAndCleansUpItsOwn() throws IOException {
         Path file = dir.resolve("particlefilter.json");
         Files.writeString(file, "{\"hiddenParticles\": [\"minecraft:smoke\"]}");
