@@ -193,6 +193,25 @@ class FilterRulesTest {
         assertFalse(rules.hidesParticle(SMOKE, 0, 0, 0));
     }
 
+    @Test
+    void invalidEntryMatchesAsTheCompiledRulesDo() {
+        // The Scan and Hidden pages ask entryMatches; it must agree with what spawning checks, block copies included.
+        String entry = "Weird Name";
+        FilterRules.Snapshot rules = compile(FilterMode.ALL, List.of(entry));
+
+        for (String key : List.of(entry, entry + "@minecraft:stone", SMOKE, SMOKE + "@minecraft:stone", "Weird")) {
+            assertEquals(rules.hidesParticle(key, 0, 0, 0), ParticlePattern.entryMatches(entry, key, ORES), key);
+        }
+        assertTrue(ParticlePattern.entryMatches(entry, entry + "@minecraft:stone", ORES));
+
+        String withBlock = "Weird@not a block"; // invalid, yet still matches a key written exactly like it
+        FilterRules.Snapshot blockRules = compile(FilterMode.ALL, List.of(withBlock));
+        for (String key : List.of(withBlock, "Weird", "Weird@minecraft:stone")) {
+            assertEquals(blockRules.hidesParticle(key, 0, 0, 0), ParticlePattern.entryMatches(withBlock, key, ORES), key);
+        }
+        assertTrue(ParticlePattern.entryMatches(withBlock, withBlock, ORES));
+    }
+
     // ---- Active rules ----
 
     private static final List<String> EVERYWHERE = List.of(SMOKE, "*@minecraft:stone");

@@ -196,7 +196,7 @@ public final class FilterRules {
 
     /**
      * True if the rule [entry] covers the particle [key], as the compiled rules would (tags answered by the game). An
-     * entry that isn't a valid pattern only covers a particle with exactly that name.
+     * entry that isn't a valid pattern covers the particle with exactly that name, made from any block or none.
      */
     public static boolean entryMatches(String entry, String key) {
         return ParticlePattern.entryMatches(entry, key, snapshot.tags);

@@ -169,10 +169,13 @@ public record ParticlePattern(String particle, String block) {
         return a != null && b != null && a.covers(b, tags);
     }
 
-    /** True if [entry] matches the particle [key]; an entry that isn't a valid pattern only matches its own name. */
+    /**
+     * True if [entry] matches the particle [key]. An entry that isn't a valid pattern matches the particle with exactly
+     * that name, made from any block or none, as the compiled rules do.
+     */
     public static boolean entryMatches(String entry, String key, TagCheck tags) {
         ParticlePattern pattern = parse(entry);
-        return pattern == null ? entry.equals(key) : pattern.matches(key, tags);
+        return pattern == null ? entry.equals(key) || entry.equals(ParticleKey.base(key)) : pattern.matches(key, tags);
     }
 
     /** The entry as saved: "particle" or "particle@block". */
