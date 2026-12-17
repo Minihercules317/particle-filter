@@ -21,7 +21,8 @@ Argument: the new version, e.g. `1.2.0` (no leading `v`). If it's missing, sugge
 - Set `mod.version = "<version>"` in `stonecutter.properties.toml`.
 - Check `stonecutter.gradle.kts` says `stonecutter active "1.21.1-neoforge"` (run `./gradlew "Reset active project"` if not).
 - `mise exec -- ./gradlew build buildAndCollect` must pass; it writes one jar per version and loader to `build/libs/<version>/`.
-- Quick test: ask the user to drop `particlefilter-neoforge-<version>+1.21.1.jar` into their ATM10 instance (replacing the old jar) and check the changed features. The ATM10 instance only covers NeoForge 1.21.1, so check the Forge 1.20.1 jar too: ask the user for a 1.20.1 Forge instance, or use a temporary self-test hook on `:1.20.1-forge:runClient` (see CLAUDE.md, and delete it after). Don't tag until the user confirms both work in game.
+- Play the in-game tests on both versions: `mise exec -- ./gradlew :1.21.1-neoforge:runClientTest`, then `:1.20.1-forge:runClientTest`. Every test must pass; look through the screenshots in `run/<mc>-<loader>-test/screenshots/`.
+- Then ask the user to play with `particlefilter-neoforge-<version>+1.21.1.jar` in their ATM10 instance (`mc-deploy pf`, with the game closed) and say whether anything feels off, mainly with other mods' particles. Don't tag until they have.
 
 ## 4. Commit, tag, push
 - Commit `CHANGELOG.md` and `stonecutter.properties.toml` as "Bump version to <version>" (repo-local noreply identity, plus the Co-Authored-By line).

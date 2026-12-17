@@ -1,0 +1,21 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "pftest"
+version = "1"
+displayName = "Particle Filter in-game tests"
+authors = "Claude by Anthropic (code)"
+description = "Plays through Particle Filter in a real game and checks the results (./gradlew runClientTest). Never part of the released jar."
+
+# NeoForge reads this; Forge 1.20.1 gets the config from the run's --mixin.config argument.
+[[mixins]]
+config = "pftest.mixins.json"
+
+[[dependencies.pftest]]
+modId = "particlefilter"
+${required}
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"

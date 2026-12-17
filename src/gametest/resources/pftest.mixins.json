@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "pftest.mixin",
+  "compatibilityLevel": "${java}",
+  "client": [
+    "HiddenWindowMixin",
+    "MouseHandlerAccess"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

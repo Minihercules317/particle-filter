@@ -1,0 +1,6 @@
+{
+  "pack": {
+    "description": "Particle Filter in-game tests",
+    "pack_format": ${pack_format}
+  }
+}

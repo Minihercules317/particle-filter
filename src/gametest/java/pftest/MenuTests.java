@@ -1,0 +1,174 @@
+package pftest;
+
+import net.minecraft.core.particles.ParticleTypes;
+import org.lwjgl.glfw.GLFW;
+import particlefilter.config.PfConfig;
+import particlefilter.gui.GuideScreen;
+import particlefilter.gui.ParticleFilterScreen;
+import particlefilter.gui.ParticleFilterScreen.Tab;
+import particlefilter.gui.SettingsScreen;
+import particlefilter.gui.widget.Slider;
+import particlefilter.gui.widget.TextField;
+import particlefilter.scan.ParticleScan;
+
+import java.util.List;
+
+import static pftest.Game.MC;
+import static pftest.Runner.test;
+import static pftest.Spots.A;
+import static pftest.Spots.B;
+import static pftest.Spots.scan;
+import static pftest.Spots.spawn;
+
+/** The menu's controls and window. */
+final class MenuTests {
+
+    private MenuTests() {}
+
+    private static Slider radius() {
+        return Menu.widgets(Slider.class).get(0);
+    }
+
+    private static Slider merge() {
+        return Menu.widgets(Slider.class).get(1);
+    }
+
+    /** Presses [slider]'s knob at [from] and drags it to [to] without letting go; returns where the mouse is. */
+    private static double grab(Slider slider, int from, int to, int min, int max) {
+        double start = Menu.knobX(slider, from, min, max), end = Menu.knobX(slider, to, min, max);
+        Menu.moveMouse(start, Menu.middleY(slider));
+        Menu.press(start, Menu.middleY(slider));
+        Menu.drag(start, Menu.middleY(slider), end, Menu.middleY(slider));
+        Check.equal("the slider while dragging", to, Game.get(slider::intValue));
+        return end;
+    }
+
+    static void register() {
+        // ---- numbers
+
+        test("two digits can be typed into Zone options", () -> {
+            scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5));
+            Game.run(() -> PfConfig.setZoneOptionsOpen(true));
+            Menu.open(Tab.SCAN);
+            Menu.click(Menu.here("minecraft:smoke"));
+            TextField distance = Menu.fields().get(1);
+            Check.equal("the source distance box", "6", Game.get(distance::getValue));
+            Menu.click(distance);
+            Menu.key(GLFW.GLFW_KEY_END);
+            Menu.key(GLFW.GLFW_KEY_BACKSPACE);
+            Menu.type("12");
+            Check.equal("source distance", 12, Game.get(PfConfig::sourceDistance));
+            Menu.click(Menu.fields().get(2));
+            Menu.key(GLFW.GLFW_KEY_END);
+            Menu.key(GLFW.GLFW_KEY_BACKSPACE);
+            Menu.type("16");
+            Check.equal("most zones", 16, Game.get(PfConfig::maxZones));
+            Check.equal("zones once typed", 2, Game.get(() -> PfConfig.zonesHere().size()));
+        });
+
+        test("the Zone options step buttons still step", () -> {
+            scan(spawn(ParticleTypes.SMOKE, A, 10));
+            Game.run(() -> PfConfig.setZoneOptionsOpen(true));
+            Menu.open(Tab.SCAN);
+            TextField distance = Menu.fields().get(1);
+            Menu.click(distance.getX() + distance.getWidth() + 8, Menu.middleY(distance));
+            Menu.click(distance.getX() + distance.getWidth() + 8, Menu.middleY(distance));
+            Check.equal("source distance", 8, Game.get(PfConfig::sourceDistance));
+        });
+
+        // ---- sliders
+
+        test("a slider dragged past the end of a scan keeps following the mouse and is applied", () -> {
+            Menu.open(Tab.SCAN);
+            Game.run(ParticleScan::start);
+            Game.ticks(3);
+            Slider slider = radius();
+            double x = grab(slider, PfConfig.MAX_SCAN_RADIUS, 10, PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS);
+            Game.waitFor("the scan to end", 20, () -> !ParticleScan.isRunning());
+            Game.ticks(3);
+            double end = Menu.knobX(slider, 20, PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS);
+            Menu.drag(x, Menu.middleY(slider), end, Menu.middleY(slider));
+            Menu.release(end, Menu.middleY(slider));
+            Game.ticks(3);
+            Check.equal("radius", 20, Game.get(PfConfig::scanRadius));
+            Check.equal("the slider shown", 20, Game.get(radius()::intValue));
+            Check.that("the scan button still says it is scanning", Menu.labelled("particlefilter.scan.button").active);
+        });
+
+        test("a slider being dragged is applied when Esc closes the menu", () -> {
+            Menu.open(Tab.SCAN);
+            grab(radius(), PfConfig.MAX_SCAN_RADIUS, 10, PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS);
+            Menu.key(GLFW.GLFW_KEY_ESCAPE);
+            Check.equal("the screen after Esc", null, Menu.screen());
+            Check.equal("radius", 10, Game.get(PfConfig::scanRadius));
+            Check.that("the radius wasn't saved", Game.savedConfig().contains("\"scanRadius\": 10"));
+        });
+
+        test("the merge slider moves the zones while dragged and is saved when let go", () -> {
+            // Boxes of 2 x 1 x 1 sharing one block: half of each, so they merge at 50% and not above.
+            scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(ParticleTypes.SMOKE, A.east(), 5),
+                spawn(ParticleTypes.FLAME, A.east(), 5), spawn(ParticleTypes.FLAME, A.east(2), 5));
+            Game.run(() -> PfConfig.setZoneOptionsOpen(true));
+            Menu.open(Tab.SCAN);
+            Menu.click(Menu.here("minecraft:smoke"));
+            Menu.click(Menu.here("minecraft:flame"));
+            Check.equal("zones at 50%", 1, Game.get(() -> PfConfig.zonesHere().size()));
+            Slider slider = merge();
+            double x = grab(slider, 50, 90, PfConfig.MIN_MERGE_PERCENT, PfConfig.MAX_MERGE_PERCENT);
+            Check.equal("zones while dragging", 2, Game.get(() -> PfConfig.zonesHere().size()));
+            Menu.release(x, Menu.middleY(slider));
+            Game.ticks(2);
+            Check.that("the percentage wasn't saved", Game.savedConfig().contains("\"mergePercent\": 90"));
+        });
+
+        // ---- the window
+
+        test("the window moves, resizes, is saved, and a double click puts it back", () -> {
+            Menu.open(Tab.ZONES);
+            Game.run(() -> PfConfig.setWindow(new PfConfig.Window(20, 20, 540, 300)));
+            Menu.open(Tab.ZONES);
+            // An empty part of the sidebar, between the pages and Active rules.
+            Menu.press(60, 130);
+            Menu.drag(60, 130, 70, 140);
+            Menu.release(70, 140);
+            Game.ticks(2);
+            Check.equal("the window once moved", new PfConfig.Window(30, 30, 540, 300), Game.get(PfConfig::window));
+            Menu.press(570, 200);
+            Menu.drag(570, 200, 550, 200);
+            Menu.release(550, 200);
+            Game.ticks(2);
+            Check.equal("the window once resized", new PfConfig.Window(30, 30, 520, 300), Game.get(PfConfig::window));
+            Game.run(() -> {
+                for (int i = 0; i < 2; i++) {
+                    MC.screen.mouseClicked(70, 140, 0);
+                    MC.screen.mouseReleased(70, 140, 0);
+                }
+            });
+            Check.equal("the window after a double click", null, Game.get(PfConfig::window));
+        });
+
+        test("every screen draws at the smallest and largest window", () -> {
+            scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
+            Game.run(() -> {
+                PfConfig.setZoneOptionsOpen(true);
+                PfConfig.setHiddenEverywhere("minecraft:lava", true);
+                PfConfig.createZone(0, 100, 0, 3, 3, 3);
+            });
+            for (PfConfig.Window window : List.of(new PfConfig.Window(0, 0, 500, 250), new PfConfig.Window(0, 0, 640, 360))) {
+                Game.run(() -> PfConfig.setWindow(window));
+                for (Tab tab : Tab.values()) {
+                    Menu.open(tab);
+                    Game.screenshot(tab.name().toLowerCase(java.util.Locale.ROOT) + "-" + window.width());
+                }
+            }
+            Menu.open(Tab.ZONES);
+            Menu.click(Menu.labelled("particlefilter.edit"));
+            Game.screenshot("zone-editor");
+            Game.run(() -> MC.setScreen(new GuideScreen(new ParticleFilterScreen(null, null))));
+            Game.screenshot("guide");
+            Game.run(() -> MC.setScreen(new SettingsScreen(null)));
+            Game.screenshot("settings");
+            Check.that("a screen closed by itself", Menu.screen() instanceof SettingsScreen);
+        });
+    }
+}

@@ -1,0 +1,114 @@
+package pftest;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.block.Blocks;
+import org.lwjgl.glfw.GLFW;
+import particlefilter.ParticleFilter;
+import particlefilter.config.FilterMode;
+import particlefilter.config.PfConfig;
+import particlefilter.gui.ParticleFilterScreen.Tab;
+import particlefilter.scan.ParticleScan;
+
+import java.util.List;
+
+import static pftest.Runner.test;
+import static pftest.Spots.A;
+import static pftest.Spots.B;
+import static pftest.Spots.scan;
+import static pftest.Spots.spawn;
+
+/** Hiding particles in the running game: the hooks into it, rules, the config file and keybinds. */
+final class BasicTests {
+
+    static final String MOVED_ZONES = "zones kept under a world's name move to its save folder";
+
+    private static final BlockParticleOption STONE = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState());
+    private static final BlockParticleOption IRON_ORE = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.IRON_ORE.defaultBlockState());
+
+    private BasicTests() {}
+
+    /** On the title screen: a zone as 1.2.0 saved it, under the name of the world about to be opened. */
+    static void beforeJoining() {
+        try {
+            java.nio.file.Files.writeString(Game.configFile(), """
+                {"zones": [{"id": "old", "name": "Old zone", "world": "%s", "dimension": "minecraft:overworld",
+                  "x": 0, "y": 100, "z": 0, "width": 5, "height": 5, "length": 5, "particles": ["minecraft:smoke"]}]}
+                """.formatted(Game.WORLD_NAME));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        Game.run(() -> PfConfig.load(Game.configFile()));
+    }
+
+    static void register() {
+        test(MOVED_ZONES, () -> {
+            Check.equal("the zone's world", List.of(Game.WORLD_FOLDER), Game.get(() -> PfConfig.zones().stream().map(z -> z.world).toList()));
+            Check.equal("zones in this world", 1, Game.get(() -> PfConfig.zonesHere().size()));
+            Check.that("the zone doesn't hide smoke", Game.hides(ParticleTypes.SMOKE, new net.minecraft.core.BlockPos(0, 101, 0)));
+        });
+
+        test("a scan lists what spawned, with the block it was made from", () -> {
+            scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(STONE, A, 3));
+            Check.equal("smoke", 5, Game.get(() -> ParticleScan.result("minecraft:smoke").count()));
+            Check.equal("stone dust", 3, Game.get(() -> ParticleScan.result("minecraft:block@minecraft:stone").count()));
+        });
+
+        test("Everywhere hides a particle everywhere, and is saved", () -> {
+            scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(ParticleTypes.FLAME, A, 5));
+            Menu.open(Tab.SCAN);
+            Menu.click(Menu.everywhere("minecraft:smoke"));
+            Check.that("smoke still appears", Game.hides(ParticleTypes.SMOKE, A) && Game.hides(ParticleTypes.SMOKE, B));
+            Check.that("flame is hidden too", !Game.hides(ParticleTypes.FLAME, A));
+            Check.that("the rule wasn't saved", Game.savedConfig().contains("minecraft:smoke"));
+            Menu.click(Menu.everywhere("minecraft:smoke"));
+            Check.that("smoke stays hidden after switching it off", !Game.hides(ParticleTypes.SMOKE, A));
+        });
+
+        test("Enter on the Hidden page hides a block tag", () -> {
+            //? if >1.20.1 {
+            String tag = "#c:ores";
+            //?} else {
+            /*String tag = "#forge:ores";
+            *///?}
+            Menu.open(Tab.HIDDEN);
+            Menu.click(Menu.fields().get(0));
+            Menu.type(tag);
+            Menu.key(GLFW.GLFW_KEY_ENTER);
+            Check.equal("rules", List.of("*@" + tag), Game.get(() -> List.copyOf(PfConfig.hiddenParticles())));
+            Check.that("ore dust still appears", Game.hides(IRON_ORE, A));
+            Check.that("stone dust is hidden too", !Game.hides(STONE, A));
+        });
+
+        test("a renamed zone keeps its name in the file", () -> {
+            Game.run(() -> PfConfig.createZone(0, 100, 0, 3, 3, 3));
+            Menu.open(Tab.ZONES);
+            Menu.click(Menu.labelled("particlefilter.edit"));
+            Menu.click(Menu.fields().get(0));
+            Menu.key(GLFW.GLFW_KEY_END);
+            Menu.type(" of mine");
+            Menu.close();
+            Check.equal("the name", "Zone 1 of mine", Game.get(() -> PfConfig.zones().get(0).name));
+            Game.run(() -> PfConfig.load(Game.configFile())); // as a restart would
+            Check.equal("the name after loading the file", "Zone 1 of mine", Game.get(() -> PfConfig.zones().get(0).name));
+        });
+
+        test("Toggle block saves and removes its rule while Active rules is Zones only", () -> {
+            KeyMapping toggle = ParticleFilter.KEYS.stream().filter(k -> k.getName().endsWith("toggle_block")).findFirst().orElseThrow();
+            InputConstants.Key f9 = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_F9);
+            Game.run(() -> {
+                toggle.setKey(f9);
+                KeyMapping.resetMapping();
+                PfConfig.setMode(FilterMode.ZONES);
+            });
+            Game.run(() -> KeyMapping.click(f9));
+            Game.ticks(2);
+            Check.equal("rules after the first press", List.of("*@minecraft:stone"), Game.get(() -> List.copyOf(PfConfig.hiddenParticles())));
+            Game.run(() -> KeyMapping.click(f9));
+            Game.ticks(2);
+            Check.equal("rules after the second press", List.of(), Game.get(() -> List.copyOf(PfConfig.hiddenParticles())));
+        });
+    }
+}
