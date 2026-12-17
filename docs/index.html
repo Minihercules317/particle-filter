@@ -44,7 +44,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Particle Filter",
-  "description": "A client-side Minecraft mod that scans which particles are on screen and hides the chosen ones everywhere, only inside named zones, or only for specific blocks' breaking and mining particles.",
+  "description": "A client-side Minecraft mod that scans which particles are on screen and hides the chosen ones, one by one or a whole mod's at once, everywhere, only inside named zones, or only for specific blocks' breaking and mining particles.",
   "url": "https://minihercules317.github.io/particle-filter/",
   "image": "https://minihercules317.github.io/particle-filter/assets/img/og-image.jpg",
   "screenshot": "https://minihercules317.github.io/particle-filter/assets/img/4-scan.webp",
@@ -137,14 +137,14 @@
   <section id="how-it-works" aria-labelledby="how-title">
     <div class="wrap">
       <h2 id="how-title">How it works</h2>
-      <p class="section-intro">Open the menu with <code>/particles</code> (or a keybind, or the Config button in the Mods list). The game keeps running behind it, so you can watch the result as you go.</p>
+      <p class="section-intro">Open the menu with <code>/particles</code> (or a keybind). The game keeps running behind it, so you can watch the result as you go.</p>
       <ol class="steps">
         <li>
           <img src="assets/img/4-scan.webp" srcset="assets/img/4-scan-640.webp 640w, assets/img/4-scan.webp 1280w" sizes="(min-width: 1120px) 340px, (min-width: 860px) 30vw, calc(100vw - 32px)" width="1280" height="800" loading="lazy"
             alt="The Scan page listing four particle types found around a Growth Accelerator: ae2:energy_fx seen 3847 times, TerrainParticle 2142 times, ae2:lightning_fx 70 times and minecraft:falling_nectar once, each with Everywhere and Here switches.">
           <div class="step-body">
             <h3>Scan nearby particles</h3>
-            <p>Look at where the particles come from, or stand near them, and press Scan. For 5 seconds it records every particle spawned within 6 blocks and lists them by ID, such as <code>minecraft:flame</code> or <code>ae2:energy_fx</code>, with counts.</p>
+            <p>Look at where the particles come from, or stand near them, and press Scan. For a few seconds it records every particle spawned nearby, then lists them by ID, such as <code>minecraft:flame</code> or <code>ae2:energy_fx</code>, with counts and in a folder per mod. You choose how long it records and how far it reaches.</p>
           </div>
         </li>
         <li>
@@ -152,7 +152,7 @@
             alt="The Hidden page, listing hidden particles grouped by whether they apply everywhere, in a named zone, or to block breaking, each with an Unhide button.">
           <div class="step-body">
             <h3>Choose what to hide</h3>
-            <p>Flip <strong>Everywhere</strong> or <strong>Here</strong> next to each particle you don't want. The Hidden page keeps one list of every rule and where it applies, with one-click unhide.</p>
+            <p>Flip <strong>Everywhere</strong> or <strong>Here</strong> next to a particle you don't want, or on a folder to hide the whole group. The Hidden page keeps one list of every rule and where it applies; switch a rule off to see its particles again, or delete it.</p>
           </div>
         </li>
         <li>
@@ -160,7 +160,7 @@
             alt="An orange zone outline drawn in the world around a floor of machines; particles listed for this zone are hidden only inside it.">
           <div class="step-body">
             <h3>Hide it everywhere, or just here</h3>
-            <p><strong>Here</strong> adds the particle to the zone around the scanned spot, creating a zone just big enough to cover where those particles appeared if there isn't one. Resize and move it while the outline updates live in the world.</p>
+            <p><strong>Here</strong> adds the particle to the zone at the scanned spot. If there isn't one, it makes zones just big enough to cover where the particles appeared, one per source, so two machines far apart get separate zones. Move and resize them while the outline updates live in the world.</p>
           </div>
         </li>
       </ol>
@@ -214,7 +214,8 @@
           <ul>
             <li>Edit in a side panel while the outline moves live in the world</li>
             <li>Type exact values, use −/+ buttons, or snap to yourself or your crosshair</li>
-            <li>Outlines can stay visible while you play</li>
+            <li>Every zone has its own outline color, and outlines can stay visible while you play</li>
+            <li><strong>Grow to fit</strong> offers to enlarge a zone when a particle it hides still appears just outside it</li>
             <li>Zones belong to one server (or singleplayer world) and dimension</li>
           </ul>
         </div>
@@ -227,11 +228,19 @@
       <div class="cards">
         <div class="card">
           <h3>Particle scanner</h3>
-          <p>Finds particles by watching what actually spawns within 6 blocks for 5 seconds, so it works for vanilla and modded effects alike, with counts for each. Particles that mods spawn without a registered type are listed by class name so they can still be hidden. <code>/particles scan</code> starts one from chat.</p>
+          <p>Finds particles by watching what actually spawns, so it works for vanilla and modded effects alike, with counts for each. Scans last 3 seconds and reach 6 blocks unless you change that (up to 60 seconds and 32 blocks). Particles your rules already hide are listed too, dimmed, so you can see what's left. Particles that mods spawn without a registered type are listed by class name so they can still be hidden. <code>/particles scan</code> starts one from chat.</p>
+        </div>
+        <div class="card">
+          <h3>Folders and groups</h3>
+          <p>Scan results are grouped by mod. One switch on a mod's folder hides its particles and everything made from its blocks, including ones the scan didn't catch. You can also type a group on the Hidden page, such as a mod's particles (<code>geore:*</code>) or one particle from certain blocks (<code>minecraft:block@geore:*</code>).</p>
+        </div>
+        <div class="card">
+          <h3>Zone options</h3>
+          <p>The zones Here makes fit themselves, so you can leave these closed. Open them to set how far apart spots can be and still count as one source, how many zones one particle gets, and how much zones must overlap to merge.</p>
         </div>
         <div class="card">
           <h3>Block-specific particles</h3>
-          <p>Hide the breaking, mining and block-dust (sprinting and landing) particles of a single block ID, every block from a mod (<code>modid:*</code>), or a block tag (<code>#c:ores</code>). A keybind toggles the block you're looking at.</p>
+          <p>Hide the breaking, mining and block-dust (sprinting and landing) particles of a single block ID, every block from a mod (<code>modid:*</code>), or a block tag (<code>#c:ores</code>). A scan lists debris once per block, so you can hide one block's and keep another's. A keybind toggles the block you're looking at.</p>
         </div>
         <div class="card">
           <h3>Global hiding</h3>
@@ -294,7 +303,11 @@
         </article>
         <article>
           <h3>How do I find out what a modded particle is called?</h3>
-          <p>Use the scanner. It records every particle spawned within 6 blocks of where you're looking for 5 seconds and lists them by ID, for example <code>ae2:energy_fx</code>, with a count for each. The part before the colon is usually the mod that adds it. Particles spawned without a registered type are listed by their class name.</p>
+          <p>Use the scanner. For a few seconds it records every particle spawned around where you're looking, then lists them by ID, for example <code>ae2:energy_fx</code>, with a count for each and grouped by mod. The part before the colon is usually the mod that adds it. Particles spawned without a registered type are listed by their class name.</p>
+        </article>
+        <article>
+          <h3>Can I hide all of one mod's particles?</h3>
+          <p>Yes. After a scan, switch on <strong>Everywhere</strong> or <strong>Here</strong> on that mod's folder. That covers the mod's own particles and everything made from its blocks, including ones that didn't appear during the scan. Without a scan, type the mod on the Hidden page, for example <code>geore:*</code>: <strong>Hide particle</strong> covers its particles, <strong>Hide block</strong> what its blocks make.</p>
         </article>
         <article>
           <h3>Can I disable block-breaking particles for specific blocks?</h3>
@@ -315,7 +328,7 @@
         </article>
         <article>
           <h3>Can I see the particles again later?</h3>
-          <p>Yes. Unhide any rule from the Hidden page, set Active rules to <strong>None (show all)</strong>, or hold the <strong>Hold to Show All Particles</strong> key. Your rules are saved in <code>config/particlefilter.json</code> either way.</p>
+          <p>Yes. Switch a rule off on the Hidden page (it stays in the list) or delete it there. You can also set Active rules to <strong>None (show all)</strong> or hold the <strong>Hold to Show All Particles</strong> key. Your rules are saved in <code>config/particlefilter.json</code> either way.</p>
         </article>
       </div>
     </div>
@@ -352,6 +365,7 @@
         <h2 id="who-title">Who made it: AI disclosure</h2>
         <p><strong>Particle Filter's code was written by an AI.</strong> All of the source code, build configuration and documentation, including this website, were written by Claude, an AI model made by Anthropic, working in Claude Code.</p>
         <p>The project owner, Minihercules317, came up with the idea, asked for and decided on the features and design, tested every version in game, recorded the media and drew the icon (shown here). Minihercules317 did not write the code. It has been tested in game, but no human has reviewed it line by line.</p>
+        <p><a href="https://github.com/muad-yasin">muad-yasin</a> ran an independent review of the 1.3.0 code, carried out with Claude, and shared its findings. More than twenty of the problems it found were fixed before release.</p>
         <p><a href="https://github.com/Minihercules317/particle-filter#who-did-what">Read the full breakdown of who did what</a></p>
       </div>
     </div>

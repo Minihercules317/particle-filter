@@ -9,6 +9,7 @@ Argument: the new version, e.g. `1.2.0` (no leading `v`). If it's missing, sugge
 
 ## 1. Check the state
 - `git status` is clean and on `main`, up to date with `origin/main`.
+- If the work is on a feature branch, merge it into `main` only once the docs and screenshots are ready: pushing `main` puts the website (`docs/`) live, and the CurseForge description loads `docs/images/` from `main`, so new screenshots keep the old file names.
 - `git log --oneline $(git describe --tags --abbrev=0)..HEAD` lists what this release contains. If it's empty, stop and say so.
 - The last run of the Build workflow on main is green (`gh run list --workflow build.yml -L 1`).
 
@@ -41,5 +42,6 @@ Argument: the new version, e.g. `1.2.0` (no leading `v`). If it's missing, sugge
 
 ## 7. Review the page
 - WebFetch https://www.curseforge.com/minecraft/mc-mods/particle-filter and the Files tab: the new files listed (or under review), the description current, and any new comments.
+- The live description may have been edited on CurseForge: compare it with `~/Work/notes/curseforge-description.md` first and start from the live text.
 - If the description should mention new features, update `~/Work/notes/curseforge-description.md` (GitHub links stay at the bottom) and show the user the change before anyone pastes it.
 - Report: release URL, SHA-256, CurseForge status, anything the user should do by hand.
