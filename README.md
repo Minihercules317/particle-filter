@@ -4,7 +4,7 @@
 
 A client-side Minecraft mod (NeoForge 1.21.1 and Forge 1.20.1) for hiding exactly the particles you don't want: everywhere, only inside areas you choose, or only for specific blocks' breaking and mining effects. Everything else keeps its particles.
 
-The usual fix for too many particles is setting Particles to *Minimal*, which removes almost all of them everywhere. Particle Filter is for when you only want *some* gone. Use it to:
+The usual fix for too many particles is setting Particles to *Minimal*, which removes almost all of them everywhere. Mods such as Particle Core and Sodium Extra can turn particle types down or off, but across the whole game. Particle Filter is an alternative for when you only want *some* gone, or only in some places. Use it to:
 
 - calm down busy bases, farms and automated setups
 - stop particular blocks from bursting into debris when you break or mine them
@@ -32,8 +32,8 @@ A crystal farm in All the Mods 10: To the Sky with all particles shown (left) an
 |---|---|
 | ![The Hidden page, grouping hidden particles by zone](docs/images/2-hidden.png) | ![The Zones page, listing each zone's size, position and how many particles it hides](docs/images/3-zones.png) |
 | **Hidden:** everything hidden, grouped by where it applies | **Zones:** each zone's size, position and hidden count |
-| ![Scan results at a growth accelerator: ae2:energy_fx, TerrainParticle, ae2:lightning_fx and minecraft:falling_nectar with how often each appeared](docs/images/4-scan.png) | ![Zone outlines drawn over a machine floor in the world](docs/images/5-zone-outline.png) |
-| **Scan:** lists every particle near what you're looking at, with counts | **Zone outlines** can stay visible while you play |
+| ![Scan results grouped into a folder per mod, with how often each particle appeared and Everywhere and Here switches](docs/images/4-scan.png) | ![Zone outlines drawn over a machine floor in the world](docs/images/5-zone-outline.png) |
+| **Scan:** lists every particle that appears nearby, grouped by mod, with counts | **Zone outlines** can stay visible while you play |
 
 Screenshots are from All the Mods 10: To the Sky.
 
