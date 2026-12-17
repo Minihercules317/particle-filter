@@ -172,7 +172,8 @@ public class ScanPage extends Page {
     @Override
     public void tick() {
         if (scanButton == null) return;
-        if (ParticleScan.generation() != shownScanGeneration) screen.refresh(); // a scan started or finished
+        // A scan started or finished. A slider being dragged would be replaced under the mouse, so wait until it is let go.
+        if (ParticleScan.generation() != shownScanGeneration && !screen.isDraggingSlider()) screen.refresh();
         else if (ParticleScan.isRunning()) scanButton.setMessage(buttonLabel());
     }
 
@@ -345,11 +346,14 @@ public class ScanPage extends Page {
         return y;
     }
 
-    /** A spinner whose new value regroups the zones; the page is laid out again so notices and counts follow. */
+    /**
+     * A spinner whose new value regroups the zones. Only the list is rebuilt, for its notices and counts, so the number
+     * box keeps its focus while typing.
+     */
     private void addSpinner(int x, int y, int value, int min, int max, Component tooltip, IntConsumer onValue) {
         screen.addSpinner(x, y, SPINNER_WIDTH, value, min, max, tooltip, v -> {
             onValue.accept(v);
-            screen.refreshNextTick();
+            screen.replaceRows(rows());
         });
     }
 
@@ -414,7 +418,7 @@ public class ScanPage extends Page {
         ParticlePattern.TagCheck tags = FilterRules.tags();
         ResultTree.Coverage everywhere = within(ResultTree.coverage(node, key -> PfConfig.hiddenParticles(), tags), parent, aboveEverywhere);
         ResultTree.Coverage here = ParticleScan.target() == null ? null
-            : within(ResultTree.coverage(node, ParticleScan::hereEntries, tags), parent, aboveHere);
+            : within(ParticleScan.hereCoverage(node), parent, aboveHere);
         rows.add(nodeRow(node, parent == null ? null : parent.kind, depth, most, everywhere, here));
         if (node.isFolder()) {
             if (isOpen(node)) node.children.forEach(child -> addRows(rows, child, node, everywhere, here, depth + 1, most));
@@ -666,7 +670,7 @@ public class ScanPage extends Page {
         Zone zone = ParticleScan.hereZone();
         if (editZoneButton != null) editZoneButton.active = editableZone() != null;
         ResultTree.Coverage hoveredHere = hovered == null || hovered.rules.isEmpty() ? null
-            : ResultTree.coverage(hovered, ParticleScan::hereEntries, FilterRules.tags());
+            : ParticleScan.hereCoverage(hovered);
         if (hovered != null) {
             // The zones hiding the hovered row's particles, or where Here would put them.
             ZoneRenderer.highlighted = zone;

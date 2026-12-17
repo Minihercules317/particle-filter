@@ -60,6 +60,11 @@ public class Toggle extends AbstractButton {
         return value;
     }
 
+    /** True while the switch shows as partly on. */
+    public boolean isPartial() {
+        return partial;
+    }
+
     /** Shows the switch as partly on while it is off: some of what it stands for is on. */
     public Toggle partial(boolean partial) {
         this.partial = partial && !value;

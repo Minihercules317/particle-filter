@@ -8,6 +8,9 @@ import particlefilter.scan.ResultTree.Node;
 import particlefilter.scan.ResultTree.State;
 
 import java.util.HashSet;
+import java.util.Collection;
+import java.util.Map;
+import java.util.function.Predicate;
 import java.util.List;
 import java.util.Set;
 
@@ -220,6 +223,58 @@ class ResultTreeTest {
         ResultTree.Coverage coverage = ResultTree.coverage(fromGeore,
             leaf -> leaf.endsWith("ruby_ore") ? List.of("minecraft:block@geore:*") : List.of(), NO_TAGS);
         assertEquals(State.PARTIAL, coverage.state());
+    }
+
+    /** Here as two spots per particle: each entry hides a particle at the spots listed for it. */
+    private static ResultTree.Coverage atSpots(Node node, Map<String, Set<String>> spotsByEntry, Set<String> everySpot) {
+        return ResultTree.coverage(node, new ResultTree.Hiding() {
+            @Override
+            public Collection<String> entries(String key) {
+                return spotsByEntry.keySet();
+            }
+
+            @Override
+            public boolean everySpot(String key, Predicate<String> which) {
+                Set<String> spots = new HashSet<>();
+                spotsByEntry.forEach((entry, at) -> {
+                    if (which.test(entry) && ParticlePattern.entryMatches(entry, key, NO_TAGS)) spots.addAll(at);
+                });
+                return spots.containsAll(everySpot);
+            }
+        }, NO_TAGS);
+    }
+
+    @Test
+    void particleHiddenAtSomeSpotsOnlyIsPartlyOnAndNotLocked() {
+        Node smoke = child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:smoke");
+        Set<String> both = Set.of("a", "b");
+
+        assertEquals(State.PARTIAL, atSpots(smoke, Map.of("minecraft:smoke", Set.of("a")), both).state());
+        assertEquals(State.ON, atSpots(smoke, Map.of("minecraft:smoke", both), both).state());
+
+        ResultTree.Coverage byGroup = atSpots(smoke, Map.of("minecraft:*", Set.of("a")), both);
+        assertEquals(State.PARTIAL, byGroup.state());
+        assertFalse(byGroup.locked(), "its own switch can still hide it at the other spot");
+        assertTrue(atSpots(smoke, Map.of("minecraft:*", both), both).locked());
+    }
+
+    @Test
+    void groupAndOwnEntryTogetherHidingEverySpotDontLock() {
+        Node smoke = child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:smoke");
+
+        ResultTree.Coverage coverage = atSpots(smoke, Map.of("minecraft:*", Set.of("a"), "minecraft:smoke", Set.of("b")), Set.of("a", "b"));
+        assertEquals(State.ON, coverage.state());
+        assertFalse(coverage.locked(), "switching it off shows it at b again");
+    }
+
+    @Test
+    void folderWhoseRuleMissesSpotsDoesntLockWhatIsInIt() {
+        Node fromGeore = child(child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:block"), "geore");
+
+        assertTrue(atSpots(fromGeore, Map.of("minecraft:block@geore:*", Set.of("a", "b")), Set.of("a", "b")).asGroup());
+        ResultTree.Coverage missing = atSpots(fromGeore, Map.of("minecraft:block@geore:*", Set.of("a")), Set.of("a", "b"));
+        assertFalse(missing.asGroup());
+        assertEquals(State.PARTIAL, missing.state());
     }
 
     @Test

@@ -15,8 +15,7 @@ import particlefilter.filter.ParticleKey;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,12 +34,11 @@ public final class ParticleScan {
 
     /**
      * One particle the scan saw: how many spawned and how many of those the rules hid, the box they fill, how close the
-     * nearest came, how many spawned in each block, how many appeared in each block, and the blocks Here fits zones to:
-     * where it appeared, or where it spawned hidden if it never appeared. Block maps hold at most
+     * nearest came, how many spawned in each block and how many appeared in each block. Block maps hold at most
      * {@link SpawnRecorder#MAX_BLOCKS} blocks of each kind.
      */
     public record Result(String particle, boolean typed, int count, int hiddenCount, AABB spawns, double nearest,
-                         Map<BlockPos, Integer> spawnBlocks, Map<BlockPos, Integer> appeared, Map<BlockPos, Integer> fitBlocks) {
+                         Map<BlockPos, Integer> spawnBlocks, Map<BlockPos, Integer> appeared) {
         /** True if the rules hid every one that spawned. */
         public boolean allHidden() {
             return hiddenCount == count;
@@ -112,7 +110,6 @@ public final class ParticleScan {
             .orElse(Component.translatable("particlefilter.scan.target_you"));
         target = BlockPos.containing(at);
         results = List.of();
-        entryBlocks.clear();
         FittedZones.reset(); // zones from earlier scans keep their particles but are no longer resized
         previousZoneId = null;
         Zone existing = zonesAtTarget().stream().findFirst().orElse(null);
@@ -128,7 +125,6 @@ public final class ParticleScan {
         recorder.stop();
         results = List.of();
         target = null;
-        entryBlocks.clear();
         hereZoneId = null;
         previousZoneId = null;
         FittedZones.reset();
@@ -146,13 +142,10 @@ public final class ParticleScan {
         for (SpawnRecorder.Recorded r : recorder.collect()) {
             SpawnRecorder.Spawns all = r.all();
             int hiddenCount = r.hidden() == null ? 0 : r.hidden().count();
-            Map<BlockPos, Integer> appeared = blocks(r.shown());
-            list.add(new Result(r.particle(), r.typed(), all.count(), hiddenCount, all.box(), all.nearest(), blocks(all),
-                appeared, appeared.isEmpty() ? blocks(r.hidden()) : appeared));
+            list.add(new Result(r.particle(), r.typed(), all.count(), hiddenCount, all.box(), all.nearest(), blocks(all), blocks(r.shown())));
         }
         list.sort(Comparator.comparing(Result::allHidden).thenComparing(Comparator.comparingInt(Result::count).reversed()));
         results = List.copyOf(list);
-        entryBlocks.clear();
         FittedZones.resultsChanged();
         generation++;
         list.forEach(r -> ParticleFilter.LOGGER.info("Scan: {} x {}{}, {} hidden", r.count(), r.particle(), r.typed() ? "" : " (untyped)", r.hiddenCount()));
@@ -210,15 +203,19 @@ public final class ParticleScan {
     }
 
     /**
-     * The switched-on entries Here's switches read for the particle [key]: those of Here's zone, or of the zones around
-     * where it spawned.
+     * [node]'s Here switch: what Here's zone hides, or the zones around where its particles spawned. With new zones, a
+     * particle they hide at only some of the sources Here makes zones for is partly on.
      */
-    public static List<String> hereEntries(String key) {
+    public static ResultTree.Coverage hereCoverage(ResultTree.Node node) {
         Zone zone = hereZone();
-        return zone != null ? zone.particles : FittedZones.entriesAround(key);
+        ParticlePattern.TagCheck tags = FilterRules.tags();
+        return zone != null ? ResultTree.coverage(node, key -> zone.particles, tags) : ResultTree.coverage(node, FittedZones.HIDING, tags);
     }
 
-    /** Switches [node] on or off in Here: its rules added, or every entry it owns deleted ({@link ResultTree#owns}). */
+    /**
+     * Switches [node] on or off in Here: its rules added, or every entry it owns deleted ({@link ResultTree#owns}).
+     * Switching on a partly on node whose rules already have every zone they get switches it off, as nothing is left to add.
+     */
     public static void setHere(ResultTree.Node node, boolean hidden) {
         if (target == null || node.rules.isEmpty()) return;
         Zone zone = hereZone();
@@ -226,7 +223,7 @@ public final class ParticleScan {
         PfConfig.batch(() -> {
             if (zone != null && hidden) node.rules.forEach(rule -> PfConfig.setHiddenInZone(zone, rule, true));
             else if (zone != null) PfConfig.showInZone(zone, e -> ResultTree.owns(node, e, tags));
-            else if (hidden) FittedZones.hide(node.rules);
+            else if (hidden && !FittedZones.nothingToAdd(node.rules)) FittedZones.hide(node.rules);
             else FittedZones.show(node.leaves, e -> ResultTree.owns(node, e, tags));
         });
     }
@@ -244,7 +241,7 @@ public final class ParticleScan {
     /** The zones Here reads that hide some of [node]'s particles: Here's zone, or zones around where they spawned. */
     public static List<Zone> zonesHiding(ResultTree.Node node) {
         Zone zone = hereZone();
-        List<Zone> around = zone != null ? List.of(zone) : FittedZones.zonesAround(node.leaves);
+        List<Zone> around = zone != null ? List.of(zone) : FittedZones.zonesTouching(node.leaves);
         return around.stream().filter(z -> z.particles.stream().anyMatch(e -> node.leaves.stream().anyMatch(l -> FilterRules.entryMatches(e, l)))).toList();
     }
 
@@ -258,27 +255,17 @@ public final class ParticleScan {
         return hereZone() != null ? List.of() : FittedZones.previewFor(entries);
     }
 
-    /** Spawn blocks of the particles an entry covers: all of them, and those Here fits zones to. */
-    public record Blocks(Map<BlockPos, Integer> spawn, Map<BlockPos, Integer> fit) {
-        static final Blocks NONE = new Blocks(Map.of(), Map.of());
+    /** What the last scan recorded for the particles [entry] covers: one particle's result, or each in a group. */
+    static List<Result> resultsFor(String entry) {
+        Result exact = result(entry);
+        return exact != null ? List.of(exact) : results.stream().filter(r -> FilterRules.entryMatches(entry, r.particle())).toList();
     }
 
-    private static final Map<String, Blocks> entryBlocks = new HashMap<>();
-
-    /** Where the particles [entry] covers spawned in the last scan: one particle's, or a group's added up. */
-    public static Blocks blocksFor(String entry) {
-        Result exact = result(entry);
-        if (exact != null) return new Blocks(exact.spawnBlocks(), exact.fitBlocks());
-        return entryBlocks.computeIfAbsent(entry, e -> {
-            Map<BlockPos, Integer> spawn = new HashMap<>();
-            Map<BlockPos, Integer> fit = new HashMap<>();
-            for (Result r : results) {
-                if (!FilterRules.entryMatches(e, r.particle())) continue;
-                r.spawnBlocks().forEach((pos, n) -> spawn.merge(pos, n, Integer::sum));
-                r.fitBlocks().forEach((pos, n) -> fit.merge(pos, n, Integer::sum));
-            }
-            return spawn.isEmpty() ? Blocks.NONE : new Blocks(Map.copyOf(spawn), Map.copyOf(fit));
-        });
+    /** Where the particles [entry] covers spawned in the last scan, hidden or not. */
+    static Set<BlockPos> spawnBlocksFor(String entry) {
+        Set<BlockPos> blocks = new HashSet<>();
+        for (Result r : resultsFor(entry)) blocks.addAll(r.spawnBlocks().keySet());
+        return blocks;
     }
 
     /** Called when the player edits [zone] by hand, so no scan resizes it any more. */

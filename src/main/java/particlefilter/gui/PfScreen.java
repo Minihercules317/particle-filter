@@ -64,17 +64,38 @@ public abstract class PfScreen extends Screen {
 
     /** True while a text box has focus, so keys type into it. */
     public boolean isTyping() {
+        return focusedLeaf() instanceof EditBox;
+    }
+
+    /** The widget with focus, inside a list too, or null. */
+    private GuiEventListener focusedLeaf() {
         GuiEventListener focused = getFocused();
         while (focused instanceof ContainerEventHandler container && container.getFocused() != null && container.getFocused() != focused) {
             focused = container.getFocused();
         }
-        return focused instanceof EditBox;
+        return focused;
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0 && getFocused() instanceof Slider slider) slider.finishDrag();
+        if (button == 0) finishSliderDrag();
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** The slider last pressed or tabbed to, or null: the one a drag moves. */
+    private Slider focusedSlider() {
+        return focusedLeaf() instanceof Slider slider ? slider : null;
+    }
+
+    /** True while a slider is being dragged, so nothing should rebuild the screen under it. */
+    public boolean isDraggingSlider() {
+        return isDragging() && focusedSlider() != null;
+    }
+
+    /** Applies the value of a slider being dragged, if it changed: however the drag ends, its value isn't lost. */
+    private void finishSliderDrag() {
+        Slider slider = focusedSlider();
+        if (slider != null) slider.finishDrag();
     }
 
     /** Movement keys move the player instead while walking in the menu is on ({@link MenuWalking}). */
@@ -91,6 +112,7 @@ public abstract class PfScreen extends Screen {
 
     @Override
     public void removed() {
+        finishSliderDrag(); // Esc can close the screen with the mouse still down
         ZoneRenderer.clear();
         PfConfig.flush();
     }
@@ -99,6 +121,13 @@ public abstract class PfScreen extends Screen {
     public void refresh() {
         if (panel != null) savedScroll = panel.scrollAmount();
         rebuildWidgets();
+    }
+
+    /** Every rebuild, for a resized game window too, replaces the widgets, so a slider being dragged is applied first. */
+    @Override
+    protected void rebuildWidgets() {
+        finishSliderDrag();
+        super.rebuildWidgets();
     }
 
     public void refreshNextTick() {

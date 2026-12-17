@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Scan results grouped like folders, so a whole group can be hidden with one switch:
@@ -239,11 +240,36 @@ public final class ResultTree {
         return own;
     }
 
-    /**
-     * [node]'s switch for a column whose switched-on entries applying to a particle are [entriesFor] (for Everywhere,
-     * the same list for every particle; for Here, those of the zones around where it spawned).
-     */
+    /** What a column's rules do to each particle, for {@link #coverage}. */
+    public interface Hiding {
+        /** The switched-on entries that apply to the particle [key] somewhere. */
+        Collection<String> entries(String key);
+
+        /** True if the entries [which] accepts are enough to hide [key] at every spot the column's switch would cover. */
+        boolean everySpot(String key, Predicate<String> which);
+    }
+
+    /** [node]'s switch for a column whose entries apply wherever a particle spawns: [entriesFor] lists those for each. */
     public static Coverage coverage(Node node, Function<String, ? extends Collection<String>> entriesFor, TagCheck tags) {
+        return coverage(node, new Hiding() {
+            @Override
+            public Collection<String> entries(String key) {
+                return entriesFor.apply(key);
+            }
+
+            @Override
+            public boolean everySpot(String key, Predicate<String> which) {
+                return entriesFor.apply(key).stream().anyMatch(e -> which.test(e) && ParticlePattern.entryMatches(e, key, tags));
+            }
+        }, tags);
+    }
+
+    /**
+     * [node]'s switch for a column that hides particles as [hiding] says. A particle hidden at some of its spots only
+     * makes the switch partly on, and entries outside the group lock it only if they hide all of it at every spot.
+     */
+    public static Coverage coverage(Node node, Hiding hiding, TagCheck tags) {
+        int touched = 0;
         int covered = 0;
         int coveredOutside = 0;
         int coveredByRules = 0;
@@ -252,7 +278,7 @@ public final class ResultTree {
             boolean hidden = false;
             boolean outside = false;
             boolean byRule = false;
-            for (String entry : entriesFor.apply(leaf)) {
+            for (String entry : hiding.entries(leaf)) {
                 if (!ParticlePattern.entryMatches(entry, leaf, tags)) continue;
                 hidden = true;
                 byRule |= node.rules.contains(entry);
@@ -261,11 +287,13 @@ public final class ResultTree {
                     lockedBy.add(entry);
                 }
             }
-            if (hidden) covered++;
-            if (outside) coveredOutside++;
-            if (byRule) coveredByRules++;
+            if (!hidden) continue;
+            touched++;
+            if (hiding.everySpot(leaf, e -> true)) covered++;
+            if (outside && hiding.everySpot(leaf, e -> !owns(node, e, tags))) coveredOutside++;
+            if (byRule && hiding.everySpot(leaf, node.rules::contains)) coveredByRules++;
         }
-        State state = covered == 0 ? State.OFF : covered == node.leaves.size() ? State.ON : State.PARTIAL;
+        State state = touched == 0 ? State.OFF : covered == node.leaves.size() ? State.ON : State.PARTIAL;
         return new Coverage(state, coveredOutside > 0 && coveredOutside == node.leaves.size(), List.copyOf(lockedBy),
             !node.leaves.isEmpty() && coveredByRules == node.leaves.size());
     }
