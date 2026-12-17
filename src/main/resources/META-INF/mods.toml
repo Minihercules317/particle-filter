@@ -11,7 +11,7 @@ logoFile = "particlefilter.png"
 logoBlur = false
 authors = "Minihercules317 (idea, design, testing), Claude by Anthropic (code)"
 displayURL = "https://github.com/Minihercules317/particle-filter"
-credits = "Code written by Claude (Anthropic's AI model) via Claude Code. Idea, design decisions and testing by Minihercules317."
+credits = "Code written by Claude (Anthropic's AI model) via Claude Code. Idea, design decisions and testing by Minihercules317. Independent code review of 1.3.0 by muad-yasin, using Claude."
 description = '''
 Too many particles, or particles hurting your FPS? Scan to find out exactly which ones are on screen, then hide just those: everywhere, only inside areas you choose, or for specific blocks' breaking and mining effects. Works with vanilla and modded particles. Client-side only; open the menu with /particles.
 

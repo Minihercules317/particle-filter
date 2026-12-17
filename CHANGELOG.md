@@ -4,6 +4,8 @@ All code in this project is written by Claude (Anthropic's AI model); see the RE
 
 ## 1.3.0
 
+Thanks to [muad-yasin](https://github.com/muad-yasin) for an independent review of this version's code, carried out with Claude. More than twenty of the problems it found were fixed before release.
+
 - Scan results are grouped into folders by mod, so a modpack's worth of particles stays readable. Each mod's folder holds its particles and everything made from its blocks; a particle made from many blocks (like breaking debris) gets its own folder, split by the blocks' mod. A folder's **Everywhere** and **Here** switches hide the whole group with rules that also cover particles the scan didn't catch (one per folder, two for a mod's: its particles and what its blocks make), and show partly on when only some of it is hidden. Click a folder to open or close it
 - Rules can now cover groups: a mod's particles (`geore:*`), everything made from a block, a mod's blocks or a block tag (`*@geore:*`, `*@#c:ores`), or one particle from certain blocks (`minecraft:block@geore:*`). Type them on the Hidden page or get them from Scan's folders; the Hidden page names them ("Everything made from GeOre blocks"), and hiding a group removes the narrower entries it covers. Block entries from earlier versions (**Hide block**) become such rules automatically and keep working
 - Scan also lists particles your rules already hide, dimmed and after those still appearing, so you can see what's left once your rules are in place and show any of them again

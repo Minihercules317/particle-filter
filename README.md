@@ -101,7 +101,11 @@ Settings are stored in `config/particlefilter.json`.
 
 - Looked for existing mods that already solved this, then built the first prototype as additions to a fork of Particle Core.
 - Designed the standalone architecture and wrote all of the Java source, mixins, GUI layout, build configuration, README and changelog.
-- Tested it with an automated in-game self-test (spawning particles, scanning, hiding, and screenshotting each screen), then fixed the issues it and Minihercules317 found.
+- Wrote unit tests and in-game tests that play through the mod in a real game (spawning particles, scanning, hiding, using the menu and drawing each screen), then fixed the issues they and Minihercules317 found.
+
+**[muad-yasin](https://github.com/muad-yasin): independent code review of 1.3.0.**
+
+- Ran a detailed review of the 1.3.0 code with Claude, outside this project, and shared its findings and suggested fixes. More than twenty of the problems it found were fixed before release, with fixes written anew in this repository.
 
 The code was tested in game, but no human has reviewed it line by line.
 
