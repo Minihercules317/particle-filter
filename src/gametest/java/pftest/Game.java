@@ -1,5 +1,6 @@
 package pftest;
 
+import filtercore.world.GameWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -19,7 +20,6 @@ import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import particlefilter.world.GameWorld;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

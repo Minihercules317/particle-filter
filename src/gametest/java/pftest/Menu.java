@@ -1,14 +1,14 @@
 package pftest;
 
+import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.widget.Slider;
+import filtercore.gui.widget.TextField;
+import filtercore.gui.widget.Toggle;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import particlefilter.gui.ParticleFilterScreen;
-import particlefilter.gui.widget.Slider;
-import particlefilter.gui.widget.TextField;
-import particlefilter.gui.widget.Toggle;
 import particlefilter.scan.ParticleScan;
 import particlefilter.scan.ResultTree;
 import pftest.mixin.MouseHandlerAccess;

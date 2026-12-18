@@ -1,7 +1,7 @@
 package particlefilter.scan;
 
-import particlefilter.config.IntSetting;
-import particlefilter.config.PfConfig;
+import filtercore.config.IntSetting;
+import filtercore.config.PfConfig;
 
 /**
  * Particle Filter's own settings: the Scan page's and Here's. A section of the config ({@link PfConfig#section}),

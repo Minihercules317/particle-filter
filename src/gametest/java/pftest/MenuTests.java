@@ -1,20 +1,20 @@
 package pftest;
 
+import filtercore.api.MenuPage;
+import filtercore.api.ModuleRegistries;
+import filtercore.config.PfConfig;
+import filtercore.gui.GuideScreen;
+import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.SettingsScreen;
+import filtercore.gui.page.ZonesPage;
+import filtercore.gui.widget.Slider;
+import filtercore.gui.widget.TextField;
 import net.minecraft.core.particles.ParticleTypes;
 import org.lwjgl.glfw.GLFW;
-import particlefilter.scan.ScanSettings;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.api.MenuPage;
-import particlefilter.api.ModuleRegistries;
-import particlefilter.config.PfConfig;
-import particlefilter.gui.GuideScreen;
-import particlefilter.gui.ParticleFilterScreen;
-import particlefilter.gui.SettingsScreen;
 import particlefilter.gui.page.ScanPage;
-import particlefilter.gui.page.ZonesPage;
-import particlefilter.gui.widget.Slider;
-import particlefilter.gui.widget.TextField;
 import particlefilter.scan.ParticleScan;
+import particlefilter.scan.ScanSettings;
 
 import java.util.List;
 

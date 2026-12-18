@@ -1,34 +1,35 @@
 package particlefilter.gui.page;
 
+import filtercore.config.PfConfig;
+import filtercore.config.Zone;
+import filtercore.config.ZoneColors;
+import filtercore.filter.EntryPattern;
+import filtercore.gui.ModNames;
+import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.PfScreen;
+import filtercore.gui.Theme;
+import filtercore.gui.ZoneEditScreen;
+import filtercore.gui.page.Page;
+import filtercore.gui.widget.FlatButton;
+import filtercore.gui.widget.FlatButton.Style;
+import filtercore.gui.widget.ScrollPanel.Row;
+import filtercore.gui.widget.Slider;
+import filtercore.gui.widget.Toggle;
+import filtercore.render.Outline;
+import filtercore.render.ZoneRenderer;
+import filtercore.scan.ZoneFit;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
-import particlefilter.scan.ScanSettings;
-import particlefilter.filter.ParticlePattern;
-import particlefilter.filter.EntryPattern;
-import particlefilter.config.PfConfig;
-import particlefilter.config.Zone;
-import particlefilter.config.ZoneColors;
-import particlefilter.gui.ParticleFilterScreen;
-import particlefilter.gui.PfScreen;
-import particlefilter.gui.Theme;
-import particlefilter.gui.ZoneEditScreen;
-import particlefilter.gui.widget.FlatButton;
-import particlefilter.gui.widget.FlatButton.Style;
-import particlefilter.gui.widget.ScrollPanel.Row;
-import particlefilter.gui.widget.Slider;
-import particlefilter.gui.widget.Toggle;
-import particlefilter.render.Outline;
-import particlefilter.render.ZoneRenderer;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticleKey;
-import particlefilter.gui.ModNames;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.gui.RuleNames;
 import particlefilter.scan.FittedZones;
 import particlefilter.scan.ParticleScan;
 import particlefilter.scan.ResultTree;
-import particlefilter.scan.ZoneFit;
+import particlefilter.scan.ScanSettings;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,12 +37,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntConsumer;
 
-import static particlefilter.gui.PfScreen.CARD_DOT_X;
-import static particlefilter.gui.PfScreen.CARD_RADIUS;
-import static particlefilter.gui.PfScreen.CARD_TEXT_X;
-import static particlefilter.gui.PfScreen.COMPACT_HEIGHT;
-import static particlefilter.gui.PfScreen.DOT_SIZE;
-import static particlefilter.gui.PfScreen.SMALL_BUTTON_HEIGHT;
+import static filtercore.gui.PfScreen.CARD_DOT_X;
+import static filtercore.gui.PfScreen.CARD_RADIUS;
+import static filtercore.gui.PfScreen.CARD_TEXT_X;
+import static filtercore.gui.PfScreen.COMPACT_HEIGHT;
+import static filtercore.gui.PfScreen.DOT_SIZE;
+import static filtercore.gui.PfScreen.SMALL_BUTTON_HEIGHT;
 
 /**
  * Records which particles spawn around what you're looking at, both those still appearing and those your rules hide,

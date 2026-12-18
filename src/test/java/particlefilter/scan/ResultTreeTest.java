@@ -1,19 +1,19 @@
 package particlefilter.scan;
 
+import filtercore.filter.EntryPattern;
 import org.junit.jupiter.api.Test;
-import particlefilter.filter.EntryPattern;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.scan.ResultTree.Item;
 import particlefilter.scan.ResultTree.Kind;
 import particlefilter.scan.ResultTree.Node;
 import particlefilter.scan.ResultTree.State;
 
-import java.util.HashSet;
 import java.util.Collection;
-import java.util.Map;
-import java.util.function.Predicate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

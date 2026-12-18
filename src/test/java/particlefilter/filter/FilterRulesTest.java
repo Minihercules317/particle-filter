@@ -1,8 +1,10 @@
 package particlefilter.filter;
 
+import filtercore.config.FilterMode;
+import filtercore.config.Zone;
+import filtercore.filter.EntryPattern;
+import filtercore.filter.KindRules;
 import org.junit.jupiter.api.Test;
-import particlefilter.config.FilterMode;
-import particlefilter.config.Zone;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -113,7 +115,6 @@ class FilterRulesTest {
 
         KindRules.Snapshot rules = compile(FilterMode.ALL, List.of(), off);
 
-        assertEquals(List.of(), rules.zones());
         assertFalse(rules.hasRules());
     }
 
@@ -125,11 +126,11 @@ class FilterRulesTest {
         KindRules.Snapshot rules = compile(FilterMode.ALL, everywhere, zone);
 
         everywhere.add(FLAME);
-        zone.on(ParticlePattern.KIND).add(SMOKE);
+        zone.on(ParticlePattern.KIND).add("minecraft:poof");
 
-        assertFalse(rules.hides(FLAME, 100, 100, 100));
-        assertFalse(rules.everywhere().exact().contains(FLAME));
-        assertEquals(Set.of(FLAME), rules.zones().get(0).rules().exact());
+        assertFalse(rules.hides(FLAME, 100, 100, 100), "added everywhere after compiling");
+        assertFalse(rules.hides("minecraft:poof", 2, 2, 2), "added to the zone after compiling");
+        assertTrue(rules.hides(FLAME, 2, 2, 2));
     }
 
     // ---- groups: wildcards and tags ----
@@ -152,8 +153,8 @@ class FilterRulesTest {
         assertTrue(rules.hides("minecraft:block@geore:ruby_ore", 0, 0, 0));
         assertTrue(rules.hides(TERRAIN + "@geore:ruby_ore", 0, 0, 0));
         assertFalse(rules.hides(TERRAIN + "@minecraft:stone", 0, 0, 0));
-        assertTrue(rules.everywhere().hidesEverythingFrom("geore:ruby_ore", ORES));
-        assertFalse(rules.everywhere().hidesEverythingFrom("minecraft:stone", ORES));
+        assertTrue(rules.hidesEverythingFrom("geore:ruby_ore"));
+        assertFalse(rules.hidesEverythingFrom("minecraft:stone"));
     }
 
     @Test
@@ -163,7 +164,7 @@ class FilterRulesTest {
         assertTrue(rules.hides("minecraft:block@minecraft:iron_ore", 0, 0, 0));
         assertFalse(rules.hides(TERRAIN + "@minecraft:iron_ore", 0, 0, 0));
         assertFalse(rules.hides("minecraft:block@minecraft:stone", 0, 0, 0));
-        assertFalse(rules.everywhere().hidesEverythingFrom("minecraft:iron_ore", ORES), "only one particle from it is hidden");
+        assertFalse(rules.hidesEverythingFrom("minecraft:iron_ore"), "only one particle from it is hidden");
     }
 
     @Test
@@ -172,7 +173,7 @@ class FilterRulesTest {
 
         assertTrue(rules.hides(TERRAIN + "@minecraft:iron_ore", 2, 2, 2));
         assertFalse(rules.hides(TERRAIN + "@minecraft:iron_ore", 5, 2, 2));
-        assertFalse(rules.everywhere().hidesEverythingFrom("minecraft:iron_ore", ORES), "zones never skip breaking particles");
+        assertFalse(rules.hidesEverythingFrom("minecraft:iron_ore"), "zones never skip breaking particles");
     }
 
     @Test
@@ -188,7 +189,6 @@ class FilterRulesTest {
         // As before groups existed, so a hand-edited oddity keeps doing what it did.
         KindRules.Snapshot rules = compile(FilterMode.ALL, List.of("Weird Name"));
 
-        assertEquals(Set.of("Weird Name"), rules.everywhere().exact());
         assertTrue(rules.hides("Weird Name", 0, 0, 0));
         assertFalse(rules.hides(SMOKE, 0, 0, 0));
     }
@@ -231,7 +231,7 @@ class FilterRulesTest {
         KindRules.Snapshot rules = compile(FilterMode.EVERYWHERE, EVERYWHERE, zone(FLAME));
 
         assertTrue(rules.hides(SMOKE, 100, 100, 100));
-        assertTrue(rules.everywhere().hidesEverythingFrom("minecraft:stone", ORES));
+        assertTrue(rules.hidesEverythingFrom("minecraft:stone"));
         assertFalse(rules.hides(FLAME, 1, 1, 1));
     }
 
@@ -241,7 +241,7 @@ class FilterRulesTest {
 
         assertFalse(rules.hides(SMOKE, 100, 100, 100));
         assertFalse(rules.hides(STONE_DEBRIS, 100, 100, 100));
-        assertFalse(rules.everywhere().hidesEverythingFrom("minecraft:stone", ORES));
+        assertFalse(rules.hidesEverythingFrom("minecraft:stone"));
         assertTrue(rules.hides(FLAME, 1, 1, 1));
     }
 
@@ -251,6 +251,6 @@ class FilterRulesTest {
         KindRules.Snapshot rules = compile(FilterMode.NONE, EVERYWHERE, zone(FLAME));
 
         assertFalse(rules.hasRules());
-        assertFalse(rules.everywhere().hidesEverythingFrom("minecraft:stone", ORES));
+        assertFalse(rules.hidesEverythingFrom("minecraft:stone"));
     }
 }

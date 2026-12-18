@@ -1,13 +1,13 @@
 package pftest;
 
+import filtercore.config.FilterMode;
+import filtercore.config.PfConfig;
+import filtercore.config.Zone;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import particlefilter.scan.ScanSettings;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.config.FilterMode;
-import particlefilter.config.PfConfig;
-import particlefilter.config.Zone;
 import particlefilter.scan.ParticleScan;
+import particlefilter.scan.ScanSettings;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

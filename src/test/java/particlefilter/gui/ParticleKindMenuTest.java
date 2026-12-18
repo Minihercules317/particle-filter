@@ -1,5 +1,6 @@
 package particlefilter.gui;
 
+import filtercore.gui.Theme;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

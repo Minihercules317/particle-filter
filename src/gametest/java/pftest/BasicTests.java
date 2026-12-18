@@ -11,14 +11,14 @@ import net.neoforged.neoforge.client.ClientCommandHandler;
 //?} else {
 /*import net.minecraftforge.client.ClientCommandHandler;
 *///?}
+import filtercore.api.ModuleRegistries;
+import filtercore.config.FilterMode;
+import filtercore.config.PfConfig;
+import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.page.HiddenPage;
+import filtercore.gui.page.ZonesPage;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.api.ModuleRegistries;
-import particlefilter.config.FilterMode;
-import particlefilter.config.PfConfig;
-import particlefilter.gui.ParticleFilterScreen;
-import particlefilter.gui.page.HiddenPage;
 import particlefilter.gui.page.ScanPage;
-import particlefilter.gui.page.ZonesPage;
 import particlefilter.scan.ParticleScan;
 
 import java.util.List;

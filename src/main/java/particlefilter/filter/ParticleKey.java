@@ -1,5 +1,7 @@
 package particlefilter.filter;
 
+import filtercore.filter.EntryPattern;
+
 /**
  * How particles are named in rules and scan results. A particle is its type id ("minecraft:smoke") or, for a particle
  * created without a type, its class name. Particles made from a block, such as breaking and mining debris or the

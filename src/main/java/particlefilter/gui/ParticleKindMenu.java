@@ -1,8 +1,9 @@
 package particlefilter.gui;
 
-import particlefilter.api.FilterKind;
-import particlefilter.api.KindMenu;
-import particlefilter.filter.EntryPattern;
+import filtercore.api.FilterKind;
+import filtercore.api.KindMenu;
+import filtercore.filter.EntryPattern;
+import filtercore.gui.Theme;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
 

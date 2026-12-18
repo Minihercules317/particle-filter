@@ -1,8 +1,9 @@
 package particlefilter.filter;
 
-import particlefilter.config.FilterMode;
-import particlefilter.config.Zone;
-import particlefilter.filter.EntryPattern.TagCheck;
+import filtercore.config.FilterMode;
+import filtercore.config.Zone;
+import filtercore.filter.EntryPattern.TagCheck;
+import filtercore.filter.KindRules;
 
 import java.util.List;
 

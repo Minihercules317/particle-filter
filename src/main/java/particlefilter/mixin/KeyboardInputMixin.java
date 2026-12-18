@@ -1,5 +1,6 @@
 package particlefilter.mixin;
 
+import filtercore.gui.MenuWalking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.Input;
@@ -9,7 +10,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import particlefilter.gui.MenuWalking;
 
 /**
  * Lets the player walk while a Particle Filter screen is open ({@link MenuWalking}). The loaders report every

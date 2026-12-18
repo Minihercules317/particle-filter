@@ -1,9 +1,9 @@
 package particlefilter.scan;
 
-import particlefilter.filter.EntryPattern;
+import filtercore.filter.EntryPattern;
+import filtercore.filter.EntryPattern.TagCheck;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.filter.EntryPattern.TagCheck;
 
 import java.util.ArrayList;
 import java.util.Collection;

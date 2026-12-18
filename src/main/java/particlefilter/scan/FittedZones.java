@@ -1,10 +1,11 @@
 package particlefilter.scan;
 
+import filtercore.config.PfConfig;
+import filtercore.config.Zone;
+import filtercore.filter.EntryPattern;
+import filtercore.scan.ZoneFit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
-import particlefilter.filter.EntryPattern;
-import particlefilter.config.PfConfig;
-import particlefilter.config.Zone;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticlePattern;
 

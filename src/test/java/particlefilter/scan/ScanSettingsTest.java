@@ -1,8 +1,8 @@
 package particlefilter.scan;
 
+import filtercore.config.PfConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import particlefilter.config.PfConfig;
 
 import java.io.IOException;
 import java.nio.file.Files;

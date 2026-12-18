@@ -1,7 +1,8 @@
 package particlefilter.scan;
 
+import filtercore.config.Zone;
+import filtercore.scan.ZoneFit;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.config.Zone;
 
 import java.util.ArrayList;
 import java.util.Collection;

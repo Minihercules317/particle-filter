@@ -1,5 +1,11 @@
 package particlefilter.scan;
 
+import filtercore.config.PfConfig;
+import filtercore.config.Zone;
+import filtercore.filter.EntryPattern;
+import filtercore.scan.SpawnRecorder;
+import filtercore.scan.ZoneFit;
+import filtercore.world.GameWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -7,14 +13,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import particlefilter.filter.ParticlePattern;
-import particlefilter.filter.EntryPattern;
-import particlefilter.config.PfConfig;
-import particlefilter.config.Zone;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticleKey;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.SpawnObservers;
-import particlefilter.world.GameWorld;
 
 import java.util.ArrayList;
 import java.util.Collection;

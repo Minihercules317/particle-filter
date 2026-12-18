@@ -2,6 +2,9 @@ package particlefilter.loader;
 
 //? if forge {
 /*import net.minecraftforge.api.distmarker.Dist;
+import filtercore.api.ModuleRegistries;
+import filtercore.gui.ModNames;
+import filtercore.render.ZoneRenderer;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -19,9 +22,6 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.network.NetworkConstants;
 import particlefilter.ParticleFilter;
-import particlefilter.api.ModuleRegistries;
-import particlefilter.gui.ModNames;
-import particlefilter.render.ZoneRenderer;
 
 /^* Forge entry point. Forge loads it on servers too, where it only declares that servers don't need the mod. ^/
 @Mod(ParticleFilter.MOD_ID)

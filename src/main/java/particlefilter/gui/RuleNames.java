@@ -1,9 +1,10 @@
 package particlefilter.gui;
 
+import filtercore.filter.EntryPattern;
+import filtercore.gui.ModNames;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import particlefilter.filter.EntryPattern;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
 

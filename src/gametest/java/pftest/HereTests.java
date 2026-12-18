@@ -1,13 +1,13 @@
 package pftest;
 
+import filtercore.config.PfConfig;
+import filtercore.config.Zone;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import particlefilter.scan.ScanSettings;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.config.PfConfig;
-import particlefilter.config.Zone;
 import particlefilter.gui.page.ScanPage;
 import particlefilter.scan.ParticleScan;
+import particlefilter.scan.ScanSettings;
 
 import java.util.List;
 
@@ -136,11 +136,11 @@ final class HereTests {
             Menu.open(ScanPage.ID);
             var folder = Menu.here(MINECRAFT);
             double x = folder.getX() - 150, y = Menu.middleY(folder);
-            int open = Menu.widgets(particlefilter.gui.widget.Toggle.class).size();
+            int open = Menu.widgets(filtercore.gui.widget.Toggle.class).size();
             Menu.click(x, y);
-            Check.equal("switches while it is closed", 2, Menu.widgets(particlefilter.gui.widget.Toggle.class).size());
+            Check.equal("switches while it is closed", 2, Menu.widgets(filtercore.gui.widget.Toggle.class).size());
             Menu.click(x, y);
-            Check.equal("switches once it is open again", open, Menu.widgets(particlefilter.gui.widget.Toggle.class).size());
+            Check.equal("switches once it is open again", open, Menu.widgets(filtercore.gui.widget.Toggle.class).size());
         });
 
         // ---- an older zone covers one source only

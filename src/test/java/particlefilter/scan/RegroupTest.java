@@ -1,8 +1,9 @@
 package particlefilter.scan;
 
+import filtercore.config.Zone;
+import filtercore.scan.ZoneFit;
 import org.junit.jupiter.api.Test;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.config.Zone;
 import particlefilter.scan.Regroup.Member;
 import particlefilter.scan.Regroup.Placed;
 
