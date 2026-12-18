@@ -127,7 +127,7 @@ public final class FilterRules {
     /** Recompiles the rules, leaving out the kinds that the current {@link FilterMode} switches off. */
     public static void rebuild() {
         FilterMode mode = showAll ? FilterMode.NONE : PfConfig.mode();
-        snapshot = compile(mode, PfConfig.hiddenParticles(), mode.zones ? PfConfig.zonesHere() : List.of(), new GameTags());
+        snapshot = compile(mode, PfConfig.hiddenEverywhere(ParticlePattern.KIND), mode.zones ? PfConfig.zonesHere() : List.of(), new GameTags());
     }
 
     /**
@@ -138,9 +138,9 @@ public final class FilterRules {
         List<ZoneBox> zones = new ArrayList<>();
         if (mode.zones) {
             for (Zone zone : zonesHere) {
-                if (zone.particles.isEmpty()) continue;
+                if (zone.on(ParticlePattern.KIND).isEmpty()) continue;
                 zones.add(new ZoneBox(zone.minX(), zone.minY(), zone.minZ(),
-                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, Rules.of(zone.particles)));
+                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, Rules.of(zone.on(ParticlePattern.KIND))));
             }
         }
         return new Snapshot(mode.global ? Rules.of(everywhere) : Rules.EMPTY, List.copyOf(zones), tags);

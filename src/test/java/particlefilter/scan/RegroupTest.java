@@ -1,6 +1,7 @@
 package particlefilter.scan;
 
 import org.junit.jupiter.api.Test;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.config.Zone;
 import particlefilter.scan.Regroup.Member;
 import particlefilter.scan.Regroup.Placed;
@@ -28,8 +29,7 @@ class RegroupTest {
         Zone zone = new Zone();
         zone.id = id;
         box.applyTo(zone);
-        zone.particles = new ArrayList<>(on);
-        zone.disabledParticles = new ArrayList<>(off);
+        zone.set(ParticlePattern.KIND, on, off);
         return zone;
     }
 

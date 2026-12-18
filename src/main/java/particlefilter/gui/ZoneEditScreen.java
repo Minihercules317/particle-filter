@@ -5,6 +5,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.config.ZoneColors;
@@ -132,16 +133,16 @@ public class ZoneEditScreen extends PfScreen {
         rows.add(fieldRow("particlefilter.zone.height", null, zone.height, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.height = v));
         rows.add(fieldRow("particlefilter.zone.side2", () -> direction(false), zone.length, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.length = v));
 
-        rows.add(sectionRow(Theme.caps("particlefilter.zone.hides", zone.particles.size() + zone.disabledParticles.size())));
+        rows.add(sectionRow(Theme.caps("particlefilter.zone.hides", zone.on(ParticlePattern.KIND).size() + zone.off(ParticlePattern.KIND).size())));
         if (!zone.hasEntries()) {
             rows.add(hintRow(Component.translatable("particlefilter.zone.hides_nothing"), w));
         }
-        Set<String> listed = new LinkedHashSet<>(zone.particles);
-        listed.addAll(zone.disabledParticles);
+        Set<String> listed = new LinkedHashSet<>(zone.on(ParticlePattern.KIND));
+        listed.addAll(zone.off(ParticlePattern.KIND));
         for (String particle : listed) {
             rows.add(entryRow(RuleNames.of(particle), particle, Theme.entryColor(particle), false,
-                () -> zone.particles.contains(particle), on -> PfConfig.setZoneEntryOn(zone, particle, on),
-                () -> PfConfig.setHiddenInZone(zone, particle, false), null));
+                () -> zone.on(ParticlePattern.KIND).contains(particle), on -> PfConfig.setZoneEntryOn(zone, ParticlePattern.KIND, particle, on),
+                () -> PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, particle, false), null));
         }
         setRows(rows);
 

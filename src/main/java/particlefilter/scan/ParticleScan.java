@@ -7,6 +7,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.EntryPattern;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
@@ -227,7 +228,7 @@ public final class ParticleScan {
     public static ResultTree.Coverage hereCoverage(ResultTree.Node node) {
         Zone zone = hereZone();
         EntryPattern.TagCheck tags = FilterRules.tags();
-        return zone != null ? ResultTree.coverage(node, key -> zone.particles, tags) : ResultTree.coverage(node, FittedZones.HIDING, tags);
+        return zone != null ? ResultTree.coverage(node, key -> zone.on(ParticlePattern.KIND), tags) : ResultTree.coverage(node, FittedZones.HIDING, tags);
     }
 
     /**
@@ -239,8 +240,8 @@ public final class ParticleScan {
         Zone zone = hereZone();
         EntryPattern.TagCheck tags = FilterRules.tags();
         PfConfig.batch(() -> {
-            if (zone != null && hidden) node.rules.forEach(rule -> PfConfig.setHiddenInZone(zone, rule, true));
-            else if (zone != null) PfConfig.showInZone(zone, e -> ResultTree.owns(node, e, tags));
+            if (zone != null && hidden) node.rules.forEach(rule -> PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, rule, true));
+            else if (zone != null) PfConfig.showInZone(zone, ParticlePattern.KIND, e -> ResultTree.owns(node, e, tags));
             else if (hidden && !FittedZones.nothingToAdd(node.rules)) FittedZones.hide(node.rules);
             else FittedZones.show(node.leaves, e -> ResultTree.owns(node, e, tags));
         });
@@ -251,8 +252,8 @@ public final class ParticleScan {
         if (node.rules.isEmpty()) return;
         EntryPattern.TagCheck tags = FilterRules.tags();
         PfConfig.batch(() -> {
-            if (hidden) node.rules.forEach(rule -> PfConfig.setHiddenEverywhere(rule, true));
-            else PfConfig.showEverywhere(e -> ResultTree.owns(node, e, tags));
+            if (hidden) node.rules.forEach(rule -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, rule, true));
+            else PfConfig.showEverywhere(ParticlePattern.KIND, e -> ResultTree.owns(node, e, tags));
         });
     }
 
@@ -260,7 +261,7 @@ public final class ParticleScan {
     public static List<Zone> zonesHiding(ResultTree.Node node) {
         Zone zone = hereZone();
         List<Zone> around = zone != null ? List.of(zone) : FittedZones.zonesTouching(node.leaves);
-        return around.stream().filter(z -> z.particles.stream().anyMatch(e -> node.leaves.stream().anyMatch(l -> FilterRules.entryMatches(e, l)))).toList();
+        return around.stream().filter(z -> z.on(ParticlePattern.KIND).stream().anyMatch(e -> node.leaves.stream().anyMatch(l -> FilterRules.entryMatches(e, l)))).toList();
     }
 
     /** How many zones Here hides [entries] in, or would if switched on. */
@@ -339,11 +340,11 @@ public final class ParticleScan {
      */
     public static List<String> hiddenBy(String particle, Collection<BlockPos> spawnBlocks) {
         List<String> by = new ArrayList<>();
-        if (anyMatches(PfConfig.hiddenParticles(), particle)) {
+        if (anyMatches(PfConfig.hiddenEverywhere(ParticlePattern.KIND), particle)) {
             by.add(Component.translatable("particlefilter.scan.col_everywhere").getString());
         }
         for (Zone zone : PfConfig.zonesHere()) {
-            if (anyMatches(zone.particles, particle) && zone.containsAny(spawnBlocks)) by.add("\"" + zone.name + "\"");
+            if (anyMatches(zone.on(ParticlePattern.KIND), particle) && zone.containsAny(spawnBlocks)) by.add("\"" + zone.name + "\"");
         }
         return by;
     }

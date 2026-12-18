@@ -1,5 +1,6 @@
 package particlefilter.scan;
 
+import particlefilter.filter.ParticlePattern;
 import particlefilter.config.Zone;
 
 import java.util.ArrayList;
@@ -77,8 +78,8 @@ final class Regroup {
 
         Set<String> entries = new LinkedHashSet<>();
         for (Zone zone : managed) {
-            entries.addAll(zone.particles);
-            entries.addAll(zone.disabledParticles);
+            entries.addAll(zone.on(ParticlePattern.KIND));
+            entries.addAll(zone.off(ParticlePattern.KIND));
         }
         entries.addAll(added);
 
@@ -107,8 +108,8 @@ final class Regroup {
     /** [entry] in [zone]: on, off, or gone (not listed, or no zone: deleted or no longer managed). */
     private static State stateIn(Zone zone, String entry) {
         if (zone == null) return State.GONE;
-        if (zone.particles.contains(entry)) return State.ON;
-        if (zone.disabledParticles.contains(entry)) return State.OFF;
+        if (zone.on(ParticlePattern.KIND).contains(entry)) return State.ON;
+        if (zone.off(ParticlePattern.KIND).contains(entry)) return State.OFF;
         return State.GONE;
     }
 

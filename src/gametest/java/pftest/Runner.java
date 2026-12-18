@@ -2,6 +2,7 @@ package pftest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
@@ -95,7 +96,7 @@ final class Runner {
             ParticleScan.reset();
             PfConfig.batch(() -> {
                 for (Zone zone : List.copyOf(PfConfig.zones())) PfConfig.deleteZone(zone);
-                PfConfig.showEverywhere(entry -> true);
+                PfConfig.showEverywhere(ParticlePattern.KIND, entry -> true);
                 PfConfig.setMode(FilterMode.ALL);
                 PfConfig.setScanSeconds(1);
                 PfConfig.setScanRadius(PfConfig.MAX_SCAN_RADIUS);

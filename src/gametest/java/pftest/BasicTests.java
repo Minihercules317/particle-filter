@@ -11,6 +11,7 @@ import net.neoforged.neoforge.client.ClientCommandHandler;
 //?} else {
 /*import net.minecraftforge.client.ClientCommandHandler;
 *///?}
+import particlefilter.filter.ParticlePattern;
 import particlefilter.api.ModuleRegistries;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
@@ -85,7 +86,7 @@ final class BasicTests {
             Menu.click(Menu.fields().get(0));
             Menu.type(tag);
             Menu.key(GLFW.GLFW_KEY_ENTER);
-            Check.equal("rules", List.of("*@" + tag), Game.get(() -> List.copyOf(PfConfig.hiddenParticles())));
+            Check.equal("rules", List.of("*@" + tag), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
             Check.that("ore dust still appears", Game.hides(IRON_ORE, A));
             Check.that("stone dust is hidden too", !Game.hides(STONE, A));
         });
@@ -113,10 +114,10 @@ final class BasicTests {
             });
             Game.run(() -> KeyMapping.click(f9));
             Game.ticks(2);
-            Check.equal("rules after the first press", List.of("*@minecraft:stone"), Game.get(() -> List.copyOf(PfConfig.hiddenParticles())));
+            Check.equal("rules after the first press", List.of("*@minecraft:stone"), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
             Game.run(() -> KeyMapping.click(f9));
             Game.ticks(2);
-            Check.equal("rules after the second press", List.of(), Game.get(() -> List.copyOf(PfConfig.hiddenParticles())));
+            Check.equal("rules after the second press", List.of(), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
         });
 
         test("/particles opens the menu on the page asked for", () -> {

@@ -187,13 +187,13 @@ public final class ParticleFilter {
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         Component name = state.getBlock().getName();
         String entry = ParticlePattern.blockEntry(id);
-        if (!PfConfig.isHiddenEverywhere(entry) && PfConfig.everywhereRuleCovering(entry, FilterRules.tags()) != null) {
+        if (!PfConfig.isHiddenEverywhere(ParticlePattern.KIND, entry) && PfConfig.everywhereRuleCovering(ParticlePattern.KIND, entry, FilterRules.tags()) != null) {
             // Hidden by a wildcard or tag entry (even while Active rules pauses it); toggling the exact id would do nothing.
             player.displayClientMessage(Component.translatable("particlefilter.block.by_rule", name).withStyle(ChatFormatting.YELLOW), true);
             return;
         }
-        boolean hide = !PfConfig.isHiddenEverywhere(entry);
-        PfConfig.setHiddenEverywhere(entry, hide);
+        boolean hide = !PfConfig.isHiddenEverywhere(ParticlePattern.KIND, entry);
+        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, entry, hide);
         Component message = Component.translatable(hide ? "particlefilter.block.hidden" : "particlefilter.block.shown", name);
         if (hide && !PfConfig.mode().global) {
             // Saved, but not applied until Active rules includes it again.

@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.EntryPattern;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
@@ -427,7 +428,7 @@ public class ScanPage extends Page {
     private void addRows(List<Row> rows, ResultTree.Node node, ResultTree.Node parent, ResultTree.Coverage aboveEverywhere,
                          ResultTree.Coverage aboveHere, int depth, int most) {
         EntryPattern.TagCheck tags = FilterRules.tags();
-        ResultTree.Coverage everywhere = within(ResultTree.coverage(node, key -> PfConfig.hiddenParticles(), tags), parent, aboveEverywhere);
+        ResultTree.Coverage everywhere = within(ResultTree.coverage(node, key -> PfConfig.hiddenEverywhere(ParticlePattern.KIND), tags), parent, aboveEverywhere);
         ResultTree.Coverage here = ParticleScan.target() == null ? null
             : within(ParticleScan.hereCoverage(node), parent, aboveHere);
         rows.add(nodeRow(node, parent == null ? null : parent.kind, depth, most, everywhere, here));

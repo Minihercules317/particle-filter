@@ -74,8 +74,8 @@ public class HiddenPage extends Page {
     /** Entries switched on; switched-off ones are listed on the page but don't count as hidden. */
     @Override
     public String badge() {
-        return Integer.toString(PfConfig.hiddenParticles().size()
-            + PfConfig.zones().stream().mapToInt(z -> z.particles.size()).sum());
+        return Integer.toString(PfConfig.hiddenEverywhere(ParticlePattern.KIND).size()
+            + PfConfig.zones().stream().mapToInt(z -> z.on(ParticlePattern.KIND).size()).sum());
     }
 
     @Override
@@ -121,7 +121,7 @@ public class HiddenPage extends Page {
     /** Hides [entry], read from the box, everywhere and empties the box; null (text that isn't valid) does nothing. */
     private void addTyped(String entry) {
         if (entry == null) return;
-        PfConfig.setHiddenEverywhere(entry, true);
+        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, entry, true);
         idInputText = "";
         screen.refresh();
     }
@@ -148,12 +148,12 @@ public class HiddenPage extends Page {
         FilterMode mode = PfConfig.mode();
         Component pausedTip = Component.translatable("particlefilter.paused.tooltip", Component.translatable(mode.key()));
 
-        List<String> everywhere = listed(PfConfig.hiddenParticles(), PfConfig.disabledParticles());
+        List<String> everywhere = listed(PfConfig.hiddenEverywhere(ParticlePattern.KIND), PfConfig.disabledEverywhere(ParticlePattern.KIND));
         if (!everywhere.isEmpty()) {
             rows.add(section(Theme.caps("particlefilter.hidden.section_everywhere", everywhere.size()), !mode.global, pausedTip));
             for (String p : everywhere) {
                 rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.global,
-                    () -> PfConfig.isHiddenEverywhere(p), on -> PfConfig.setEverywhereOn(p, on), () -> PfConfig.setHiddenEverywhere(p, false), null));
+                    () -> PfConfig.isHiddenEverywhere(ParticlePattern.KIND, p), on -> PfConfig.setEverywhereOn(ParticlePattern.KIND, p, on), () -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, p, false), null));
             }
         }
 
@@ -163,9 +163,9 @@ public class HiddenPage extends Page {
         for (Zone zone : zones) {
             boolean here = PfConfig.isInCurrentWorld(zone);
             rows.add(zoneSection(zone, here, !mode.zones, pausedTip));
-            for (String p : listed(zone.particles, zone.disabledParticles)) {
+            for (String p : listed(zone.on(ParticlePattern.KIND), zone.off(ParticlePattern.KIND))) {
                 rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.zones,
-                    () -> zone.particles.contains(p), on -> PfConfig.setZoneEntryOn(zone, p, on), () -> PfConfig.setHiddenInZone(zone, p, false),
+                    () -> zone.on(ParticlePattern.KIND).contains(p), on -> PfConfig.setZoneEntryOn(zone, ParticlePattern.KIND, p, on), () -> PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, p, false),
                     here ? zone : null));
             }
         }

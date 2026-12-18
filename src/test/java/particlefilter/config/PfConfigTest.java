@@ -1,7 +1,10 @@
 package particlefilter.config;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import org.junit.jupiter.api.Test;
+import particlefilter.api.FilterKind;
 
 import java.util.List;
 
@@ -266,6 +269,146 @@ class PfConfigTest {
         String saved = PfConfig.toJson(data);
 
         assertEquals(saved, PfConfig.toJson(PfConfig.parse(saved)));
+    }
+
+    // ---- files from 1.3.0, the last particle-only version ----
+
+    /** A config as 1.3.0 wrote it: every field, a zone with entries switched on and off, and one with none. */
+    private static final String FILE_130 = """
+        {
+          "hiddenParticles": [
+            "minecraft:smoke",
+            "geore:*",
+            "*@#c:ores"
+          ],
+          "zones": [
+            {
+              "id": "0b9a9c2e-1d7e-4c38-9a59-4f1c2e8d7a11",
+              "name": "Furnaces",
+              "world": "New World",
+              "dimension": "minecraft:overworld",
+              "x": 12,
+              "y": 64,
+              "z": -30,
+              "width": 9,
+              "height": 5,
+              "length": 9,
+              "particles": [
+                "minecraft:flame",
+                "minecraft:block@minecraft:stone"
+              ],
+              "disabledParticles": [
+                "net.minecraft.client.particle.TerrainParticle"
+              ],
+              "color": 2
+            },
+            {
+              "id": "5d1f0e7a-8c2b-4b6e-9f3a-2e7c1d9b4a60",
+              "name": "Zone 2",
+              "world": "Other World",
+              "dimension": "minecraft:the_nether",
+              "x": 0,
+              "y": 30,
+              "z": 0,
+              "width": 3,
+              "height": 2,
+              "length": 3,
+              "particles": [],
+              "disabledParticles": [],
+              "color": 0
+            }
+          ],
+          "mode": "ZONES",
+          "disabledParticles": [
+            "minecraft:large_smoke"
+          ],
+          "scanSeconds": 5,
+          "sourceDistance": 6,
+          "mergePercent": 50,
+          "scanRadius": 8,
+          "maxZones": 8,
+          "zoneOptionsOpen": true,
+          "walkInMenu": false,
+          "zoneTracers": true,
+          "window": {
+            "x": 140,
+            "y": 110,
+            "width": 500,
+            "height": 250
+          }
+        }""";
+
+    @Test
+    void version130FileIsSavedAgainExactlyAsItWas() {
+        // Particle entries stay where 1.3.0 reads them, and nothing new is written while no other kind has entries,
+        // so going back to 1.3.0 keeps every rule.
+        assertEquals(FILE_130, PfConfig.toJson(PfConfig.parse(FILE_130)));
+    }
+
+    // ---- entries of other kinds ----
+
+    private static final FilterKind PLAIN = new FilterKind("plain", false, false);
+
+    @Test
+    void otherKindsAreSavedBesideTheVersion130FieldsAndReadBack() {
+        // Kinds no installed mod adds are kept too: the config never asks which kinds exist.
+        PfConfig.Data data = PfConfig.parse(FILE_130);
+        data.on(PLAIN).add("create:belt");
+        data.off(PLAIN).add("create:*");
+        data.zones.get(0).on(PLAIN).add("mekanism:*");
+
+        String saved = PfConfig.toJson(data);
+        PfConfig.Data read = PfConfig.parse(saved);
+
+        assertEquals(List.of("create:belt"), read.on(PLAIN));
+        assertEquals(List.of("create:*"), read.off(PLAIN));
+        assertEquals(List.of("mekanism:*"), read.zones.get(0).on(PLAIN));
+        assertEquals(List.of("minecraft:smoke", "geore:*", "*@#c:ores"), read.hiddenParticles);
+        assertEquals(List.of("minecraft:flame", "minecraft:block@minecraft:stone"), read.zones.get(0).particles);
+        assertEquals(saved, PfConfig.toJson(read));
+    }
+
+    @Test
+    void otherKindsHaveTheirOwnMembersSoVersion130SkipsThem() {
+        PfConfig.Data data = PfConfig.parse("{}");
+        data.on(PLAIN).add("create:belt");
+        Zone zone = new Zone();
+        zone.on(PLAIN).add("mekanism:*");
+        data.zones.add(zone);
+
+        JsonObject saved = JsonParser.parseString(PfConfig.toJson(data)).getAsJsonObject();
+
+        assertEquals("[\"create:belt\"]", saved.getAsJsonObject("everywhere").getAsJsonObject("plain").get("on").toString());
+        assertEquals("[]", saved.get("hiddenParticles").toString());
+        JsonObject savedZone = saved.getAsJsonArray("zones").get(0).getAsJsonObject();
+        assertEquals("[\"mekanism:*\"]", savedZone.getAsJsonObject("entries").getAsJsonObject("plain").get("on").toString());
+        assertEquals("[]", savedZone.get("particles").toString());
+    }
+
+    @Test
+    void kindsWithNothingListedAreNotWritten() {
+        PfConfig.Data data = PfConfig.parse("""
+            {"everywhere": {"plain": {"on": [], "off": []}}, "zones": [{"id": "a", "entries": {"plain": {}}}]}
+            """);
+        data.on(PLAIN).add("create:belt");
+        data.on(PLAIN).clear();
+        data.zones.get(0).on(PLAIN).add("create:belt");
+        data.zones.get(0).on(PLAIN).remove("create:belt");
+
+        String saved = PfConfig.toJson(data);
+
+        assertFalse(saved.contains("everywhere"), saved);
+        assertFalse(saved.contains("entries"), saved);
+    }
+
+    @Test
+    void everywhereParticleEntriesListedByKindJoinTheVersion130Lists() {
+        PfConfig.Data data = PfConfig.parse("""
+            {"hiddenParticles": ["minecraft:smoke"], "everywhere": {"particle": {"on": ["minecraft:flame"]}}}
+            """);
+
+        assertEquals(List.of("minecraft:smoke", "minecraft:flame"), data.hiddenParticles);
+        assertFalse(PfConfig.toJson(data).contains("everywhere"));
     }
 
     // ---- outline colors ----

@@ -102,9 +102,9 @@ public final class FittedZones {
 
     private static Map<BlockPos, Integer> blocksToHide(ParticleScan.Result r) {
         Map<BlockPos, Integer> blocks = new HashMap<>(r.appeared());
-        if (PfConfig.hiddenParticles().stream().noneMatch(e -> FilterRules.entryMatches(e, r.particle()))) {
+        if (PfConfig.hiddenEverywhere(ParticlePattern.KIND).stream().noneMatch(e -> FilterRules.entryMatches(e, r.particle()))) {
             List<Zone> hiding = PfConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id)
-                && z.particles.stream().anyMatch(e -> FilterRules.entryMatches(e, r.particle()))).toList();
+                && z.on(ParticlePattern.KIND).stream().anyMatch(e -> FilterRules.entryMatches(e, r.particle()))).toList();
             r.spawnBlocks().forEach((pos, n) -> {
                 if (hiding.stream().noneMatch(z -> z.contains(pos))) blocks.putIfAbsent(pos, n);
             });
@@ -193,14 +193,14 @@ public final class FittedZones {
         @Override
         public Collection<String> entries(String key) {
             List<String> entries = new ArrayList<>();
-            for (Zone zone : touching(key)) entries.addAll(zone.particles);
+            for (Zone zone : touching(key)) entries.addAll(zone.on(ParticlePattern.KIND));
             return entries;
         }
 
         @Override
         public boolean everySpot(String key, Predicate<String> which) {
             List<Zone> hiding = touching(key).stream()
-                .filter(z -> z.particles.stream().anyMatch(e -> which.test(e) && FilterRules.entryMatches(e, key))).toList();
+                .filter(z -> z.on(ParticlePattern.KIND).stream().anyMatch(e -> which.test(e) && FilterRules.entryMatches(e, key))).toList();
             return !hiding.isEmpty() && busiest(sourcesOf(key)).stream().allMatch(s -> hiding.stream().anyMatch(z -> covers(z, s)));
         }
     };
@@ -267,7 +267,7 @@ public final class FittedZones {
     static boolean nothingToAdd(List<String> entries) {
         boolean on = false;
         for (String entry : entries) {
-            List<Zone> zones = zonesFor(entry).stream().filter(z -> z.particles.contains(entry)).toList();
+            List<Zone> zones = zonesFor(entry).stream().filter(z -> z.on(ParticlePattern.KIND).contains(entry)).toList();
             if (!busiest(sourcesOf(entry)).stream().allMatch(s -> zones.stream().anyMatch(z -> covers(z, s)))) return false;
             on |= !zones.isEmpty();
         }
@@ -288,7 +288,7 @@ public final class FittedZones {
         PfConfig.batch(() -> {
             List<String> added = new ArrayList<>();
             for (String entry : entries) {
-                for (Zone zone : zonesFor(entry)) PfConfig.setHiddenInZone(zone, entry, true);
+                for (Zone zone : zonesFor(entry)) PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, entry, true);
                 if (!needsZones(entry)) continue;
                 added.add(entry);
                 fittedTo.put(entry, blocksToHide(entry));
@@ -303,8 +303,8 @@ public final class FittedZones {
             boolean managed = false;
             fittedTo.keySet().removeIf(which);
             for (Zone zone : zonesAround(keys)) {
-                if (zone.particles.stream().noneMatch(which) && zone.disabledParticles.stream().noneMatch(which)) continue;
-                PfConfig.showInZone(zone, which);
+                if (zone.on(ParticlePattern.KIND).stream().noneMatch(which) && zone.off(ParticlePattern.KIND).stream().noneMatch(which)) continue;
+                PfConfig.showInZone(zone, ParticlePattern.KIND, which);
                 managed |= managedIds.contains(zone.id);
             }
             if (managed) regroup(List.of());
@@ -336,7 +336,7 @@ public final class FittedZones {
         if (result == null || result.appeared().isEmpty()) return null;
         Growth best = null;
         for (Zone zone : PfConfig.zonesHere()) {
-            if (managedIds.contains(zone.id) || zone.particles.stream().noneMatch(e -> FilterRules.entryMatches(e, particle))) continue;
+            if (managedIds.contains(zone.id) || zone.on(ParticlePattern.KIND).stream().noneMatch(e -> FilterRules.entryMatches(e, particle))) continue;
             ZoneFit.Box current = ZoneFit.Box.of(zone);
             ZoneFit.Box grown = ZoneFit.growNear(current, result.appeared().keySet(), PfConfig.sourceDistance());
             if (grown.sameBlocks(current)) continue;
@@ -399,8 +399,7 @@ public final class FittedZones {
             // A group switched on in the zone makes narrower entries in it redundant.
             on.removeIf(e -> on.stream().anyMatch(o -> !o.equals(e) && ParticlePattern.covers(o, e, tags)));
             off.removeIf(e -> on.stream().anyMatch(o -> ParticlePattern.covers(o, e, tags)));
-            zone.particles = new ArrayList<>(on);
-            zone.disabledParticles = new ArrayList<>(off);
+            zone.set(ParticlePattern.KIND, new ArrayList<>(on), new ArrayList<>(off));
         }
         for (Zone zone : unused) {
             PfConfig.deleteZone(zone);
@@ -435,6 +434,6 @@ public final class FittedZones {
     }
 
     private static boolean lists(Zone zone, String entry) {
-        return zone.particles.contains(entry) || zone.disabledParticles.contains(entry);
+        return zone.on(ParticlePattern.KIND).contains(entry) || zone.off(ParticlePattern.KIND).contains(entry);
     }
 }

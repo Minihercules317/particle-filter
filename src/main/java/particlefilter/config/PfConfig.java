@@ -5,8 +5,8 @@ import com.google.gson.GsonBuilder;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.api.FilterKind;
 import particlefilter.filter.EntryPattern;
-import particlefilter.filter.ParticlePattern;
 import particlefilter.world.WorldKey;
 
 import java.io.IOException;
@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -41,13 +42,14 @@ import java.util.function.Supplier;
  * Persistent settings in config/particlefilter.json. Only used on the client thread; particle spawning reads the
  * compiled {@code FilterRules} snapshot instead, which a {@link #onRulesChanged} listener rebuilds.
  *
- * Particle entries are {@link particlefilter.filter.ParticlePattern}s: particle type ids ("ae2:energy_fx") or, for
- * particles a mod creates without a type, class names, optionally with the block they were made from after "@", and
- * "mod:*", "*@block", "*@mod:*" or "*@#tag" for groups. Block entries from before 1.3.0 ("geore:*" under "Hide block")
- * are read once and turned into "*@" entries ({@link EntryPattern#everythingFrom}).
+ * Entries are kept per {@link FilterKind}, Everywhere and in each zone ({@link Entries}). They are
+ * {@link EntryPattern}s; particle entries are particle type ids ("ae2:energy_fx") or, for particles a mod creates
+ * without a type, class names, optionally with the block they were made from after "@", and "mod:*", "*@block",
+ * "*@mod:*" or "*@#tag" for groups. Block entries from before 1.3.0 ("geore:*" under "Hide block") are read once and
+ * turned into "*@" entries ({@link EntryPattern#everythingFrom}).
  *
- * Every kind of entry has two lists: switched on (applied) and switched off (kept in the menu but not applied).
- * Off entries live in separate fields so versions that don't know them never hide them.
+ * Every kind has two lists: switched on (applied) and switched off (kept in the menu but not applied). Off entries
+ * live in separate fields so versions that don't know them never hide them.
  */
 public final class PfConfig {
 
@@ -107,6 +109,28 @@ public final class PfConfig {
         Boolean zoneTracers = false;
         /** Where the menu window was moved and resized to, in GUI pixels; null until it is. */
         Window window;
+        /** Added after 1.3.0: Everywhere entries of every kind but particles, by kind id; null while none has any. */
+        Map<String, Entries> everywhere;
+
+        /** [kind]'s Everywhere entries switched on; the particle kind's are [hiddenParticles], as in 1.3.0. */
+        List<String> on(FilterKind kind) {
+            return Entries.isParticles(kind) ? hiddenParticles : kindEntries(kind).on;
+        }
+
+        /** [kind]'s Everywhere entries switched off. */
+        List<String> off(FilterKind kind) {
+            return Entries.isParticles(kind) ? disabledParticles : kindEntries(kind).off;
+        }
+
+        private Entries kindEntries(FilterKind kind) {
+            return Entries.of(everywhere, kind, map -> everywhere = map);
+        }
+
+        /** Leaves kinds with nothing listed, here and in every zone, out of the file. */
+        void dropEmptyKinds() {
+            everywhere = Entries.withoutEmpty(everywhere);
+            zones.forEach(Zone::dropEmptyKinds);
+        }
 
         /** Fills defaults for fields missing from older or hand-edited files and puts values back in range. */
         void normalize() {
@@ -121,6 +145,7 @@ public final class PfConfig {
             moveBlockEntries(hiddenBlocks, hiddenParticles);
             moveBlockEntries(disabledBlocks, disabledParticles);
             hiddenBlocks = disabledBlocks = null;
+            everywhere = Entries.normalize(everywhere, hiddenParticles, disabledParticles);
             disabledParticles.removeAll(hiddenParticles);
             if (scanSeconds == null) scanSeconds = DEFAULT_SCAN_SECONDS;
             scanSeconds = clampScanSeconds(scanSeconds);
@@ -304,7 +329,9 @@ public final class PfConfig {
         return parsed;
     }
 
+    /** [data] as saved; kinds with nothing listed are dropped from it first. */
     static String toJson(Data data) {
+        data.dropEmptyKinds();
         return GSON.toJson(data);
     }
 
@@ -553,11 +580,14 @@ public final class PfConfig {
 
     // ---- entry lists: hide adds or switches on, remove deletes, setOn moves between the on and off lists ----
 
-    /** Adds [entry] to [on]; narrower entries it covers ("geore:sparkle" under "geore:*") go, as they'd change nothing. */
-    private static void hide(List<String> on, List<String> off, String entry) {
+    /**
+     * Adds [entry] to [on]; narrower entries of [kind] it covers ("geore:sparkle" under "geore:*") go, as they'd change
+     * nothing.
+     */
+    private static void hide(FilterKind kind, List<String> on, List<String> off, String entry) {
         EntryPattern.TagCheck tags = tagSource.get();
-        on.removeIf(e -> !e.equals(entry) && ParticlePattern.covers(entry, e, tags));
-        off.removeIf(e -> ParticlePattern.covers(entry, e, tags));
+        on.removeIf(e -> !e.equals(entry) && EntryPattern.covers(kind, entry, e, tags));
+        off.removeIf(e -> EntryPattern.covers(kind, entry, e, tags));
         if (!on.contains(entry)) on.add(entry);
         changed();
     }
@@ -576,46 +606,47 @@ public final class PfConfig {
         changed();
     }
 
-    // ---- particles hidden everywhere ----
+    // ---- hidden everywhere ----
 
-    public static List<String> hiddenParticles() {
-        return List.copyOf(data.hiddenParticles);
+    /** [kind]'s entries hidden everywhere, switched on. */
+    public static List<String> hiddenEverywhere(FilterKind kind) {
+        return List.copyOf(data.on(kind));
     }
 
-    /** Particles listed under Everywhere but switched off. */
-    public static List<String> disabledParticles() {
-        return List.copyOf(data.disabledParticles);
+    /** [kind]'s entries listed under Everywhere but switched off. */
+    public static List<String> disabledEverywhere(FilterKind kind) {
+        return List.copyOf(data.off(kind));
     }
 
-    public static boolean isHiddenEverywhere(String particle) {
-        return data.hiddenParticles.contains(particle);
+    public static boolean isHiddenEverywhere(FilterKind kind, String entry) {
+        return data.on(kind).contains(entry);
     }
 
     /**
-     * A switched-on everywhere entry other than [entry] that covers it ("*@#c:ores" for "*@minecraft:iron_ore"), whatever
-     * Active rules is set to; null if none.
+     * A switched-on everywhere entry of [kind] other than [entry] that covers it ("*@#c:ores" for "*@minecraft:iron_ore"),
+     * whatever Active rules is set to; null if none.
      */
-    public static String everywhereRuleCovering(String entry, EntryPattern.TagCheck tags) {
-        for (String e : data.hiddenParticles) if (!e.equals(entry) && ParticlePattern.covers(e, entry, tags)) return e;
+    public static String everywhereRuleCovering(FilterKind kind, String entry, EntryPattern.TagCheck tags) {
+        for (String e : data.on(kind)) if (!e.equals(entry) && EntryPattern.covers(kind, e, entry, tags)) return e;
         return null;
     }
 
-    /** Hiding adds [particle] (or switches it back on); showing deletes the entry. */
-    public static void setHiddenEverywhere(String particle, boolean hidden) {
-        if (hidden) hide(data.hiddenParticles, data.disabledParticles, particle);
-        else remove(data.hiddenParticles, data.disabledParticles, particle);
+    /** Hiding adds [entry] (or switches it back on); showing deletes it. */
+    public static void setHiddenEverywhere(FilterKind kind, String entry, boolean hidden) {
+        if (hidden) hide(kind, data.on(kind), data.off(kind), entry);
+        else remove(data.on(kind), data.off(kind), entry);
     }
 
-    /** Deletes every Everywhere entry [which] accepts, switched on or off, e.g. those a folder of scan results owns. */
-    public static void showEverywhere(Predicate<String> which) {
-        data.hiddenParticles.removeIf(which);
-        data.disabledParticles.removeIf(which);
+    /** Deletes every Everywhere entry of [kind] [which] accepts, switched on or off, e.g. those a folder of scan results owns. */
+    public static void showEverywhere(FilterKind kind, Predicate<String> which) {
+        data.on(kind).removeIf(which);
+        data.off(kind).removeIf(which);
         changed();
     }
 
     /** Switches an Everywhere entry on or off, keeping it listed. */
-    public static void setEverywhereOn(String particle, boolean on) {
-        setOn(data.hiddenParticles, data.disabledParticles, particle, on);
+    public static void setEverywhereOn(FilterKind kind, String entry, boolean on) {
+        setOn(data.on(kind), data.off(kind), entry, on);
     }
 
     // ---- zones ----
@@ -708,25 +739,25 @@ public final class PfConfig {
         changed();
     }
 
-    public static boolean isHiddenInZone(Zone zone, String particle) {
-        return zone.particles.contains(particle);
+    public static boolean isHiddenInZone(Zone zone, FilterKind kind, String entry) {
+        return zone.on(kind).contains(entry);
     }
 
-    /** Hiding adds [particle] to [zone] (or switches it back on); showing deletes the entry. */
-    public static void setHiddenInZone(Zone zone, String particle, boolean hidden) {
-        if (hidden) hide(zone.particles, zone.disabledParticles, particle);
-        else remove(zone.particles, zone.disabledParticles, particle);
+    /** Hiding adds [entry] to [zone] (or switches it back on); showing deletes it. */
+    public static void setHiddenInZone(Zone zone, FilterKind kind, String entry, boolean hidden) {
+        if (hidden) hide(kind, zone.on(kind), zone.off(kind), entry);
+        else remove(zone.on(kind), zone.off(kind), entry);
     }
 
-    /** Deletes every entry of [zone] that [which] accepts, switched on or off. */
-    public static void showInZone(Zone zone, Predicate<String> which) {
-        zone.particles.removeIf(which);
-        zone.disabledParticles.removeIf(which);
+    /** Deletes every [kind] entry of [zone] that [which] accepts, switched on or off. */
+    public static void showInZone(Zone zone, FilterKind kind, Predicate<String> which) {
+        zone.on(kind).removeIf(which);
+        zone.off(kind).removeIf(which);
         changed();
     }
 
-    public static void setZoneEntryOn(Zone zone, String particle, boolean on) {
-        setOn(zone.particles, zone.disabledParticles, particle, on);
+    public static void setZoneEntryOn(Zone zone, FilterKind kind, String entry, boolean on) {
+        setOn(zone.on(kind), zone.off(kind), entry, on);
     }
 
     // ---- outline colors ----

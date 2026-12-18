@@ -22,7 +22,7 @@ class FilterRulesTest {
     private static Zone zone(String... particles) {
         Zone zone = new Zone();
         zone.setBox(0, 0, 0, 4, 4, 4);
-        zone.particles = new ArrayList<>(List.of(particles));
+        zone.set(ParticlePattern.KIND, List.of(particles), List.of());
         return zone;
     }
 
@@ -109,7 +109,7 @@ class FilterRulesTest {
     @Test
     void zoneWithNothingSwitchedOnIsLeftOut() {
         Zone off = zone();
-        off.disabledParticles = new ArrayList<>(List.of(FLAME));
+        off.set(ParticlePattern.KIND, List.of(), List.of(FLAME));
 
         FilterRules.Snapshot rules = compile(FilterMode.ALL, List.of(), off);
 
@@ -125,7 +125,7 @@ class FilterRulesTest {
         FilterRules.Snapshot rules = compile(FilterMode.ALL, everywhere, zone);
 
         everywhere.add(FLAME);
-        zone.particles.add(SMOKE);
+        zone.on(ParticlePattern.KIND).add(SMOKE);
 
         assertFalse(rules.hidesParticle(FLAME, 100, 100, 100));
         assertFalse(rules.everywhere().exact().contains(FLAME));

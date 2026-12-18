@@ -2,15 +2,16 @@ package particlefilter.config;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import particlefilter.api.FilterKind;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * A box in one world and dimension inside which certain particles are hidden.
+ * A box in one world and dimension inside which certain things are hidden: entries of each {@link FilterKind}.
  * Positioned by its center column (x, z) and its bottom (y); sized by width (X, "Side 1" in the menu), height (Y)
  * and length (Z, "Side 2") in blocks.
  */
@@ -31,11 +32,14 @@ public final class Zone {
     public int width = 9;
     public int height = 5;
     public int length = 9;
-    public List<String> particles = new ArrayList<>();
+    /** The particle kind's entries, where 1.3.0 saved them ({@link Entries}); read them with {@link #on}. */
+    List<String> particles = new ArrayList<>();
     /** Added after 1.2.0: entries switched off in the menu, listed but not hidden. Older versions drop them. */
-    public List<String> disabledParticles = new ArrayList<>();
+    List<String> disabledParticles = new ArrayList<>();
     /** Added after 1.2.0: index into the outline palette, chosen to differ from overlapping zones. */
     public Integer color;
+    /** Added after 1.3.0: entries of every other kind, by kind id; null while none has any. */
+    Map<String, Entries> entries;
 
     /** Version 1.0.0 stored zones as a cube around (x, y, z); converted on load. */
     Integer radius;
@@ -108,8 +112,41 @@ public final class Zone {
         return x + ", " + y + ", " + z;
     }
 
+    /** [kind]'s entries switched on, which this zone hides. Changes go through {@link PfConfig}. */
+    public List<String> on(FilterKind kind) {
+        return Entries.isParticles(kind) ? particles : kindEntries(kind).on;
+    }
+
+    /** [kind]'s entries switched off: listed, but not hidden. */
+    public List<String> off(FilterKind kind) {
+        return Entries.isParticles(kind) ? disabledParticles : kindEntries(kind).off;
+    }
+
+    /** Replaces [kind]'s entries with copies of [on] and [off]. */
+    public void set(FilterKind kind, List<String> on, List<String> off) {
+        if (Entries.isParticles(kind)) {
+            particles = new ArrayList<>(on);
+            disabledParticles = new ArrayList<>(off);
+        } else {
+            Entries e = kindEntries(kind);
+            e.on = new ArrayList<>(on);
+            e.off = new ArrayList<>(off);
+        }
+    }
+
+    private Entries kindEntries(FilterKind kind) {
+        return Entries.of(entries, kind, map -> entries = map);
+    }
+
+    /** True if the zone lists any entry of any kind, on or off. */
     public boolean hasEntries() {
-        return !particles.isEmpty() || !disabledParticles.isEmpty();
+        if (!particles.isEmpty() || !disabledParticles.isEmpty()) return true;
+        return entries != null && entries.values().stream().anyMatch(e -> !e.isEmpty());
+    }
+
+    /** Leaves kinds with nothing listed out of the file. */
+    void dropEmptyKinds() {
+        entries = Entries.withoutEmpty(entries);
     }
 
     public static int clampSize(int size) {
@@ -129,9 +166,8 @@ public final class Zone {
         if (dimension == null) dimension = "";
         if (particles == null) particles = new ArrayList<>();
         if (disabledParticles == null) disabledParticles = new ArrayList<>();
-        particles.removeIf(Objects::isNull);
-        disabledParticles.removeIf(Objects::isNull);
-        disabledParticles.removeAll(particles);
+        entries = Entries.normalize(entries, particles, disabledParticles);
+        Entries.normalize(particles, disabledParticles);
         if (radius != null) {
             int r = Math.max(0, radius);
             width = height = length = 2 * r + 1;

@@ -2,9 +2,13 @@ package particlefilter.config;
 
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
+import particlefilter.api.FilterKind;
+import particlefilter.filter.ParticlePattern;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -206,5 +210,90 @@ class ZoneTest {
         assertFalse(zone.containsAny(spawns));
         assertTrue(zone.containsAny(List.of(new BlockPos(0, 0, 0), new BlockPos(6, 1, 1))));
         assertFalse(zone.containsAny(List.of()));
+    }
+
+    // ---- entries per kind ----
+
+    private static final FilterKind PARTICLES = ParticlePattern.KIND;
+    /** A second kind, as Render Filter will add. */
+    private static final FilterKind PLAIN = new FilterKind("plain", false, false);
+
+    @Test
+    void particleEntriesAreTheListsVersion130Saved() {
+        Zone zone = new Zone();
+        zone.on(PARTICLES).add("minecraft:smoke");
+        zone.off(PARTICLES).add("minecraft:flame");
+
+        assertEquals(List.of("minecraft:smoke"), zone.particles);
+        assertEquals(List.of("minecraft:flame"), zone.disabledParticles);
+        assertNull(zone.entries, "no other kind has entries");
+    }
+
+    @Test
+    void eachKindKeepsItsOwnEntries() {
+        Zone zone = new Zone();
+        assertFalse(zone.hasEntries());
+
+        zone.on(PLAIN).add("create:belt");
+        zone.off(PLAIN).add("create:*");
+
+        assertTrue(zone.hasEntries());
+        assertEquals(List.of("create:belt"), zone.on(PLAIN));
+        assertEquals(List.of("create:*"), zone.off(PLAIN));
+        assertEquals(List.of(), zone.on(PARTICLES));
+        assertEquals(List.of(), zone.off(PARTICLES));
+    }
+
+    @Test
+    void setReplacesOneKindsEntries() {
+        Zone zone = new Zone();
+        zone.on(PLAIN).add("create:belt");
+
+        zone.set(PARTICLES, List.of("minecraft:smoke"), List.of("minecraft:flame"));
+        zone.set(PLAIN, List.of(), List.of("create:belt"));
+
+        assertEquals(List.of("minecraft:smoke"), zone.particles);
+        assertEquals(List.of("minecraft:flame"), zone.disabledParticles);
+        assertEquals(List.of(), zone.on(PLAIN));
+        assertEquals(List.of("create:belt"), zone.off(PLAIN));
+    }
+
+    @Test
+    void otherKindsAreCleanedUpLikeParticles() {
+        Zone zone = new Zone();
+        Entries plain = new Entries();
+        plain.on = new ArrayList<>(java.util.Arrays.asList("create:belt", null));
+        plain.off = new ArrayList<>(List.of("create:belt", "create:*"));
+        Entries empty = new Entries();
+        empty.on = null;
+        empty.off = null;
+        zone.entries = new HashMap<>();
+        zone.entries.put("plain", plain);
+        zone.entries.put("sound", empty);
+        zone.entries.put("broken", null);
+
+        zone.normalize();
+
+        assertEquals(Map.of("plain", plain), zone.entries, "kinds with nothing listed are dropped");
+        assertEquals(List.of("create:belt"), zone.on(PLAIN));
+        assertEquals(List.of("create:*"), zone.off(PLAIN), "both on and off stays on");
+    }
+
+    @Test
+    void particleEntriesListedUnderEntriesJoinTheVersion130Lists() {
+        // Only by hand: the particle kind is always saved in [particles] and [disabledParticles].
+        Zone zone = new Zone();
+        zone.particles.add("minecraft:smoke");
+        Entries particles = new Entries();
+        particles.on.add("minecraft:flame");
+        particles.off.add("minecraft:smoke");
+        particles.off.add("minecraft:poof");
+        zone.entries = new HashMap<>(Map.of("particle", particles));
+
+        zone.normalize();
+
+        assertEquals(List.of("minecraft:smoke", "minecraft:flame"), zone.particles);
+        assertEquals(List.of("minecraft:poof"), zone.disabledParticles);
+        assertNull(zone.entries);
     }
 }

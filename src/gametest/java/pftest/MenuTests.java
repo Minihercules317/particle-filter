@@ -2,6 +2,7 @@ package pftest;
 
 import net.minecraft.core.particles.ParticleTypes;
 import org.lwjgl.glfw.GLFW;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.api.MenuPage;
 import particlefilter.api.ModuleRegistries;
 import particlefilter.config.PfConfig;
@@ -154,7 +155,7 @@ final class MenuTests {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
             Game.run(() -> {
                 PfConfig.setZoneOptionsOpen(true);
-                PfConfig.setHiddenEverywhere("minecraft:lava", true);
+                PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:lava", true);
                 PfConfig.createZone(0, 100, 0, 3, 3, 3);
             });
             for (PfConfig.Window window : List.of(new PfConfig.Window(0, 0, 500, 250), new PfConfig.Window(0, 0, 640, 360))) {
