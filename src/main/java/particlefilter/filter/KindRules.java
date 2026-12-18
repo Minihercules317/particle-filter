@@ -1,0 +1,214 @@
+package particlefilter.filter;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import particlefilter.api.FilterKind;
+import particlefilter.config.FilterMode;
+import particlefilter.config.PfConfig;
+import particlefilter.config.Zone;
+import particlefilter.filter.EntryPattern.TagCheck;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * One {@link FilterKind}'s rules, compiled from {@link PfConfig} for fast checks where things of that kind appear.
+ * Some of them appear off the client thread (mods spawn particles there), so checks only read the current snapshot,
+ * which a rebuild replaces atomically. Each kind has its own snapshot; Active rules, Hold to Show All and the block
+ * tags are shared.
+ *
+ * Every rule is an {@link EntryPattern}: exact entries are looked up in a set; the rest are checked in turn.
+ */
+public final class KindRules {
+
+    /** Same name as {@code ParticleFilter.LOGGER}; kept here so compiling runs without the game (unit tests). */
+    private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
+
+    /** One list of entries, compiled: exact keys, and the patterns with wildcards or tags. */
+    record Rules(Set<String> exact, List<EntryPattern> patterns) {
+        static final Rules EMPTY = new Rules(Set.of(), List.of());
+
+        static Rules of(FilterKind kind, Collection<String> entries) {
+            Set<String> exact = new HashSet<>();
+            List<EntryPattern> patterns = new ArrayList<>();
+            for (String entry : entries) {
+                EntryPattern pattern = EntryPattern.parse(kind, entry);
+                if (pattern == null) {
+                    // Kept as it is, as before patterns existed: it matches a key with exactly that name, if any.
+                    LOGGER.warn("Not a valid {} entry, matching it as written: {}", kind.id(), entry);
+                    exact.add(entry);
+                } else if (pattern.isExact()) {
+                    exact.add(pattern.toString());
+                } else {
+                    patterns.add(pattern);
+                }
+            }
+            return new Rules(Set.copyOf(exact), List.copyOf(patterns));
+        }
+
+        boolean isEmpty() {
+            return exact.isEmpty() && patterns.isEmpty();
+        }
+
+        /** [key] is [id] plus "@" and [source] when it has one; [source] is null otherwise. */
+        boolean hides(String id, String key, String source, TagCheck tags) {
+            if (exact.contains(key) || source != null && exact.contains(id)) return true;
+            for (EntryPattern pattern : patterns) {
+                if (pattern.matches(id, source, tags)) return true;
+            }
+            return false;
+        }
+
+        /** True if everything from [source] matches, whatever its id. */
+        boolean hidesEverythingFrom(String source, TagCheck tags) {
+            for (EntryPattern pattern : patterns) {
+                if (pattern.anyId() && pattern.matches(EntryPattern.ANY, source, tags)) return true;
+            }
+            return false;
+        }
+    }
+
+    record ZoneBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Rules rules) {
+        boolean contains(double x, double y, double z) {
+            return x >= minX && x < maxX && y >= minY && y < maxY && z >= minZ && z < maxZ;
+        }
+    }
+
+    record Snapshot(Rules everywhere, List<ZoneBox> zones, TagCheck tags) {
+        static final Snapshot EMPTY = new Snapshot(Rules.EMPTY, List.of(), TagCheck.NONE);
+
+        boolean hasRules() {
+            return !everywhere.isEmpty() || !zones.isEmpty();
+        }
+
+        boolean hides(String key, double x, double y, double z) {
+            return hides(EntryPattern.idOf(key), key, x, y, z);
+        }
+
+        /** [key] is [id] plus its source, if any; a rule for either hides it. Without a source, [key] is [id] itself. */
+        boolean hides(String id, String key, double x, double y, double z) {
+            String source = id.length() == key.length() ? null : key.substring(id.length() + 1);
+            if (everywhere.hides(id, key, source, tags)) return true;
+            for (ZoneBox zone : zones) {
+                if (zone.contains(x, y, z) && zone.rules.hides(id, key, source, tags)) return true;
+            }
+            return false;
+        }
+
+        boolean hidesEverythingFrom(String source) {
+            return everywhere.hidesEverythingFrom(source, tags);
+        }
+    }
+
+    /** Every kind's rules, by kind id. */
+    private static final Map<String, KindRules> KINDS = new ConcurrentHashMap<>();
+    /** True while the Hold to Show All key is held: every rule of every kind is paused without changing the saved mode. */
+    private static boolean showAll;
+    /** The block tags the snapshots were last compiled with. */
+    private static volatile TagCheck tags = TagCheck.NONE;
+
+    private final FilterKind kind;
+    private volatile Snapshot snapshot = Snapshot.EMPTY;
+
+    private KindRules(FilterKind kind) {
+        this.kind = kind;
+    }
+
+    /**
+     * [kind]'s rules, compiled from the config at once the first time they are asked for and again on every
+     * {@link #rebuildAll}. Asking again for the same kind gives the same rules.
+     */
+    public static KindRules of(FilterKind kind) {
+        KindRules rules = KINDS.computeIfAbsent(kind.id(), id -> {
+            KindRules created = new KindRules(kind);
+            created.rebuild(tags);
+            return created;
+        });
+        if (!rules.kind.equals(kind)) throw new IllegalArgumentException("Two kinds with the id " + kind.id() + ": " + rules.kind + ", " + kind);
+        return rules;
+    }
+
+    /** Recompiles every kind's rules, leaving out what the current {@link FilterMode} switches off. */
+    public static void rebuildAll() {
+        TagCheck fresh = new GameTags();
+        tags = fresh;
+        for (KindRules rules : KINDS.values()) rules.rebuild(fresh);
+    }
+
+    private void rebuild(TagCheck tags) {
+        FilterMode mode = showAll ? FilterMode.NONE : PfConfig.mode();
+        snapshot = compile(kind, mode, PfConfig.hiddenEverywhere(kind), mode.zones ? PfConfig.zonesHere() : List.of(), tags);
+    }
+
+    public static boolean isShowingAll() {
+        return showAll;
+    }
+
+    /** Pauses or resumes every rule of every kind; recompiles only when the state changes. */
+    public static void setShowAll(boolean show) {
+        if (show == showAll) return;
+        showAll = show;
+        rebuildAll();
+    }
+
+    /** Block tags as the compiled rules see them: from the game once compiled in a world. */
+    public static TagCheck tags() {
+        return tags;
+    }
+
+    /**
+     * The rules of [kind] that [mode] keeps, from the switched-on entries: hidden everywhere and in the zones in the
+     * current world and dimension. [tags] answers "#tag" entries.
+     */
+    static Snapshot compile(FilterKind kind, FilterMode mode, List<String> everywhere, List<Zone> zonesHere, TagCheck tags) {
+        List<ZoneBox> zones = new ArrayList<>();
+        if (mode.zones) {
+            for (Zone zone : zonesHere) {
+                List<String> entries = zone.on(kind);
+                if (entries.isEmpty()) continue;
+                zones.add(new ZoneBox(zone.minX(), zone.minY(), zone.minZ(),
+                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, Rules.of(kind, entries)));
+            }
+        }
+        return new Snapshot(mode.global ? Rules.of(kind, everywhere) : Rules.EMPTY, List.copyOf(zones), tags);
+    }
+
+    public FilterKind kind() {
+        return kind;
+    }
+
+    Snapshot snapshot() {
+        return snapshot;
+    }
+
+    /** True if any rule of this kind applies anywhere now. */
+    public boolean hasRules() {
+        return snapshot.hasRules();
+    }
+
+    /**
+     * True if [key] is hidden everywhere, or in a zone containing the point. [key] is [id], plus its source after "@"
+     * if any; rules for [id] cover every source.
+     */
+    public boolean hides(String id, String key, double x, double y, double z) {
+        return snapshot.hides(id, key, x, y, z);
+    }
+
+    /** True if everything from [source] is hidden everywhere, whatever its id. */
+    public boolean hidesEverythingFrom(String source) {
+        return snapshot.hidesEverythingFrom(source);
+    }
+
+    /**
+     * True if the rule [entry] covers [key], as the compiled rules would (tags answered by the game). An entry that
+     * isn't a valid pattern covers the key with exactly that name, from any source or none.
+     */
+    public boolean entryMatches(String entry, String key) {
+        return EntryPattern.entryMatches(kind, entry, key, snapshot.tags);
+    }
+}

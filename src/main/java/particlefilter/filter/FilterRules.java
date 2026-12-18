@@ -1,164 +1,38 @@
 package particlefilter.filter;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.TagKey;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import particlefilter.config.FilterMode;
-import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
-
 import particlefilter.filter.EntryPattern.TagCheck;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Immutable snapshot of {@link PfConfig}, compiled for fast checks while particles spawn. Some mods spawn particles
- * off the client thread, so checks only read the current snapshot, which is replaced atomically on rebuild.
- *
- * Every rule is a particle {@link EntryPattern}: a particle, a mod's particles or any particle, optionally only when made
- * from a block, a mod's blocks or a tag's blocks. Exact entries are looked up in a set; the rest are checked in turn.
+ * The particle kind's compiled rules ({@link KindRules} for {@link ParticlePattern#KIND}), checked as particles spawn,
+ * and the switches every kind shares (Hold to Show All, rebuilding).
  */
 public final class FilterRules {
 
-    /** Same name as {@code ParticleFilter.LOGGER}; kept here so compiling runs without the game (unit tests). */
-    private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
-
-    /** One list of entries, compiled: exact keys, and the patterns with wildcards or tags. */
-    record Rules(Set<String> exact, List<EntryPattern> patterns) {
-        static final Rules EMPTY = new Rules(Set.of(), List.of());
-
-        static Rules of(Collection<String> entries) {
-            Set<String> exact = new HashSet<>();
-            List<EntryPattern> patterns = new ArrayList<>();
-            for (String entry : entries) {
-                EntryPattern pattern = ParticlePattern.parse(entry);
-                if (pattern == null) {
-                    // Kept as it is, as before patterns existed: it matches a particle with exactly that name, if any.
-                    LOGGER.warn("Not a valid particle entry, matching it as written: {}", entry);
-                    exact.add(entry);
-                } else if (pattern.isExact()) {
-                    exact.add(pattern.toString());
-                } else {
-                    patterns.add(pattern);
-                }
-            }
-            return new Rules(Set.copyOf(exact), List.copyOf(patterns));
-        }
-
-        boolean isEmpty() {
-            return exact.isEmpty() && patterns.isEmpty();
-        }
-
-        /** [key] is [base] plus "@" and [block] when made from a block; [block] is null otherwise. */
-        boolean hides(String base, String key, String block, TagCheck tags) {
-            if (exact.contains(key) || block != null && exact.contains(base)) return true;
-            for (EntryPattern pattern : patterns) {
-                if (pattern.matches(base, block, tags)) return true;
-            }
-            return false;
-        }
-
-        /** True if every particle made from [block] matches, whatever the particle. */
-        boolean hidesEverythingFrom(String block, TagCheck tags) {
-            for (EntryPattern pattern : patterns) {
-                if (pattern.anyId() && pattern.matches(EntryPattern.ANY, block, tags)) return true;
-            }
-            return false;
-        }
-    }
-
-    record ZoneBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Rules rules) {
-        boolean contains(double x, double y, double z) {
-            return x >= minX && x < maxX && y >= minY && y < maxY && z >= minZ && z < maxZ;
-        }
-    }
-
-    record Snapshot(Rules everywhere, List<ZoneBox> zones, TagCheck tags) {
-        static final Snapshot EMPTY = new Snapshot(Rules.EMPTY, List.of(), TagCheck.NONE);
-
-        boolean hasParticleRules() {
-            return !everywhere.isEmpty() || !zones.isEmpty();
-        }
-
-        boolean hidesParticle(String key, double x, double y, double z) {
-            return hidesParticle(ParticleKey.base(key), key, x, y, z);
-        }
-
-        /**
-         * [key] is [base] plus the block it was made from, if any ({@link ParticleKey}); a rule for either hides it.
-         * Without a block, [key] is [base] itself.
-         */
-        boolean hidesParticle(String base, String key, double x, double y, double z) {
-            String block = base.length() == key.length() ? null : key.substring(base.length() + 1);
-            if (everywhere.hides(base, key, block, tags)) return true;
-            for (ZoneBox zone : zones) {
-                if (zone.contains(x, y, z) && zone.rules.hides(base, key, block, tags)) return true;
-            }
-            return false;
-        }
-    }
-
-    private static volatile Snapshot snapshot = Snapshot.EMPTY;
-    /** True while the Hold to Show All Particles key is held: every rule is paused without changing the saved mode. */
-    private static boolean showAll;
+    private static final KindRules PARTICLES = KindRules.of(ParticlePattern.KIND);
 
     private FilterRules() {}
 
     public static boolean isShowingAll() {
-        return showAll;
+        return KindRules.isShowingAll();
     }
 
     /** Pauses or resumes every rule; recompiles only when the state changes. */
     public static void setShowAll(boolean show) {
-        if (show == showAll) return;
-        showAll = show;
-        rebuild();
+        KindRules.setShowAll(show);
     }
 
-    /** Recompiles the rules, leaving out the kinds that the current {@link FilterMode} switches off. */
+    /** Recompiles every kind's rules ({@link KindRules#rebuildAll}). */
     public static void rebuild() {
-        FilterMode mode = showAll ? FilterMode.NONE : PfConfig.mode();
-        snapshot = compile(mode, PfConfig.hiddenEverywhere(ParticlePattern.KIND), mode.zones ? PfConfig.zonesHere() : List.of(), new GameTags());
+        KindRules.rebuildAll();
     }
 
-    /**
-     * The rules [mode] keeps, from the switched-on entries: particles hidden everywhere and the zones in the current
-     * world and dimension. [tags] answers "#tag" entries.
-     */
-    static Snapshot compile(FilterMode mode, List<String> everywhere, List<Zone> zonesHere, TagCheck tags) {
-        List<ZoneBox> zones = new ArrayList<>();
-        if (mode.zones) {
-            for (Zone zone : zonesHere) {
-                if (zone.on(ParticlePattern.KIND).isEmpty()) continue;
-                zones.add(new ZoneBox(zone.minX(), zone.minY(), zone.minZ(),
-                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, Rules.of(zone.on(ParticlePattern.KIND))));
-            }
-        }
-        return new Snapshot(mode.global ? Rules.of(everywhere) : Rules.EMPTY, List.copyOf(zones), tags);
-    }
-
-    /** Block tags from the game's registry, remembered per block and tag until the rules are compiled again. */
-    private static final class GameTags implements TagCheck {
-        private final Map<String, Boolean> known = new ConcurrentHashMap<>();
-
-        @Override
-        public boolean inTag(String blockId, String tagId) {
-            return known.computeIfAbsent(blockId + "#" + tagId, k -> {
-                ResourceLocation block = ResourceLocation.tryParse(blockId);
-                ResourceLocation tag = ResourceLocation.tryParse(tagId);
-                if (block == null || tag == null || !BuiltInRegistries.BLOCK.containsKey(block)) return false;
-                return BuiltInRegistries.BLOCK.get(block).builtInRegistryHolder().is(TagKey.create(Registries.BLOCK, tag));
-            });
-        }
+    /** The particle rules [mode] keeps ({@link KindRules#compile}). */
+    static KindRules.Snapshot compile(FilterMode mode, List<String> everywhere, List<Zone> zonesHere, TagCheck tags) {
+        return KindRules.compile(ParticlePattern.KIND, mode, everywhere, zonesHere, tags);
     }
 
     /**
@@ -166,16 +40,16 @@ public final class FilterRules {
      * entry that isn't a valid pattern covers the particle with exactly that name, made from any block or none.
      */
     public static boolean entryMatches(String entry, String key) {
-        return ParticlePattern.entryMatches(entry, key, snapshot.tags);
+        return PARTICLES.entryMatches(entry, key);
     }
 
     /** Block tags as the compiled rules see them: from the game once compiled in a world. */
     public static TagCheck tags() {
-        return snapshot.tags;
+        return KindRules.tags();
     }
 
     public static boolean hasParticleRules() {
-        return snapshot.hasParticleRules();
+        return PARTICLES.hasRules();
     }
 
     /**
@@ -183,7 +57,7 @@ public final class FilterRules {
      * [base], plus the block the particle was made from if any ({@link ParticleKey}); rules for [base] cover every block.
      */
     public static boolean isParticleHidden(String base, String key, double x, double y, double z) {
-        return snapshot.hidesParticle(base, key, x, y, z);
+        return PARTICLES.hides(base, key, x, y, z);
     }
 
     /**
@@ -191,7 +65,6 @@ public final class FilterRules {
      * breaking and mining it can skip making particles at all.
      */
     public static boolean hidesEverythingFrom(String blockId) {
-        Snapshot s = snapshot;
-        return s.everywhere.hidesEverythingFrom(blockId, s.tags);
+        return PARTICLES.hidesEverythingFrom(blockId);
     }
 }

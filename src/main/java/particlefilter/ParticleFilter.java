@@ -23,6 +23,7 @@ import particlefilter.api.SettingSwitch;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.filter.FilterRules;
+import particlefilter.filter.KindRules;
 import particlefilter.filter.SpawnObservers;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen;
@@ -69,12 +70,15 @@ public final class ParticleFilter {
         // are compiled for the zones there, the menu forgets its last page (only for another world), and scan results,
         // which point at places in one dimension, are dropped.
         WorldKey.onChange(PfConfig::onWorldChange);
-        WorldKey.onChange(change -> FilterRules.rebuild());
+        WorldKey.onChange(change -> KindRules.rebuildAll());
         WorldKey.onChange(change -> {
             if (change.worldChanged()) ParticleFilterScreen.forgetLastPage();
         });
         WorldKey.onChange(change -> ParticleScan.reset());
-        PfConfig.onRulesChanged(FilterRules::rebuild);
+        PfConfig.onRulesChanged(KindRules::rebuildAll);
+        // The particle kind's rules exist from here on, compiled with every other kind's; made here rather than on
+        // first use, which can be on a thread where mods spawn particles.
+        KindRules.of(ParticlePattern.KIND);
         SpawnObservers.add(ParticleScan.observer());
         PfScreen.registerMenuState();
         PfConfig.setTagSource(FilterRules::tags);
