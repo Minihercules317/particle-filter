@@ -22,6 +22,9 @@ AI disclosure: this mod's code was written by an AI (Claude, by Anthropic). Mini
 [[mixins]]
 config = "particlefilter.mixins.json"
 
+[[mixins]]
+config = "filtercore.mixins.json"
+
 [[dependencies.particlefilter]]
 modId = "${loader}"
 ${required}

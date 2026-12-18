@@ -1,4 +1,4 @@
-package particlefilter.mixin;
+package filtercore.mixin;
 
 import filtercore.gui.MenuWalking;
 import net.minecraft.client.Minecraft;
@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardInputMixin {
 
     @Inject(method = "tick(ZF)V", at = @At("HEAD"), cancellable = true)
-    private void particlefilter$walkInMenu(boolean sneaking, float sneakFactor, CallbackInfo ci) {
+    private void filtercore$walkInMenu(boolean sneaking, float sneakFactor, CallbackInfo ci) {
         if (!MenuWalking.active()) return;
         Options options = Minecraft.getInstance().options;
         Input input = (Input) (Object) this;
@@ -28,8 +28,8 @@ public abstract class KeyboardInputMixin {
         input.down = MenuWalking.isHeld(options.keyDown);
         input.left = MenuWalking.isHeld(options.keyLeft);
         input.right = MenuWalking.isHeld(options.keyRight);
-        input.forwardImpulse = particlefilter$impulse(input.up, input.down);
-        input.leftImpulse = particlefilter$impulse(input.left, input.right);
+        input.forwardImpulse = filtercore$impulse(input.up, input.down);
+        input.leftImpulse = filtercore$impulse(input.left, input.right);
         input.jumping = MenuWalking.isHeld(options.keyJump);
         input.shiftKeyDown = MenuWalking.isHeld(options.keyShift);
         if (sneaking) {
@@ -40,7 +40,7 @@ public abstract class KeyboardInputMixin {
     }
 
     @Unique
-    private static float particlefilter$impulse(boolean positive, boolean negative) {
+    private static float filtercore$impulse(boolean positive, boolean negative) {
         return positive == negative ? 0 : positive ? 1 : -1;
     }
 }

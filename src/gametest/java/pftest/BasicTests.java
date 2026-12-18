@@ -2,6 +2,7 @@ package pftest;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.block.Blocks;
@@ -127,6 +128,13 @@ final class BasicTests {
                 Check.equal("the page shown", page, Game.get(() -> Game.MC.screen instanceof ParticleFilterScreen menu ? menu.pageId() : null));
                 Menu.close();
             }
+        });
+
+        test("walking in the menu is hooked into the game", () -> {
+            // The physical keys it reads can't be pressed from here, so this only checks that the core's mixin config
+            // was loaded and applied: Mixin merges the hook into KeyboardInput under a name holding the handler's.
+            Check.that("KeyboardInput has no walking hook", java.util.Arrays.stream(KeyboardInput.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().contains("filtercore$walkInMenu")));
         });
     }
 }

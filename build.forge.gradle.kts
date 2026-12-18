@@ -62,6 +62,7 @@ legacyForge {
 mixin {
     add(sourceSets.main.get(), "$modId.refmap.json")
     config("$modId.mixins.json")
+    config("filtercore.mixins.json")
 }
 
 dependencies {
@@ -127,7 +128,7 @@ tasks {
     }
 
     jar {
-        manifest.attributes("MixinConfigs" to "$modId.mixins.json")
+        manifest.attributes("MixinConfigs" to "$modId.mixins.json,filtercore.mixins.json")
     }
 
     register<Copy>("buildAndCollect") {
