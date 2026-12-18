@@ -133,3 +133,12 @@ detail. `design/HANDOFF.md` has the summary; read this only when a step's detail
   `particlefilter.json` logged the move and left the file byte for byte. 205 core + 70 Particle Filter unit tests per
   version; runClientTest 30 of 30 on both.
 
+- Missing-core check (2026-12-18, Claude; temporary build changes, reverted, nothing committed): with the core
+  `compileOnly` and left out of the `client` run's `loadedMods`, both loaders refuse to start and name it. NeoForge
+  1.21.1 logs `Mod ID: 'filtercore', Requested by: 'particlefilter', Expected range: '[1.0.0,)', Actual version:
+  '[MISSING]'` and shows its loading-error screen: "Mod particlefilter requires filtercore 1.0.0 or above / Currently,
+  filtercore is not installed". Forge 1.20.1 logs the same sorter error. Its dev run then crashes instead, because dev
+  runs name the mixin configs on the command line (`--mixin.config particlefilter.mixins.json`) and Mixin can't find a
+  rejected mod's config. So it was rerun as a player would have it: the reobfuscated jar alone in
+  `run/1.20.1-forge/mods/`, no configs on the command line. That shows the same error screen text as NeoForge.
+  `mods.toml` needed no change.

@@ -45,6 +45,9 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 - Owner's check, 2026-12-18: `mc-deploy pf` installed both dev jars (`-dev-88b5a75`) in ATM10SKY (the 1.3.0 release
   jar is backed up in `~/Documents/curseforge/minecraft/mod-backups/All the Mods 10: To the Sky   ATM10SKY/2026-12-18_172914/`);
   the owner played a few minutes: "it looks fine". They're still installed.
+- Missing-core check, 2026-12-18 (Claude): Particle Filter without Filter Core refuses to start on both loaders,
+  with the loader's error screen "Mod particlefilter requires filtercore 1.0.0 or above / Currently, filtercore is not
+  installed". No `mods.toml` change needed. How it was run: `design/filter-core-history.md`.
 - Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
@@ -55,16 +58,9 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
-1. Test that Particle Filter without the core refuses to start and names Filter Core. The dev runs can't show it as
-   they are: the core's jar is on Particle Filter's runtime classpath (project dependency), so FML always finds it.
-   Cheapest way: a temporary change to `build.neoforge.gradle.kts` (particle branch only): `compileOnly` instead of
-   `implementation` for the core, drop `filterCore` from the `client` run's `loadedMods`, run
-   `:particle:1.21.1-neoforge:runClient` in the background, read `run/1.21.1-neoforge/logs/latest.log` for the
-   missing-dependency error naming `filtercore`, stop that client by its PID, and revert the build file. Don't send
-   keys to its window. Repeat on `:particle:1.20.1-forge` if cheap. If the message is wrong, fix `mods.toml`.
-2. Step 4, Render Filter as a module (`design/filter-core.md`): a third branch, 1.21.1-neoforge only. Re-check the
+1. Step 4, Render Filter as a module (`design/filter-core.md`): a third branch, 1.21.1-neoforge only. Re-check the
    Create/Flywheel/Mekanism versions first, and read the private repo's own HANDOFF (`~/Work/render-filter`).
-3. Step 5, release tooling per mod; until then don't tag a release from this branch.
+2. Step 5, release tooling per mod; until then don't tag a release from this branch.
 
 ## Gotchas
 - Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
