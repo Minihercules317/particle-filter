@@ -25,26 +25,28 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   `PfConfig.setTagSource`. `config` no longer imports `FilterRules`; it still imports `ParticlePattern`, which moves
   in step 2.
 - `79ec9d8` the design doc, with the looked-up build and release facts.
-- Verified at `351ab64`: 208 unit tests on both versions, and in-game `runClientTest` 26 of 26 on both versions.
+- `100c6ef` step 1.3: `config/ZoneColors` (palette, `NEW_ZONE`, `of(zone)`, `mix`; `Theme.mix` forwards to it; a test
+  pins the palette length to `Zone.COLOR_COUNT`). `render/MenuState`: "menu open" and "typing" checks the gui
+  registers (`PfScreen.registerMenuState`, called in `ParticleFilter.init`), read by `ZoneRenderer`, `MenuWalking` and
+  the flush in `onClientTick`. `render/Outline`: one value for what the menu makes stand out
+  (`ZoneRenderer.updateOutline(o -> o.withHighlighted(zone))`), replacing the four statics. `render` no longer imports
+  `gui`.
+- Verified at `100c6ef`: 217 unit tests on both versions, in-game `runClientTest` 26 of 26 on both versions (27 with
+  the temporary pixel test), and a pixel compare: nine scenes (Scan row hovered and not, Hidden-page zone heading,
+  Zones row, zone editor with and without lines to zones, outlines with no menu), identical before and after on both
+  versions. The pixel test was temporary and isn't committed; how it was set up is under "How to verify".
 
 ## In progress
 Nothing. The working tree is clean, apart from the old untracked `benchmarks/` leftovers (not ours, leave them).
 
 ## Next steps
-1. **Step 1.3.**
-   - Move the zone palette (`Theme.ZONE_COLORS`, `NEW_ZONE`, `zoneColor`) and `Theme.mix` out of `gui`, beside
-     `Zone`. Test first that the palette length equals `Zone.COLOR_COUNT`.
-   - Replace `instanceof PfScreen` in `ZoneRenderer` and `MenuWalking` with a menu-open check the gui registers.
-   - Replace `ZoneRenderer`'s per-frame outline statics with one outline value.
-   - Pixel compare before and after: same zones, camera, GUI scale, mouse parked. Use the mouse on a Scan row, off
-     every row, on a Hidden-page zone heading, and with the zone editor open.
-2. Step 1.4: a `targetedBlock()` helper outside the root class (`GameWorld` is a natural home), local loggers in
+1. Step 1.4: a `targetedBlock()` helper outside the root class (`GameWorld` is a natural home), local loggers in
    `scan`, and a `ModNames` lookup the loader installs (`RuleNames` and `ScanPage.label` stop importing `loader`).
-3. Step 1.5: a spawn-observer hook. `ParticleEngineMixin` calls registered observers instead of `ParticleScan`.
+2. Step 1.5: a spawn-observer hook. `ParticleEngineMixin` calls registered observers instead of `ParticleScan`.
    Check in game on both builds.
-4. Step 1.6: registries for keys, tick actions, commands, pages (`ParticleFilterScreen.Tab` → registry), settings
+3. Step 1.6: registries for keys, tick actions, commands, pages (`ParticleFilterScreen.Tab` → registry), settings
    rows and guide sections.
-5. Then steps 2–5 in `design/filter-core.md`.
+4. Then steps 2–5 in `design/filter-core.md`.
 
 ## Gotchas
 - Static listener lists. Tests that add a listener must remove it afterwards: `onChange` and `onRulesChanged`
@@ -60,6 +62,12 @@ Nothing. The working tree is clean, apart from the old untracked `benchmarks/` l
   `versions/<v>/build/test-results/test/*.xml`.
 - `mise exec -- ./gradlew :1.21.1-neoforge:runClientTest`, then `:1.20.1-forge:runClientTest`. The log should say
   "26 of 26 passed".
+- Pixel compare for a GUI step (as in 1.3): a temporary `pftest/PixelTests` registered in `Runner`, run with
+  `-Ponly=pixel` on the commit before and after. It sets the window to `new PfConfig.Window(140, 110, 500, 250)` so
+  the world shows above and left of it, makes zones at `(-2,93,3) 3×2×3`, `(3,92,3) 3×2×3`, `(6,92,3) 2×3×2`,
+  `(7,90,-4) 3×3×3`, scans smoke at `(-5,94,4)` and flame at `(-1,94,4)` (flame hidden in the first zone), waits 100
+  ticks for the particles to die, then screenshots each scene twice, 30 ticks after moving the mouse. Compare with
+  PIL `ImageChops.difference(...).getbbox()`. Delete the test and the `Runner` line before committing.
 
 ## Running in the background
 Nothing.
