@@ -82,7 +82,9 @@ tools' sources rather than guessed.
   go under `everywhere` and a zone's `entries` (`kind → {on, off}`), left out while empty; a 1.3.0 file is saved again
   byte for byte. Step 3's `filtercore.json` can store every kind the same way and read 1.3.0's fields once.
 - Config sections, with unknown members kept (tests: a 1.2.0 and a 1.3.0 file read the same; an unknown member
-  survives a load and a save).
+  survives a load and a save). Done: 2.4 `78c448c`. `PfConfig.section(id, type, flat)`; the scan
+  settings are Particle Filter's section (`scan/ScanSettings`), flat so 1.3.0 still reads them. In step 3 the core's
+  `filtercore.json` can hold each module's section as an object under its id.
 - Packages renamed into `filtercore.*` and `particlefilter.*`, with `filtercore.api` as the only package a module
   imports. Lang keys split by mod. Hidden page and zone editor group by kind; with one kind they look identical
   (pixel compare).

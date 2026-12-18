@@ -76,6 +76,20 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   `KindRulesTest`.
 - Verified at `2967a11`: 251 unit tests on both versions (22 new in step 2), `runClientTest` 27 of 27 on both. No pixel
   compare: no layout changed (the menu shows the particle kind exactly as before).
+- `78c448c` step 2.4: config sections and unknown members. `PfConfig.parse` reads the file as a `JsonObject`; members
+  `Data` doesn't read are kept (`Data.unknown`, `Zone.unknown`, and a section's own leftovers) and written back after
+  the known ones (`config/JsonMembers`); `RETIRED_MEMBERS` (`diagnosticSeconds`) are dropped. Output keeps 1.3.0's
+  member order (`MEMBER_ORDER_130`). `PfConfig.section(id, type, flat)` gives a module a `Section<T>` (`get()`,
+  `save()`): an object under its id, or with `flat` top-level members; registered sections are read at every parse,
+  and one added after the load reads its members from what was kept. `config/IntSetting(min, max, default)`.
+  `scan/ScanSettings` holds the scan length and radius, source distance, zone count, merge % and Zone options (moved
+  out of `PfConfig`, with their `MIN_`/`MAX_`/`DEFAULT_` constants now `ScanSettings.SECONDS.min()` and so on);
+  `ParticleFilter.init` calls `ScanSettings.register()` before the load. Tests first: golden 1.2.0 file
+  (`FILE_120` → `FILE_120_SAVED`, checked against the code before the change), unknown members through parse/save and
+  load/save; `PfConfigSectionTest` (7), `IntSettingTest` (3), `ScanSettingsTest` (4, the old clamping tests moved
+  there). Config file tests that used scan length as "a setting that saves" use the window now.
+- Verified at `78c448c`: 261 unit tests on both versions, `runClientTest` 27 of 27 on both. No pixel compare: no layout
+  changed.
 - Verified at `100c6ef`: 217 unit tests on both versions, in-game `runClientTest` 26 of 26 on both versions (27 with
   the temporary pixel test), and a pixel compare: nine scenes (Scan row hovered and not, Hidden-page zone heading,
   Zones row, zone editor with and without lines to zones, outlines with no menu), identical before and after on both
@@ -91,18 +105,17 @@ Nothing. The working tree is clean, apart from the old untracked `benchmarks/` l
 
 ## Next steps
 Step 1 (cut the package edges) is done.
-Step 2's first two bullets (kinds, patterns, per-kind rules, per-kind zone entries) are done.
-1. Next in step 2: config sections with unknown members kept. Tests first: a 1.2.0 and a 1.3.0 file read the same (the
-   1.3.0 golden test exists: `PfConfigTest.FILE_130`), and an unknown top-level member survives a load and a save
-   (today Gson drops it: `PfConfigTest.unknownFieldsAreIgnored` describes that and will change). Unknown kinds are
-   already kept.
-2. Then: packages renamed into `filtercore.*` and `particlefilter.*` (`filtercore.api` the only package a module
+Step 2's first three bullets (kinds, patterns, per-kind rules, per-kind zone entries, config sections) are done.
+1. Next in step 2: packages renamed into `filtercore.*` and `particlefilter.*` (`filtercore.api` the only package a module
    imports), lang keys split by mod, and the Hidden page and zone editor grouped by kind (pixel compare: identical
    with one kind). Grouping needs a list of kinds for the menu: `KindRules.of` is the only kind registry so far; add
    `ModuleRegistries.KINDS` (with a display name key) when the menu needs it.
-3. Then steps 3–5.
+2. Then steps 3–5.
 
 ## Gotchas
+- Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
+  private), or every later parse in that JVM reads it and writes its defaults (that broke the golden tests once). Keep
+  section tests in `PfConfigSectionTest`, apart from the golden files.
 - `Zone.on(kind)` / `PfConfig.Data.on(kind)` for a kind with no entries yet adds an empty `Entries` in memory; `toJson`
   drops empty kinds before writing. The particle kind is matched by id (`Entries.PARTICLE_KIND = "particle"`): its
   lists are the 1.3.0 fields. A hand-written `"particle"` under `entries`/`everywhere` is merged into them on load.
