@@ -3,6 +3,7 @@ package particlefilter.gui;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import particlefilter.filter.EntryPattern;
 import particlefilter.config.ZoneColors;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
@@ -50,8 +51,8 @@ public final class Theme {
      * block entries, others by whether the particle is typed.
      */
     public static int entryColor(String entry) {
-        ParticlePattern pattern = ParticlePattern.parse(entry);
-        if (pattern != null && pattern.anyParticle()) return BLOCK;
+        EntryPattern pattern = ParticlePattern.parse(entry);
+        if (pattern != null && pattern.anyId()) return BLOCK;
         return ParticleKey.isTyped(entry) ? TYPED : UNTYPED;
     }
 

@@ -1,6 +1,7 @@
 package particlefilter.scan;
 
 import org.junit.jupiter.api.Test;
+import particlefilter.filter.EntryPattern;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.scan.ResultTree.Item;
 import particlefilter.scan.ResultTree.Kind;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ResultTreeTest {
 
     private static final String TERRAIN = "net.minecraft.client.particle.TerrainParticle";
-    private static final ParticlePattern.TagCheck NO_TAGS = ParticlePattern.TagCheck.NONE;
+    private static final EntryPattern.TagCheck NO_TAGS = EntryPattern.TagCheck.NONE;
 
     private static Item item(String key, int count) {
         return new Item(key, count, false);

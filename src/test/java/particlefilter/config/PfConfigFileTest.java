@@ -3,8 +3,8 @@ package particlefilter.config;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import particlefilter.filter.EntryPattern;
 import particlefilter.filter.FilterRules;
-import particlefilter.filter.ParticlePattern;
 import particlefilter.world.WorldKey;
 
 import java.io.IOException;
@@ -33,7 +33,7 @@ class PfConfigFileTest {
     @AfterEach
     void leaveTheWorld() {
         cleanUp.forEach(Runnable::run);
-        PfConfig.setTagSource(() -> ParticlePattern.TagCheck.NONE);
+        PfConfig.setTagSource(() -> EntryPattern.TagCheck.NONE);
         WorldKey.set(null, null, null);
     }
 
@@ -129,7 +129,7 @@ class PfConfigFileTest {
     @Test
     void blockHiddenByABroaderEverywhereRuleIsFoundWhateverTheActiveRules() throws IOException {
         // Toggle block asks this; with Active rules on Zones only, the compiled rules hold no everywhere rules.
-        ParticlePattern.TagCheck ores = (block, tag) -> tag.equals("c:ores") && block.equals("minecraft:iron_ore");
+        EntryPattern.TagCheck ores = (block, tag) -> tag.equals("c:ores") && block.equals("minecraft:iron_ore");
         Path file = dir.resolve("particlefilter.json");
         Files.writeString(file, "{\"hiddenParticles\": [\"*@#c:ores\"], \"disabledParticles\": [\"*@minecraft:*\"], \"mode\": \"ZONES\"}");
 

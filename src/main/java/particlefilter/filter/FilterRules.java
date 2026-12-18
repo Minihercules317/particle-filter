@@ -10,7 +10,7 @@ import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 
-import particlefilter.filter.ParticlePattern.TagCheck;
+import particlefilter.filter.EntryPattern.TagCheck;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Immutable snapshot of {@link PfConfig}, compiled for fast checks while particles spawn. Some mods spawn particles
  * off the client thread, so checks only read the current snapshot, which is replaced atomically on rebuild.
  *
- * Every rule is a {@link ParticlePattern}: a particle, a mod's particles or any particle, optionally only when made
+ * Every rule is a particle {@link EntryPattern}: a particle, a mod's particles or any particle, optionally only when made
  * from a block, a mod's blocks or a tag's blocks. Exact entries are looked up in a set; the rest are checked in turn.
  */
 public final class FilterRules {
@@ -33,14 +33,14 @@ public final class FilterRules {
     private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
 
     /** One list of entries, compiled: exact keys, and the patterns with wildcards or tags. */
-    record Rules(Set<String> exact, List<ParticlePattern> patterns) {
+    record Rules(Set<String> exact, List<EntryPattern> patterns) {
         static final Rules EMPTY = new Rules(Set.of(), List.of());
 
         static Rules of(Collection<String> entries) {
             Set<String> exact = new HashSet<>();
-            List<ParticlePattern> patterns = new ArrayList<>();
+            List<EntryPattern> patterns = new ArrayList<>();
             for (String entry : entries) {
-                ParticlePattern pattern = ParticlePattern.parse(entry);
+                EntryPattern pattern = ParticlePattern.parse(entry);
                 if (pattern == null) {
                     // Kept as it is, as before patterns existed: it matches a particle with exactly that name, if any.
                     LOGGER.warn("Not a valid particle entry, matching it as written: {}", entry);
@@ -61,7 +61,7 @@ public final class FilterRules {
         /** [key] is [base] plus "@" and [block] when made from a block; [block] is null otherwise. */
         boolean hides(String base, String key, String block, TagCheck tags) {
             if (exact.contains(key) || block != null && exact.contains(base)) return true;
-            for (ParticlePattern pattern : patterns) {
+            for (EntryPattern pattern : patterns) {
                 if (pattern.matches(base, block, tags)) return true;
             }
             return false;
@@ -69,8 +69,8 @@ public final class FilterRules {
 
         /** True if every particle made from [block] matches, whatever the particle. */
         boolean hidesEverythingFrom(String block, TagCheck tags) {
-            for (ParticlePattern pattern : patterns) {
-                if (pattern.anyParticle() && pattern.matches(ParticlePattern.ANY, block, tags)) return true;
+            for (EntryPattern pattern : patterns) {
+                if (pattern.anyId() && pattern.matches(EntryPattern.ANY, block, tags)) return true;
             }
             return false;
         }

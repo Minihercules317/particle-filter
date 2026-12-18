@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.api.MenuPage;
 import particlefilter.api.ModuleRegistries;
 import particlefilter.api.SettingSwitch;
@@ -185,7 +186,7 @@ public final class ParticleFilter {
         BlockState state = mc.level.getBlockState(target.get());
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         Component name = state.getBlock().getName();
-        String entry = PfConfig.blockEntry(id);
+        String entry = ParticlePattern.blockEntry(id);
         if (!PfConfig.isHiddenEverywhere(entry) && PfConfig.everywhereRuleCovering(entry, FilterRules.tags()) != null) {
             // Hidden by a wildcard or tag entry (even while Active rules pauses it); toggling the exact id would do nothing.
             player.displayClientMessage(Component.translatable("particlefilter.block.by_rule", name).withStyle(ChatFormatting.YELLOW), true);

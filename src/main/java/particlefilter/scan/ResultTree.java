@@ -1,8 +1,9 @@
 package particlefilter.scan;
 
+import particlefilter.filter.EntryPattern;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.filter.ParticlePattern.TagCheck;
+import particlefilter.filter.EntryPattern.TagCheck;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -213,7 +214,7 @@ public final class ResultTree {
     }
 
     private static String anyFromModBlocks(String mod) {
-        return ParticlePattern.ANY + "@" + mod + ":*";
+        return EntryPattern.ANY + "@" + mod + ":*";
     }
 
     // ---------------------------------------------------------------- Switch states

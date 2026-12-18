@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.filter.EntryPattern;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.world.WorldKey;
 
@@ -43,7 +44,7 @@ import java.util.function.Supplier;
  * Particle entries are {@link particlefilter.filter.ParticlePattern}s: particle type ids ("ae2:energy_fx") or, for
  * particles a mod creates without a type, class names, optionally with the block they were made from after "@", and
  * "mod:*", "*@block", "*@mod:*" or "*@#tag" for groups. Block entries from before 1.3.0 ("geore:*" under "Hide block")
- * are read once and turned into "*@" entries ({@link #blockEntry}).
+ * are read once and turned into "*@" entries ({@link EntryPattern#everythingFrom}).
  *
  * Every kind of entry has two lists: switched on (applied) and switched off (kept in the menu but not applied).
  * Off entries live in separate fields so versions that don't know them never hide them.
@@ -148,40 +149,10 @@ public final class PfConfig {
             if (blocks == null) return;
             for (String block : blocks) {
                 if (block == null || block.isBlank()) continue;
-                String entry = blockEntry(block);
+                String entry = EntryPattern.everythingFrom(block);
                 if (!particles.contains(entry)) particles.add(entry);
             }
         }
-    }
-
-    /**
-     * The entry hiding every particle made from [block]: a block id, "mod:*" or "#tag" ("*@minecraft:stone"). Blocks
-     * that aren't valid are kept as written after "*@", so they stay listed and can be fixed or deleted.
-     */
-    public static String blockEntry(String block) {
-        String entry = "*@" + block.trim();
-        ParticlePattern pattern = ParticlePattern.parse(entry);
-        return pattern == null ? entry : pattern.toString();
-    }
-
-    /**
-     * The entry that [text], typed in the Hidden page's box, hides as a particle or, with [block], as a block; null if
-     * it isn't valid.
-     */
-    public static String typedEntry(String text, boolean block) {
-        String typed = text.trim();
-        if (typed.isEmpty()) return null;
-        ParticlePattern pattern = ParticlePattern.parse(block ? blockEntry(typed) : typed);
-        return pattern == null ? null : pattern.toString();
-    }
-
-    /**
-     * The entry Enter in the Hidden page's box hides: [text] as a particle if it reads as one, else as a block (so
-     * "#c:ores" hides everything made from those blocks); null if it is neither.
-     */
-    public static String enterEntry(String text) {
-        String particle = typedEntry(text, false);
-        return particle != null ? particle : typedEntry(text, true);
     }
 
     /**
@@ -213,7 +184,7 @@ public final class PfConfig {
     private static int revision;
     private static final List<Runnable> rulesListeners = new CopyOnWriteArrayList<>();
     /** Answers "#tag" entries when hiding a group drops the entries it covers; none until the game installs its own. */
-    private static Supplier<ParticlePattern.TagCheck> tagSource = () -> ParticlePattern.TagCheck.NONE;
+    private static Supplier<EntryPattern.TagCheck> tagSource = () -> EntryPattern.TagCheck.NONE;
 
     private PfConfig() {}
 
@@ -227,7 +198,7 @@ public final class PfConfig {
     }
 
     /** Where block tags come from when hiding a group drops the narrower entries it covers. */
-    public static void setTagSource(Supplier<ParticlePattern.TagCheck> source) {
+    public static void setTagSource(Supplier<EntryPattern.TagCheck> source) {
         tagSource = source;
     }
 
@@ -584,7 +555,7 @@ public final class PfConfig {
 
     /** Adds [entry] to [on]; narrower entries it covers ("geore:sparkle" under "geore:*") go, as they'd change nothing. */
     private static void hide(List<String> on, List<String> off, String entry) {
-        ParticlePattern.TagCheck tags = tagSource.get();
+        EntryPattern.TagCheck tags = tagSource.get();
         on.removeIf(e -> !e.equals(entry) && ParticlePattern.covers(entry, e, tags));
         off.removeIf(e -> ParticlePattern.covers(entry, e, tags));
         if (!on.contains(entry)) on.add(entry);
@@ -624,7 +595,7 @@ public final class PfConfig {
      * A switched-on everywhere entry other than [entry] that covers it ("*@#c:ores" for "*@minecraft:iron_ore"), whatever
      * Active rules is set to; null if none.
      */
-    public static String everywhereRuleCovering(String entry, ParticlePattern.TagCheck tags) {
+    public static String everywhereRuleCovering(String entry, EntryPattern.TagCheck tags) {
         for (String e : data.hiddenParticles) if (!e.equals(entry) && ParticlePattern.covers(e, entry, tags)) return e;
         return null;
     }

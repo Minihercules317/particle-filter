@@ -3,6 +3,7 @@ package particlefilter.gui;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import particlefilter.filter.EntryPattern;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
 
@@ -16,31 +17,31 @@ public final class RuleNames {
 
     /** How [entry] reads in a list. Entries that aren't valid patterns are shown as written. */
     public static String of(String entry) {
-        ParticlePattern pattern = ParticlePattern.parse(entry);
+        EntryPattern pattern = ParticlePattern.parse(entry);
         if (pattern == null || pattern.isExact()) return ParticleKey.displayName(pattern == null ? entry : pattern.toString());
-        if (pattern.block() == null) return Component.translatable("particlefilter.rule.mod_particles", ModNames.of(pattern.particleNamespace())).getString();
+        if (pattern.source() == null) return Component.translatable("particlefilter.rule.mod_particles", ModNames.of(pattern.idNamespace())).getString();
         return Component.translatable("particlefilter.rule.made_from", particlePart(pattern), blockPart(pattern)).getString();
     }
 
     /** True if [entry] stands for a group of particles rather than one. */
     public static boolean isGroup(String entry) {
-        ParticlePattern pattern = ParticlePattern.parse(entry);
+        EntryPattern pattern = ParticlePattern.parse(entry);
         return pattern != null && !pattern.isExact();
     }
 
-    private static String particlePart(ParticlePattern pattern) {
-        if (pattern.anyParticle()) return Component.translatable("particlefilter.rule.everything").getString();
-        String namespace = pattern.particleNamespace();
+    private static String particlePart(EntryPattern pattern) {
+        if (pattern.anyId()) return Component.translatable("particlefilter.rule.everything").getString();
+        String namespace = pattern.idNamespace();
         if (namespace != null) return Component.translatable("particlefilter.rule.mod_part", ModNames.of(namespace)).getString();
-        return ParticleKey.displayName(pattern.particle());
+        return ParticleKey.displayName(pattern.id());
     }
 
-    private static String blockPart(ParticlePattern pattern) {
-        String tag = pattern.blockTag();
+    private static String blockPart(EntryPattern pattern) {
+        String tag = pattern.sourceTag();
         if (tag != null) return Component.translatable("particlefilter.rule.tag_part", "#" + tag).getString();
-        String namespace = pattern.blockNamespace();
+        String namespace = pattern.sourceNamespace();
         if (namespace != null) return Component.translatable("particlefilter.rule.mod_blocks_part", ModNames.of(namespace)).getString();
-        return blockName(pattern.block());
+        return blockName(pattern.source());
     }
 
     /** A block's display name ("Stone"), or its id if no such block is loaded. */

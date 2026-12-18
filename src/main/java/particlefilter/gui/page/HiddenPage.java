@@ -3,6 +3,7 @@ package particlefilter.gui.page;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
+import particlefilter.filter.ParticlePattern;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
@@ -102,9 +103,9 @@ public class HiddenPage extends Page {
         });
         showValidity();
         screen.button(Style.SECONDARY, Component.translatable("particlefilter.hidden.add_particle"), particleX, bodyTop, ADD_BUTTON_WIDTH, BUTTON_HEIGHT,
-            () -> addTyped(PfConfig.typedEntry(idInputText, false))).tooltip(Component.translatable("particlefilter.hidden.add_particle.tooltip"));
+            () -> addTyped(ParticlePattern.typedEntry(idInputText, false))).tooltip(Component.translatable("particlefilter.hidden.add_particle.tooltip"));
         screen.button(Style.SECONDARY, Component.translatable("particlefilter.hidden.add_block"), blockX, bodyTop, ADD_BUTTON_WIDTH, BUTTON_HEIGHT,
-            () -> addTyped(PfConfig.typedEntry(idInputText, true))).tooltip(Component.translatable("particlefilter.hidden.add_block.tooltip"));
+            () -> addTyped(ParticlePattern.typedEntry(idInputText, true))).tooltip(Component.translatable("particlefilter.hidden.add_block.tooltip"));
 
         int listTop = bodyTop + BUTTON_HEIGHT + LIST_GAP;
         screen.addPanel(cx, listTop, cw, bodyBottom - listTop, 2);
@@ -113,7 +114,7 @@ public class HiddenPage extends Page {
 
     /** Text that is neither a valid particle nor a valid block entry turns red. */
     private void showValidity() {
-        boolean valid = idInputText.isBlank() || PfConfig.enterEntry(idInputText) != null;
+        boolean valid = idInputText.isBlank() || ParticlePattern.enterEntry(idInputText) != null;
         idInput.setTextColor((valid ? Theme.TEXT : Theme.DANGER) & 0xFFFFFF);
     }
 
@@ -129,7 +130,7 @@ public class HiddenPage extends Page {
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (idInput != null && idInput.isFocused() && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
-            addTyped(PfConfig.enterEntry(idInputText));
+            addTyped(ParticlePattern.enterEntry(idInputText));
             return true;
         }
         return false;

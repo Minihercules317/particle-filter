@@ -10,25 +10,21 @@ package particlefilter.filter;
  */
 public final class ParticleKey {
 
-    private static final char BLOCK = '@';
-
     private ParticleKey() {}
 
     /** [particle] made from the block with id [blockId]. */
     public static String withBlock(String particle, String blockId) {
-        return particle + BLOCK + blockId;
+        return particle + EntryPattern.SOURCE + blockId;
     }
 
     /** The particle without its block: the type id or class name. The same string if it names no block. */
     public static String base(String key) {
-        int at = key.indexOf(BLOCK);
-        return at < 0 ? key : key.substring(0, at);
+        return EntryPattern.idOf(key);
     }
 
     /** The id of the block [key] was made from, or null if it names none. */
     public static String block(String key) {
-        int at = key.indexOf(BLOCK);
-        return at < 0 ? null : key.substring(at + 1);
+        return EntryPattern.sourceOf(key);
     }
 
     /** True for a particle type id, false for a class name. */

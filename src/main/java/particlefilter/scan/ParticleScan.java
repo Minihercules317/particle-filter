@@ -7,10 +7,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.filter.EntryPattern;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.filter.FilterRules;
-import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.SpawnObservers;
 import particlefilter.world.GameWorld;
@@ -226,7 +226,7 @@ public final class ParticleScan {
      */
     public static ResultTree.Coverage hereCoverage(ResultTree.Node node) {
         Zone zone = hereZone();
-        ParticlePattern.TagCheck tags = FilterRules.tags();
+        EntryPattern.TagCheck tags = FilterRules.tags();
         return zone != null ? ResultTree.coverage(node, key -> zone.particles, tags) : ResultTree.coverage(node, FittedZones.HIDING, tags);
     }
 
@@ -237,7 +237,7 @@ public final class ParticleScan {
     public static void setHere(ResultTree.Node node, boolean hidden) {
         if (target == null || node.rules.isEmpty()) return;
         Zone zone = hereZone();
-        ParticlePattern.TagCheck tags = FilterRules.tags();
+        EntryPattern.TagCheck tags = FilterRules.tags();
         PfConfig.batch(() -> {
             if (zone != null && hidden) node.rules.forEach(rule -> PfConfig.setHiddenInZone(zone, rule, true));
             else if (zone != null) PfConfig.showInZone(zone, e -> ResultTree.owns(node, e, tags));
@@ -249,7 +249,7 @@ public final class ParticleScan {
     /** Switches [node] on or off everywhere: its rules added, or every entry it owns deleted. */
     public static void setEverywhere(ResultTree.Node node, boolean hidden) {
         if (node.rules.isEmpty()) return;
-        ParticlePattern.TagCheck tags = FilterRules.tags();
+        EntryPattern.TagCheck tags = FilterRules.tags();
         PfConfig.batch(() -> {
             if (hidden) node.rules.forEach(rule -> PfConfig.setHiddenEverywhere(rule, true));
             else PfConfig.showEverywhere(e -> ResultTree.owns(node, e, tags));

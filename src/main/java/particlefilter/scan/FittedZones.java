@@ -2,6 +2,7 @@ package particlefilter.scan;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import particlefilter.filter.EntryPattern;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.filter.FilterRules;
@@ -377,7 +378,7 @@ public final class FittedZones {
         List<Regroup.Member> members = plan.members();
         List<Zone> unused = new ArrayList<>(plan.managed());
         List<String> zoneIds = new ArrayList<>();
-        ParticlePattern.TagCheck tags = FilterRules.tags();
+        EntryPattern.TagCheck tags = FilterRules.tags();
         capped = false;
         for (ZoneFit.Merged zoneGroup : plan.groups()) {
             List<Regroup.Member> group = zoneGroup.members().stream().map(members::get).toList();

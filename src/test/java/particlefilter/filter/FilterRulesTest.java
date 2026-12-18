@@ -27,7 +27,7 @@ class FilterRulesTest {
     }
 
     /** Pretends only minecraft:iron_ore is in c:ores, so tag rules run without the game. */
-    private static final ParticlePattern.TagCheck ORES = (block, tag) -> tag.equals("c:ores") && block.equals("minecraft:iron_ore");
+    private static final EntryPattern.TagCheck ORES = (block, tag) -> tag.equals("c:ores") && block.equals("minecraft:iron_ore");
 
     private static FilterRules.Snapshot compile(FilterMode mode, List<String> everywhere, Zone... zones) {
         return FilterRules.compile(mode, everywhere, List.of(zones), ORES);
