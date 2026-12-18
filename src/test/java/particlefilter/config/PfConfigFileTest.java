@@ -1,8 +1,10 @@
 package particlefilter.config;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import particlefilter.filter.ParticlePattern;
+import particlefilter.world.WorldKey;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -22,6 +24,11 @@ class PfConfigFileTest {
 
     @TempDir
     Path dir;
+
+    @AfterEach
+    void leaveTheWorld() {
+        WorldKey.set(null, null, null);
+    }
 
     private List<Path> files() throws IOException {
         return files(dir);
@@ -112,6 +119,51 @@ class PfConfigFileTest {
         assertEquals(List.of("My World (1)", "play.example.net", "My World (1)"), PfConfig.zones().stream().map(z -> z.world).toList());
         assertTrue(Files.readString(file).contains("My World (1)"), "not saved");
         assertEquals(0, PfConfig.moveZones("My World", "My World (1)"));
+    }
+
+    @Test
+    void joiningASaveWithAnOldKeyMovesItsZones() throws IOException {
+        Path file = dir.resolve("particlefilter.json");
+        Files.writeString(file, "{\"zones\": [{\"id\": \"a\", \"world\": \"My World\"}]}");
+        PfConfig.load(file);
+
+        PfConfig.onWorldChange(WorldKey.set("My World (1)", "minecraft:overworld", "My World"));
+
+        assertEquals(List.of("My World (1)"), PfConfig.zones().stream().map(z -> z.world).toList());
+    }
+
+    @Test
+    void zonesHereAreThoseOfTheCurrentWorldAndDimension() throws IOException {
+        Path file = dir.resolve("particlefilter.json");
+        Files.writeString(file, """
+            {"zones": [
+              {"id": "a", "world": "w", "dimension": "minecraft:overworld"},
+              {"id": "b", "world": "w", "dimension": "minecraft:the_nether"},
+              {"id": "c", "world": "other", "dimension": "minecraft:overworld"}
+            ]}
+            """);
+        PfConfig.load(file);
+
+        assertEquals(List.of(), PfConfig.zonesHere(), "outside a world");
+        WorldKey.set("w", "minecraft:overworld", null);
+        assertEquals(List.of("a"), PfConfig.zonesHere().stream().map(z -> z.id).toList());
+        WorldKey.set("w", "minecraft:the_nether", null);
+        assertEquals(List.of("b"), PfConfig.zonesHere().stream().map(z -> z.id).toList());
+    }
+
+    @Test
+    void newZonesTakeTheCurrentWorldAndTheNextFreeName() throws IOException {
+        PfConfig.load(dir.resolve("particlefilter.json"));
+
+        assertNull(PfConfig.createZone(0, 0, 0, 3, 3, 3), "outside a world");
+        WorldKey.set("w", "minecraft:the_end", null);
+        Zone first = PfConfig.createZone(0, 0, 0, 3, 3, 3);
+        Zone second = PfConfig.createZone(10, 0, 0, 3, 3, 3);
+
+        assertEquals("w", first.world);
+        assertEquals("minecraft:the_end", first.dimension);
+        assertEquals(List.of("Zone 1", "Zone 2"), List.of(first.name, second.name));
+        assertEquals(List.of(first, second), PfConfig.zonesHere());
     }
 
     @Test

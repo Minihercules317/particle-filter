@@ -27,10 +27,11 @@ import particlefilter.gui.ParticleFilterScreen.Tab;
 import particlefilter.gui.SettingsScreen;
 import particlefilter.render.ZoneRenderer;
 import particlefilter.scan.ParticleScan;
+import particlefilter.world.GameWorld;
+import particlefilter.world.WorldKey;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -61,6 +62,15 @@ public final class ParticleFilter {
     private ParticleFilter() {}
 
     public static void init(Path configDir) {
+        // On a change of world or dimension, in this order: zones saved under a world's old key move to it, the rules
+        // are compiled for the zones there, the menu forgets its last page (only for another world), and scan results,
+        // which point at places in one dimension, are dropped.
+        WorldKey.onChange(PfConfig::onWorldChange);
+        WorldKey.onChange(change -> FilterRules.rebuild());
+        WorldKey.onChange(change -> {
+            if (change.worldChanged()) ParticleFilterScreen.forgetLastPage();
+        });
+        WorldKey.onChange(change -> ParticleScan.reset());
         PfConfig.load(configDir.resolve("particlefilter.json"));
     }
 
@@ -101,15 +111,7 @@ public final class ParticleFilter {
 
     public static void onClientTick() {
         Minecraft mc = Minecraft.getInstance();
-        String world = FilterRules.currentWorld();
-        String dimension = FilterRules.currentDimension();
-        FilterRules.tick();
-        // The menu reopens on the last page only while the player stays in the same world or server.
-        if (!Objects.equals(world, FilterRules.currentWorld())) ParticleFilterScreen.forgetLastPage();
-        // Scan results point at places in one dimension.
-        if (!Objects.equals(world, FilterRules.currentWorld()) || !Objects.equals(dimension, FilterRules.currentDimension())) {
-            ParticleScan.reset();
-        }
+        GameWorld.update();
         ParticleScan.tick();
         // Changes kept unsaved while a screen was open (a zone name, a slider drag) are written once it is closed.
         if (!(mc.screen instanceof PfScreen)) PfConfig.flush();

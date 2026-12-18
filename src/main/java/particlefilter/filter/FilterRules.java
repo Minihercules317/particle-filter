@@ -1,13 +1,9 @@
 package particlefilter.filter;
 
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import particlefilter.config.FilterMode;
@@ -16,15 +12,11 @@ import particlefilter.config.Zone;
 
 import particlefilter.filter.ParticlePattern.TagCheck;
 
-import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -118,67 +110,8 @@ public final class FilterRules {
     private static volatile Snapshot snapshot = Snapshot.EMPTY;
     /** True while the Hold to Show All Particles key is held: every rule is paused without changing the saved mode. */
     private static boolean showAll;
-    private static String world;
-    private static String dimension;
 
     private FilterRules() {}
-
-    /** Server address, or the save's folder name in singleplayer. Null when not in a world. */
-    public static String currentWorld() {
-        return world;
-    }
-
-    public static String currentDimension() {
-        return dimension;
-    }
-
-    /**
-     * Before 1.3.0 singleplayer zones were kept under the world's name, [name], not its save [folder]. That name, so
-     * its zones move to the folder, unless it is the folder's own name or another save's folder has that name (its
-     * zones may be that save's). Null if nothing should move.
-     */
-    private static String oldSingleplayerKey(Path folder, String name) {
-        if (name == null || name.equals(folder.getFileName().toString())) return null;
-        try {
-            Path parent = folder.getParent();
-            if (parent != null && Files.isDirectory(parent.resolve(name))) return null;
-        } catch (InvalidPathException e) {
-            // A name no folder could have: no other save can own its zones.
-        }
-        return name;
-    }
-
-    /** Called every client tick: recompiles when the player changes world or dimension. */
-    public static void tick() {
-        Minecraft mc = Minecraft.getInstance();
-        String newWorld = null;
-        String newDimension = null;
-        String oldKey = null;
-        if (mc.level != null) {
-            ServerData server = mc.getCurrentServer();
-            IntegratedServer local = mc.getSingleplayerServer();
-            if (server != null) {
-                newWorld = server.ip;
-            } else if (local != null) {
-                Path folder = local.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
-                newWorld = folder.getFileName().toString();
-                oldKey = oldSingleplayerKey(folder, local.getWorldData().getLevelName());
-            } else {
-                newWorld = "unknown";
-            }
-            newDimension = mc.level.dimension().location().toString();
-        }
-        if (!Objects.equals(newWorld, world) || !Objects.equals(newDimension, dimension)) {
-            boolean joined = !Objects.equals(newWorld, world);
-            world = newWorld;
-            dimension = newDimension;
-            if (joined && oldKey != null) {
-                int moved = PfConfig.moveZones(oldKey, newWorld);
-                if (moved > 0) LOGGER.info("Moved {} zones from world name \"{}\" to save folder \"{}\"", moved, oldKey, newWorld);
-            }
-            rebuild();
-        }
-    }
 
     public static boolean isShowingAll() {
         return showAll;

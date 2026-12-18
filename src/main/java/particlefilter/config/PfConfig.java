@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticlePattern;
+import particlefilter.world.WorldKey;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -648,22 +649,29 @@ public final class PfConfig {
         return moved;
     }
 
+    /** Moves a save's zones from the key they had before 1.3.0 when the player joins it ({@link WorldKey#legacyKey}). */
+    public static void onWorldChange(WorldKey.Change change) {
+        if (!change.worldChanged() || change.legacyKey() == null) return;
+        int moved = moveZones(change.legacyKey(), change.world());
+        if (moved > 0) LOGGER.info("Moved {} zones from world name \"{}\" to save folder \"{}\"", moved, change.legacyKey(), change.world());
+    }
+
     public static boolean isInCurrentWorld(Zone zone) {
-        return zone.world.equals(FilterRules.currentWorld()) && zone.dimension.equals(FilterRules.currentDimension());
+        return zone.world.equals(WorldKey.world()) && zone.dimension.equals(WorldKey.dimension());
     }
 
     /** Zones in the world and dimension the player is in now. */
     public static List<Zone> zonesHere() {
-        if (FilterRules.currentWorld() == null) return List.of();
+        if (!WorldKey.inWorld()) return List.of();
         return data.zones.stream().filter(PfConfig::isInCurrentWorld).toList();
     }
 
     /** A new zone in the current world, not yet added. Null when not in a world. */
     private static Zone newZone() {
-        if (FilterRules.currentWorld() == null) return null;
+        if (!WorldKey.inWorld()) return null;
         Zone zone = new Zone();
-        zone.world = FilterRules.currentWorld();
-        zone.dimension = FilterRules.currentDimension();
+        zone.world = WorldKey.world();
+        zone.dimension = WorldKey.dimension();
         zone.name = nextZoneName();
         return zone;
     }
