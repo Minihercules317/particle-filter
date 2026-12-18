@@ -1,6 +1,6 @@
 # Filter Core: handoff
 
-Written by Claude (Claude Code), 2026-12-18. Read the repo's `CLAUDE.md` first, then `design/filter-core.md` (the
+Written by Claude (Claude Code), 2026-12-18 (updated the same day after step 3). Read the repo's `CLAUDE.md` first, then `design/filter-core.md` (the
 design, the order of work and the build/release facts), then this.
 
 ## Goal
@@ -16,6 +16,8 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
 - Shared zones and one menu. A zone holds entries of every kind; each filter adds pages, a zone-editor section and
   settings.
 - Render Filter is the second module, proving the core before any release.
+- Step 3's missing-core check (Particle Filter without Filter Core must refuse to start and name it) is Claude's
+  to test, not the owner's (owner, after their ATM10 check).
 
 ## Done (branch `feature/filter-core`, local only)
 Details of every commit and its verification: `design/filter-core-history.md`.
@@ -31,7 +33,7 @@ Details of every commit and its verification: `design/filter-core-history.md`.
   between.
 - Verified at `d836ef9`: 267 unit tests on both versions, `runClientTest` 27 of 27 on both, pixel compares identical
   at 2.5 and 2.7 (and at 1.3 and 1.6), both jars build.
-- Step 3, two jars (2026-12-18, on the owner's go-ahead), all but the owner's check: `8a6ebbc` 3.1 the core's own
+- Step 3, two jars (2026-12-18, on the owner's go-ahead): `8a6ebbc` 3.1 the core's own
   setup (`FilterCore`) and ordered registries; `660d6fb` 3.2 the core's own `filtercore.mixins.json`; `ad40b25` 3.3
   core tests without Particle Filter's classes (`filtercore.TestKinds`); `c29e8e2` 3.4 the split into Stonecutter
   branches `core/` and `particle/`, each mod its own jar (Filter Core 1.0.0, Particle Filter 1.3.0, which requires
@@ -40,22 +42,28 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 - Verified at `577fae7`: 205 core + 70 Particle Filter unit tests on both versions, `runClientTest` 30 of 30 on
   both, `build buildAndCollect` makes all four jars. No pixel compare in step 3: no drawing code changed, and an
   in-game test pins the order of pages, settings and guide sections.
+- Owner's check, 2026-12-18: `mc-deploy pf` installed both dev jars (`-dev-88b5a75`) in ATM10SKY (the 1.3.0 release
+  jar is backed up in `~/Documents/curseforge/minecraft/mod-backups/All the Mods 10: To the Sky   ATM10SKY/2026-12-18_172914/`);
+  the owner played a few minutes: "it looks fine". They're still installed.
 - Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
 - Push `feature/filter-core` (repo is public)? Not yet: the owner said on 2026-12-18, when starting step 3, "Branch is
   unpushed: the repo is public; ask me before pushing." Asked when step 3's code was done (2026-12-18).
-- The owner's check of both jars in ATM10 (the last item of step 3): `mc-deploy pf` with the game closed installs
-  `filtercore-neoforge-1.0.0+1.21.1` and `particlefilter-neoforge-1.3.0+1.21.1` (dev builds, named `-dev-<sha>`), and
-  backs up the 1.3.0 release jar. The first start moves their `particlefilter.json` into `filtercore.json`. Then:
-  take the core jar out and check the loader names the missing dependency. Asked 2026-12-18.
 
 ## In progress
 Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
-1. The owner's ATM10 check (above); fix what it finds.
-2. Step 4, Render Filter as a module (`design/filter-core.md`): a third branch, 1.21.1-neoforge only.
+1. Test that Particle Filter without the core refuses to start and names Filter Core. The dev runs can't show it as
+   they are: the core's jar is on Particle Filter's runtime classpath (project dependency), so FML always finds it.
+   Cheapest way: a temporary change to `build.neoforge.gradle.kts` (particle branch only): `compileOnly` instead of
+   `implementation` for the core, drop `filterCore` from the `client` run's `loadedMods`, run
+   `:particle:1.21.1-neoforge:runClient` in the background, read `run/1.21.1-neoforge/logs/latest.log` for the
+   missing-dependency error naming `filtercore`, stop that client by its PID, and revert the build file. Don't send
+   keys to its window. Repeat on `:particle:1.20.1-forge` if cheap. If the message is wrong, fix `mods.toml`.
+2. Step 4, Render Filter as a module (`design/filter-core.md`): a third branch, 1.21.1-neoforge only. Re-check the
+   Create/Flywheel/Mekanism versions first, and read the private repo's own HANDOFF (`~/Work/render-filter`).
 3. Step 5, release tooling per mod; until then don't tag a release from this branch.
 
 ## Gotchas

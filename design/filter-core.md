@@ -106,7 +106,8 @@ tools' sources rather than guessed.
 - `filtercore.json` migration, test first.
 - The owner checks both jars in ATM10.
 
-Done 2026-12-18 (all but the owner's check): 3.1 `8a6ebbc` the core's own setup (`FilterCore`) and ordered
+Done 2026-12-18; the owner played with both jars in ATM10 the same day ("looks fine"). Left: Claude checks that
+Particle Filter without the core refuses to start (`design/HANDOFF.md`). 3.1 `8a6ebbc` the core's own setup (`FilterCore`) and ordered
 registries, 3.2 `660d6fb` the core's own mixin config, 3.3 `ad40b25` core tests without Particle Filter's classes,
 3.4 `c29e8e2` the split (branches `core` and `particle`, one shared build script per loader, each mod its own jar,
 `mods.toml`, mixin config and refmap, version under `[core]` / `[particle]`; the core starts at 1.0.0), 3.5 `577fae7`
