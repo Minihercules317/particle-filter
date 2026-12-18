@@ -36,6 +36,10 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   Zones row, zone editor with and without lines to zones, outlines with no menu), identical before and after on both
   versions. The pixel test was temporary and isn't committed; how it was set up is under "How to verify".
 
+## Open questions for the owner
+- Push `feature/filter-core` (repo is public)? Asked 2026-12-18 after step 1.3; no answer yet. Don't push until they
+  say so.
+
 ## In progress
 Nothing. The working tree is clean, apart from the old untracked `benchmarks/` leftovers (not ours, leave them).
 
