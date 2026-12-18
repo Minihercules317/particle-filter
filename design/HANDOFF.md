@@ -29,16 +29,26 @@ Details of every commit and its verification: `design/filter-core-history.md`.
   `344595d` Hidden page / zone editor / Zones counts grouped by kind (`KindMenu`, `ModuleRegistries.KINDS`),
   `605548b` packages split into `filtercore.*` / `particlefilter.*`, `d836ef9` lang files per mod. Notes commits in
   between.
-- Verified at `d836ef9` (latest code): 267 unit tests on both versions, `runClientTest` 27 of 27 on both, pixel
-  compares identical at 2.5 and 2.7 (and at 1.3 and 1.6), both jars build.
+- Verified at `d836ef9`: 267 unit tests on both versions, `runClientTest` 27 of 27 on both, pixel compares identical
+  at 2.5 and 2.7 (and at 1.3 and 1.6), both jars build.
+- Step 3 (two jars), started 2026-12-18 on the owner's go-ahead: the Stonecutter facts it needs are confirmed and in
+  `design/filter-core.md`. `8a6ebbc` 3.1 the core's own setup (`FilterCore`) and ordered registries (pages, guide,
+  settings, tick work keep their order whichever mod registers first; `KindRules` creation shares `rebuildAll`'s
+  lock); `660d6fb` 3.2 `KeyboardInputMixin` in the core's own `filtercore.mixins.json`; `ad40b25` 3.3 the core's
+  tests import nothing from `particlefilter` (`filtercore.TestKinds`). Verified at `ad40b25`: 270 unit tests on both
+  versions; `runClientTest` 29 of 29 on both at `660d6fb` (3.3 changed only unit tests).
 
 ## Open questions for the owner
-- Push `feature/filter-core` (repo is public)? The owner said "not yet" on 2026-12-18 (after step 1.5, and again
-  during step 2). Asked again when step 2 finished (2026-12-18); no answer yet. Don't push until they say so.
-- Start step 3 (two jars)? Asked together with the push; wait for the answer.
+- Push `feature/filter-core` (repo is public)? Not yet: the owner said on 2026-12-18, when starting step 3, "Branch is
+  unpushed: the repo is public; ask me before pushing." Ask when step 3 is done.
 
 ## In progress
-Nothing. The working tree is clean, apart from the old untracked `benchmarks/` leftovers (not ours, leave them).
+Step 3.4, the split itself: `src/` moves into the Stonecutter branches `core/src/` and `particle/src/`; both branches
+share the root `build.<loader>.gradle.kts` (`sc.node.branch.id` tells them apart); per-mod `mod.id`/`mod.version` in
+`[core]` / `[particle]` tables of `stonecutter.properties.toml`; the core gets its own `@Mod` entry points (the loader
+glue: ticks, keys, commands, outlines, Config) and `mods.toml`; Particle Filter's requires `filtercore` (ordering
+AFTER); the particle node's runs load core main + particle main (+ pftest), Forge runs name both mixin configs.
+Then 3.5, `filtercore.json` migration, test first. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
 Steps 1 and 2 are done.
