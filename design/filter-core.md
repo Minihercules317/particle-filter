@@ -106,6 +106,20 @@ tools' sources rather than guessed.
 - `filtercore.json` migration, test first.
 - The owner checks both jars in ATM10.
 
+Done 2026-12-18 (all but the owner's check): 3.1 `8a6ebbc` the core's own setup (`FilterCore`) and ordered
+registries, 3.2 `660d6fb` the core's own mixin config, 3.3 `ad40b25` core tests without Particle Filter's classes,
+3.4 `c29e8e2` the split (branches `core` and `particle`, one shared build script per loader, each mod its own jar,
+`mods.toml`, mixin config and refmap, version under `[core]` / `[particle]`; the core starts at 1.0.0), 3.5 `577fae7`
+`filtercore.json`. Decisions taken on the way, open to the owner:
+- Registry entries carry an order (`ModuleRegistries.FIRST` / `CORE`), since Forge builds the mods in parallel and
+  add order is no longer fixed. Scan stays first at 0; Particle Filter's Keys guide section comes after the core's.
+- `filtercore.json` keeps the 1.3.0-shaped format (particle entries in their own fields, Particle Filter's settings
+  flat), so one writer and the golden tests serve both files. Storing every kind alike and sections as objects under
+  their id remains possible later, with a format change.
+- Release tooling is unchanged except that CI's tag check and the CurseForge script read Particle Filter's version
+  from `[particle]`; per-mod releases are step 5. Don't tag a release from this branch before then: it would publish a
+  Particle Filter that needs a Filter Core nobody can download.
+
 **4. Render Filter as a module:**
 - Its own branch, 1.21.1-neoforge only. Port `RenderRules` onto the two render kinds, so rules persist and show in
   the menu and zone editor instead of debug commands.

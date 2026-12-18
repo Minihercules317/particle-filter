@@ -107,3 +107,29 @@ detail. `design/HANDOFF.md` has the summary; read this only when a step's detail
   Zones row, zone editor with and without lines to zones, outlines with no menu), identical before and after on both
   versions. The pixel test was temporary and isn't committed; how it was set up is under "How to verify".
 
+## Step 3: two jars (2026-12-18)
+- Lookups first, on Stonecutter 0.9.8's source (commit `73632f32`) and a scratch build: a tree of only named branches
+  works, branch nodes take build scripts relative to the branch folder (so `../build.<loader>.gradle.kts` shares the
+  root's), the root properties file is shared with per-branch tables via automatic tags, `sc.node.sibling("core")`
+  finds the core's node, and switching versions rewrites every branch. Recorded in `design/filter-core.md`.
+- `8a6ebbc` step 3.1: `filtercore.FilterCore.init` registers the core's own keys (open menu, outlines, cycle mode,
+  Show All), tick work, Hidden and Zones pages, settings switches, guide sections, world-change wiring and config load;
+  `ParticleFilter.init` only the particle kind's. `Registry.add(order, entry)`, sorted stably. Controls sorts keys by
+  name (checked in 1.21.1's `KeyBindsList` / `KeyMapping.compareTo`), so key order doesn't matter. `KindRules.of`
+  creates under `rebuildAll`'s lock. The core keys' lang lines and the category moved to the core's file. New in-game
+  test pins the page, settings and guide order. 269 unit tests, 28 of 28 in-game on both versions.
+- `660d6fb` step 3.2: `filtercore.mixin.KeyboardInputMixin` in `filtercore.mixins.json`; one refmap for both configs
+  while one jar. New in-game test: the walking hook is merged into `KeyboardInput`. 29 of 29 on both.
+- `ad40b25` step 3.3: `filtercore.TestKinds.PARTICLE` in the core's tests; the 1.2.0 golden test moved to
+  `ScanSettingsTest` as a load and save (so the zone also gets its `"color": 0`, as in a real save);
+  `ParticlePatternTest` checks the real kind matches. 270 unit tests.
+- `c29e8e2` step 3.4: the split. 108 files moved with `git mv`. MDG puts the core's jar on Particle Filter's runtime
+  classpath (project dependency) and its source set in the runs' `mods {}`; the game still loads `filtercore` once.
+  On Forge, Particle Filter's `mixin { config("filtercore.mixins.json") }` names the core's config for the dev runs.
+  Unit tests 200 core + 70 Particle Filter per version; runClientTest 29 of 29 on both; the jars' metadata,
+  manifests and refmaps checked; the version switch round-trips both branches. `mc-deploy` (toolbox `1696007`)
+  installs both jars when the repo has `core/src`.
+- `577fae7` step 3.5: `PfConfig.load(file, oldFile)`. Five file tests, one in-game test; a one-off run with a seeded
+  `particlefilter.json` logged the move and left the file byte for byte. 205 core + 70 Particle Filter unit tests per
+  version; runClientTest 30 of 30 on both.
+

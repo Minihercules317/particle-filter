@@ -31,38 +31,32 @@ Details of every commit and its verification: `design/filter-core-history.md`.
   between.
 - Verified at `d836ef9`: 267 unit tests on both versions, `runClientTest` 27 of 27 on both, pixel compares identical
   at 2.5 and 2.7 (and at 1.3 and 1.6), both jars build.
-- Step 3 (two jars), started 2026-12-18 on the owner's go-ahead: the Stonecutter facts it needs are confirmed and in
-  `design/filter-core.md`. `8a6ebbc` 3.1 the core's own setup (`FilterCore`) and ordered registries (pages, guide,
-  settings, tick work keep their order whichever mod registers first; `KindRules` creation shares `rebuildAll`'s
-  lock); `660d6fb` 3.2 `KeyboardInputMixin` in the core's own `filtercore.mixins.json`; `ad40b25` 3.3 the core's
-  tests import nothing from `particlefilter` (`filtercore.TestKinds`). Verified at `ad40b25`: 270 unit tests on both
-  versions; `runClientTest` 29 of 29 on both at `660d6fb` (3.3 changed only unit tests).
+- Step 3, two jars (2026-12-18, on the owner's go-ahead), all but the owner's check: `8a6ebbc` 3.1 the core's own
+  setup (`FilterCore`) and ordered registries; `660d6fb` 3.2 the core's own `filtercore.mixins.json`; `ad40b25` 3.3
+  core tests without Particle Filter's classes (`filtercore.TestKinds`); `c29e8e2` 3.4 the split into Stonecutter
+  branches `core/` and `particle/`, each mod its own jar (Filter Core 1.0.0, Particle Filter 1.3.0, which requires
+  it); `577fae7` 3.5 `config/filtercore.json`, read once from `particlefilter.json`, which is never written again.
+  Decisions taken on the way are listed under step 3 in `design/filter-core.md`.
+- Verified at `577fae7`: 205 core + 70 Particle Filter unit tests on both versions, `runClientTest` 30 of 30 on
+  both, `build buildAndCollect` makes all four jars. No pixel compare in step 3: no drawing code changed, and an
+  in-game test pins the order of pages, settings and guide sections.
+- Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
 - Push `feature/filter-core` (repo is public)? Not yet: the owner said on 2026-12-18, when starting step 3, "Branch is
-  unpushed: the repo is public; ask me before pushing." Ask when step 3 is done.
+  unpushed: the repo is public; ask me before pushing." Asked when step 3's code was done (2026-12-18).
+- The owner's check of both jars in ATM10 (the last item of step 3): `mc-deploy pf` with the game closed installs
+  `filtercore-neoforge-1.0.0+1.21.1` and `particlefilter-neoforge-1.3.0+1.21.1` (dev builds, named `-dev-<sha>`), and
+  backs up the 1.3.0 release jar. The first start moves their `particlefilter.json` into `filtercore.json`. Then:
+  take the core jar out and check the loader names the missing dependency. Asked 2026-12-18.
 
 ## In progress
-Step 3.4, the split itself: `src/` moves into the Stonecutter branches `core/src/` and `particle/src/`; both branches
-share the root `build.<loader>.gradle.kts` (`sc.node.branch.id` tells them apart); per-mod `mod.id`/`mod.version` in
-`[core]` / `[particle]` tables of `stonecutter.properties.toml`; the core gets its own `@Mod` entry points (the loader
-glue: ticks, keys, commands, outlines, Config) and `mods.toml`; Particle Filter's requires `filtercore` (ordering
-AFTER); the particle node's runs load core main + particle main (+ pftest), Forge runs name both mixin configs.
-Then 3.5, `filtercore.json` migration, test first. The old untracked `benchmarks/` leftovers are not ours, leave them.
+Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
-Steps 1 and 2 are done.
-1. Step 3, split the build into two jars (`design/filter-core.md`). Before it: look up how Stonecutter branches work
-   (the design says branches, not new trees) and how ModDevGradle runs two mods in one dev client, rather than
-   guessing. Things step 2 left for step 3:
-   - Registrations for core features still live in `ParticleFilter.init`: the Hidden and Zones pages, the open-menu,
-     outlines, cycle-mode and Show All keys, both settings switches, the core guide sections, the world-change
-     wiring, `PfConfig.load`, the core tick work. They move to the core's own setup, which needs a page order
-     (sort key) so Scan stays first.
-   - `KeyboardInputMixin` (core feature) is still in `particlefilter.mixin`; it moves to the core's own mixin config.
-   - The core's unit tests use the particle kind as their example (the 1.3.0 golden files are particle entries);
-     with two source sets they need the particle module on the test classpath, or a test kind.
-2. Then steps 4–5.
+1. The owner's ATM10 check (above); fix what it finds.
+2. Step 4, Render Filter as a module (`design/filter-core.md`): a third branch, 1.21.1-neoforge only.
+3. Step 5, release tooling per mod; until then don't tag a release from this branch.
 
 ## Gotchas
 - Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
@@ -77,7 +71,14 @@ Steps 1 and 2 are done.
   return a remover. Tests that set a world must reset it with `WorldKey.set(null, null, null)`.
 - Unit tests get no `FilterRules` rebuild unless they register `PfConfig.onRulesChanged(FilterRules::rebuild)`
   themselves.
-- Stonecutter branches keep their source in `<branch>/src/`, so step 3 moves `src/` into `core/` and `particle/`.
+- Gradle paths name the branch since step 3.4: `:particle:1.21.1-neoforge:runClientTest`, `:core:1.20.1-forge:test`.
+  Only Particle Filter's builds have runs. The root `versions/` folder is a leftover of the one-jar build (ignored
+  build output, safe to delete); each branch has its own `versions/` now.
+- `build/libs/1.3.0/` now holds the split build's Particle Filter jars, which need the core; the 1.3.0 release jars
+  are on GitHub and CurseForge. Particle Filter's `mod.version` stays 1.3.0 until its next release bump.
+- On Forge both mods' constructors run at once, so anything a module registers must be thread-safe and must not
+  depend on the core's setup having run (the registries and listener lists are; `KindRules.of` shares
+  `rebuildAll`'s lock). On NeoForge Particle Filter runs after the core (ordering AFTER).
 - On Forge 1.20.1 every mod's client setup runs at once. The core must read its module registry lazily, or at load
   complete. `ModuleRegistries` is read only when the game asks (keys, commands, ticks) or a menu opens.
 - Registration order is the order everything shows and runs in: sidebar pages, settings, guide sections, keys in
@@ -87,11 +88,11 @@ Steps 1 and 2 are done.
   modules register in no fixed order.
 
 ## How to verify
-- `mise exec -- ./gradlew test`: unit tests on both versions. Count them from
-  `versions/<v>/build/test-results/test/*.xml`.
-- `mise exec -- ./gradlew :1.21.1-neoforge:runClientTest`, then `:1.20.1-forge:runClientTest`. The log should say
-  "27 of 27 passed".
-- Pixel compare for a GUI step (as in 1.3): a temporary `pftest/PixelTests` registered in `Runner`, run with
+- `mise exec -- ./gradlew test`: unit tests of both mods on both versions. Count them from
+  `<core|particle>/versions/<v>/build/test-results/test/*.xml` (205 core + 70 Particle Filter at `577fae7`).
+- `mise exec -- ./gradlew :particle:1.21.1-neoforge:runClientTest`, then `:particle:1.20.1-forge:runClientTest`. The
+  log should say "30 of 30 passed".
+- Pixel compare for a GUI step (as in 1.3): a temporary `pftest/PixelTests` (in `particle/src/gametest/` since 3.4) registered in `Runner`, run with
   `-Ponly=pixel` on the commit before and after. It sets the window to `new PfConfig.Window(140, 110, 500, 250)` so
   the world shows above and left of it, makes zones at `(-2,93,3) 3×2×3`, `(3,92,3) 3×2×3`, `(6,92,3) 2×3×2`,
   `(7,90,-4) 3×3×3`, scans smoke at `(-5,94,4)` and flame at `(-1,94,4)` (flame hidden in the first zone), waits 100
