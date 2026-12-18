@@ -31,26 +31,30 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   the flush in `onClientTick`. `render/Outline`: one value for what the menu makes stand out
   (`ZoneRenderer.updateOutline(o -> o.withHighlighted(zone))`), replacing the four statics. `render` no longer imports
   `gui`.
+- `b83317b` step 1.4: `GameWorld.targetedBlock()` (out of the root class), `ParticleScan` logs through its own
+  logger, and `gui/ModNames` is game-free: each loader entry installs the `ModList` lookup with `ModNames.install`
+  before `ParticleFilter.init` (`loader/ModNames` is gone). Only the root class and `loader` import `ParticleFilter`
+  or `loader` now. Verified: 220 unit tests on both versions (3 new in `ModNamesTest`), `runClientTest` 26 of 26 on
+  both. No pixel compare: no layout changed. Mod display names other than Minecraft aren't seen by any in-game test
+  (only Particle Filter and the test mod are loaded), so the installed lookup is checked by reading it.
 - Verified at `100c6ef`: 217 unit tests on both versions, in-game `runClientTest` 26 of 26 on both versions (27 with
   the temporary pixel test), and a pixel compare: nine scenes (Scan row hovered and not, Hidden-page zone heading,
   Zones row, zone editor with and without lines to zones, outlines with no menu), identical before and after on both
   versions. The pixel test was temporary and isn't committed; how it was set up is under "How to verify".
 
 ## Open questions for the owner
-- Push `feature/filter-core` (repo is public)? Asked 2026-12-18 after step 1.3; no answer yet. Don't push until they
+- Push `feature/filter-core` (repo is public)? Asked 2026-12-18 after step 1.3 and again after 1.4; no answer yet. Don't push until they
   say so.
 
 ## In progress
 Nothing. The working tree is clean, apart from the old untracked `benchmarks/` leftovers (not ours, leave them).
 
 ## Next steps
-1. Step 1.4: a `targetedBlock()` helper outside the root class (`GameWorld` is a natural home), local loggers in
-   `scan`, and a `ModNames` lookup the loader installs (`RuleNames` and `ScanPage.label` stop importing `loader`).
-2. Step 1.5: a spawn-observer hook. `ParticleEngineMixin` calls registered observers instead of `ParticleScan`.
+1. Step 1.5: a spawn-observer hook. `ParticleEngineMixin` calls registered observers instead of `ParticleScan`.
    Check in game on both builds.
-3. Step 1.6: registries for keys, tick actions, commands, pages (`ParticleFilterScreen.Tab` → registry), settings
+2. Step 1.6: registries for keys, tick actions, commands, pages (`ParticleFilterScreen.Tab` → registry), settings
    rows and guide sections.
-4. Then steps 2–5 in `design/filter-core.md`.
+3. Then steps 2–5 in `design/filter-core.md`.
 
 ## Gotchas
 - Static listener lists. Tests that add a listener must remove it afterwards: `onChange` and `onRulesChanged`
