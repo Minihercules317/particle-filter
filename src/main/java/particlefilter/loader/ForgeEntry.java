@@ -11,6 +11,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.IExtensionPoint;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -18,6 +19,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.network.NetworkConstants;
 import particlefilter.ParticleFilter;
+import particlefilter.gui.ModNames;
 import particlefilter.render.ZoneRenderer;
 
 /^* Forge entry point. Forge loads it on servers too, where it only declares that servers don't need the mod. ^/
@@ -33,6 +35,7 @@ public final class ForgeEntry {
     /^* Separate class, so a dedicated server never loads the client classes it refers to. ^/
     private static final class Client {
         static void init(IEventBus modBus) {
+            ModNames.install(namespace -> ModList.get().getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()));
             ParticleFilter.init(FMLPaths.CONFIGDIR.get());
             modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent.class,
                 event -> ParticleFilter.KEYS.forEach(event::register));

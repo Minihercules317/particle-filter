@@ -5,7 +5,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.loader.ModNames;
 
 /**
  * Names of rule entries for lists: a particle's short name, or for a group a phrase such as "All GeOre particles" or

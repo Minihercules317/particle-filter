@@ -13,8 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -106,13 +104,6 @@ public final class ParticleFilter {
         return new ParticleFilterScreen(null, Tab.SCAN);
     }
 
-    /** The block under the crosshair, if the player is looking at one. */
-    public static Optional<BlockPos> targetedBlock() {
-        HitResult hit = Minecraft.getInstance().hitResult;
-        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) return Optional.of(blockHit.getBlockPos());
-        return Optional.empty();
-    }
-
     public static void onClientTick() {
         Minecraft mc = Minecraft.getInstance();
         GameWorld.update();
@@ -161,7 +152,7 @@ public final class ParticleFilter {
     private static void toggleTargetedBlock(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) return;
-        Optional<BlockPos> target = targetedBlock();
+        Optional<BlockPos> target = GameWorld.targetedBlock();
         if (target.isEmpty()) {
             player.displayClientMessage(Component.translatable("particlefilter.block.no_block").withStyle(ChatFormatting.GRAY), true);
             return;

@@ -3,11 +3,15 @@ package particlefilter.world;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 import java.nio.file.Path;
+import java.util.Optional;
 
-/** Reads which world and dimension the player is in from the game; {@link WorldKey} holds them. */
+/** Reads from the game which world and dimension the player is in ({@link WorldKey} holds them) and what they look at. */
 public final class GameWorld {
 
     private GameWorld() {}
@@ -33,5 +37,12 @@ public final class GameWorld {
             dimension = mc.level.dimension().location().toString();
         }
         WorldKey.set(world, dimension, legacyKey);
+    }
+
+    /** The block under the crosshair, if the player is looking at one. */
+    public static Optional<BlockPos> targetedBlock() {
+        HitResult hit = Minecraft.getInstance().hitResult;
+        if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) return Optional.of(blockHit.getBlockPos());
+        return Optional.empty();
     }
 }

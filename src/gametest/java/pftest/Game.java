@@ -19,7 +19,7 @@ import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorPresets;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import particlefilter.ParticleFilter;
+import particlefilter.world.GameWorld;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -134,7 +134,7 @@ final class Game {
             level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
             player.teleportTo(level, pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 0, 90);
         }).join();
-        waitFor("the player to look at " + pos, 20, () -> ParticleFilter.targetedBlock().equals(Optional.of(pos)));
+        waitFor("the player to look at " + pos, 20, () -> GameWorld.targetedBlock().equals(Optional.of(pos)));
     }
 
     /** Spawns [count] of a particle in the middle of the block at [pos]; returns how many appeared. */

@@ -5,7 +5,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import particlefilter.ParticleFilter;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.config.ZoneColors;
@@ -15,6 +14,7 @@ import particlefilter.gui.widget.ScrollPanel.Row;
 import particlefilter.gui.widget.TextField;
 import particlefilter.render.ZoneRenderer;
 import particlefilter.scan.ParticleScan;
+import particlefilter.world.GameWorld;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -104,8 +104,8 @@ public class ZoneEditScreen extends PfScreen {
             moveTo(feet.getX(), feet.getY(), feet.getZ());
         }).tooltip(Component.translatable("particlefilter.zone.center_on_me.tooltip"));
         FlatButton targetButton = active(new FlatButton(Style.SECONDARY, onTarget, 0, 0, buttonWidth, COMPACT_HEIGHT,
-            () -> ParticleFilter.targetedBlock().ifPresent(pos -> moveTo(pos.getX(), pos.getY() - zone.height / 2, pos.getZ())))
-            .tooltip(Component.translatable("particlefilter.zone.center_on_crosshair.tooltip")), ParticleFilter.targetedBlock().isPresent());
+            () -> GameWorld.targetedBlock().ifPresent(pos -> moveTo(pos.getX(), pos.getY() - zone.height / 2, pos.getZ())))
+            .tooltip(Component.translatable("particlefilter.zone.center_on_crosshair.tooltip")), GameWorld.targetedBlock().isPresent());
         if (stacked) {
             rows.add(new Row(22, (g, x, y, rw, h, hovered) -> {}).add(meButton, 0, 3));
             rows.add(new Row(21, (g, x, y, rw, h, hovered) -> {}).add(targetButton, 0, 1));

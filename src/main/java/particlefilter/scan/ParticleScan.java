@@ -5,12 +5,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import particlefilter.ParticleFilter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.ParticleKey;
+import particlefilter.world.GameWorld;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -31,6 +33,8 @@ import java.util.Set;
  * picks) or in new zones fitted to each source of the particle ({@link FittedZones}).
  */
 public final class ParticleScan {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
 
     /**
      * One particle the scan saw: how many spawned and how many of those the rules hid, the box they fill, how close the
@@ -104,7 +108,7 @@ public final class ParticleScan {
     public static void start() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
-        Optional<BlockPos> block = ParticleFilter.targetedBlock();
+        Optional<BlockPos> block = GameWorld.targetedBlock();
         Vec3 at = block.map(BlockPos::getCenter).orElse(mc.player.getEyePosition());
         targetName = block.map(pos -> mc.level.getBlockState(pos).getBlock().getName())
             .orElse(Component.translatable("particlefilter.scan.target_you"));
@@ -148,7 +152,7 @@ public final class ParticleScan {
         results = List.copyOf(list);
         FittedZones.resultsChanged();
         generation++;
-        list.forEach(r -> ParticleFilter.LOGGER.info("Scan: {} x {}{}, {} hidden", r.count(), r.particle(), r.typed() ? "" : " (untyped)", r.hiddenCount()));
+        list.forEach(r -> LOGGER.info("Scan: {} x {}{}, {} hidden", r.count(), r.particle(), r.typed() ? "" : " (untyped)", r.hiddenCount()));
     }
 
     private static Map<BlockPos, Integer> blocks(SpawnRecorder.Spawns spawns) {
