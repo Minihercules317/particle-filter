@@ -1,0 +1,398 @@
+package rftest;
+
+import com.mojang.blaze3d.platform.GlUtil;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import dev.engine_room.flywheel.api.backend.Backend;
+import dev.engine_room.flywheel.api.backend.BackendManager;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import renderfilter.FlywheelHook;
+import renderfilter.FrameStats;
+import renderfilter.RenderFilter;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Builds a void world with a grid of Create water wheels and a few spinning ones, checks that Render Filter hides
+ * exactly the wheels inside the zone without changing what they do, then measures frame times with the filter off and
+ * on in alternating blocks, for each Flywheel backend. Writes results.txt (and screenshots/) in the run folder, then
+ * quits. Gradle properties: -Pblocks=6 (measured blocks per backend, half off, half on), -PblockSeconds=8.
+ */
+final class Bench {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("rfbench");
+    private static final long LIMIT_MS = 50 * 60 * 1000;
+
+    /** The grid: SIDE × SIDE small water wheels, every other block, on a stone floor. */
+    static final int SIDE = Integer.getInteger("rfbench.side", 24), SPACING = 2, Y = 64;
+    static final BlockPos GRID_MIN = new BlockPos(0, Y, 0);
+    static final BlockPos GRID_MAX = new BlockPos((SIDE - 1) * SPACING, Y, (SIDE - 1) * SPACING);
+    /** Two wheels turned by falling water: one inside the demo zone, one outside. */
+    static final BlockPos SPIN_IN = new BlockPos(-8, Y, 12), SPIN_OUT = new BlockPos(-8, Y, 34);
+    /** Large water wheels (3×3), a row inside and a row outside the demo zone. */
+    static final List<BlockPos> LARGE = List.of(new BlockPos(8, Y + 1, -8), new BlockPos(16, Y + 1, -8),
+        new BlockPos(30, Y + 1, -8), new BlockPos(38, Y + 1, -8));
+    /** The demo zone: the grid's half with x < 23, the inside spinner and the first two large wheels. */
+    static final BlockPos DEMO_A = new BlockPos(-12, Y - 4, -12), DEMO_B = new BlockPos(22, Y + 8, 25);
+
+    /** Run with Sodium + Iris and a shader pack on (-Pshaders=true): Flywheel can't draw, only the renderer path. */
+    static final boolean SHADERS = Boolean.getBoolean("rfbench.shaders");
+
+    private static final List<String> OUT = new ArrayList<>();
+    private static int failed;
+
+    private Bench() {}
+
+    static void start() {
+        daemon("rfbench", Bench::play);
+        daemon("rfbench watchdog", () -> {
+            Game.sleep(LIMIT_MS);
+            OUT.add("BROKEN  the run took longer than " + LIMIT_MS / 60_000 + " minutes");
+            finish(2);
+        });
+    }
+
+    private static void daemon(String name, Runnable body) {
+        Thread thread = new Thread(body, name);
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void play() {
+        try {
+            Game.waitForTitleScreen();
+            Game.openTestWorld("rfbench");
+            Game.run(() -> Game.MC.options.hideGui = true);
+            String only = System.getProperty("rfbench.only", "");
+            boolean all = only.isEmpty();
+            boolean wheels = all || only.contains("check") || only.matches(".*(^|,)perf.*");
+            boolean mixed = all || only.contains("mixed");
+            if (mixed) Mixed.build();
+            if (wheels) build();
+            info("GPU: " + Game.get(GlUtil::getRenderer) + " / " + Game.get(GlUtil::getOpenGLVersion));
+            info("Window: " + Game.get(() -> Game.MC.getWindow().getWidth() + "x" + Game.MC.getWindow().getHeight()));
+            info("Flywheel backend at start: " + backend());
+            if (SHADERS) {
+                info("Shader pack: " + Game.get(Bench::shaderPack));
+                check("a shader pack is on, so Flywheel is off and Create uses its renderer (setup)", !Game.get(BackendManager::isBackendOn));
+            }
+            if (all || only.contains("check")) checks();
+            if (all || only.matches(".*(^|,)perf.*")) perf();
+            if (all || only.matches(".*(^|,)mixed(,.*|$)")) Mixed.checks();
+            if (all || only.contains("mixedperf")) Mixed.perf();
+        } catch (Throwable t) {
+            LOGGER.error("The bench broke", t);
+            OUT.add("BROKEN  " + t);
+            Game.screenshot("broken");
+            finish(2);
+        }
+        finish(failed == 0 ? 0 : 1);
+    }
+
+    // ------------------------------------------------------------------ The world
+
+    private static void build() {
+        Game.server(level -> {
+            level.setDayTime(6000);
+            BlockState wheel = AllBlocks.WATER_WHEEL.getDefaultState().setValue(DirectionalBlock.FACING, Direction.EAST);
+            for (int x = -14; x <= GRID_MAX.getX() + 4; x++) {
+                for (int z = -14; z <= GRID_MAX.getZ() + 4; z++) level.setBlock(new BlockPos(x, Y - 3, z), Blocks.STONE.defaultBlockState(), 2);
+            }
+            for (int i = 0; i < SIDE; i++) {
+                for (int j = 0; j < SIDE; j++) level.setBlock(GRID_MIN.offset(i * SPACING, 0, j * SPACING), wheel, 3);
+            }
+            for (BlockPos at : List.of(SPIN_IN, SPIN_OUT)) {
+                level.setBlock(at, wheel, 3);
+                // Water falls past the wheel's north side; stone on both sides of the column gives it a downward flow.
+                BlockPos column = at.north();
+                for (int dy = -2; dy <= 1; dy++) {
+                    level.setBlock(column.north().above(dy), Blocks.STONE.defaultBlockState(), 3);
+                    level.setBlock(column.east().above(dy), Blocks.STONE.defaultBlockState(), 3);
+                    level.setBlock(column.west().above(dy), Blocks.STONE.defaultBlockState(), 3);
+                }
+                level.setBlock(column.above(), Blocks.WATER.defaultBlockState(), 3);
+            }
+            BlockState large = AllBlocks.LARGE_WATER_WHEEL.getDefaultState()
+                .setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.X);
+            for (BlockPos at : LARGE) level.setBlock(at, large, 3);
+            ServerPlayer player = level.getServer().getPlayerList().getPlayers().get(0);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            // South of the grid's middle, high up, looking north-down over all of it.
+            player.teleportTo(level, GRID_MAX.getX() / 2.0, Y + 26, GRID_MAX.getZ() + 16, 180, 42);
+        });
+        Game.ticks(200); // chunks, meshes and visuals
+    }
+
+    // ------------------------------------------------------------------ Checks
+
+    private static void checks() {
+        if (SHADERS) {
+            shaderChecks();
+            return;
+        }
+        RenderFilter.clearZones();
+        RenderFilter.addZone(DEMO_A, DEMO_B);
+        RenderFilter.setEnabled(false);
+        Game.ticks(100);
+        float inSpeed = serverSpeed(SPIN_IN), outSpeed = serverSpeed(SPIN_OUT);
+        float inCapacity = serverCapacity(SPIN_IN);
+        info(String.format(Locale.ROOT, "Filter off: spinner speeds in/out %.1f / %.1f RPM, stress capacity in %.1f", inSpeed, outSpeed, inCapacity));
+        check("the water-driven wheels turn (setup)", inSpeed != 0 && outSpeed != 0);
+        Game.screenshot("1-flywheel-filter-off");
+
+        int inside = Game.get(() -> countLoaded(true)), outside = Game.get(() -> countLoaded(false));
+        info("Wheels with block entities inside the demo zone: " + inside + ", outside: " + outside);
+        RenderFilter.setEnabled(true);
+        Game.ticks(40);
+        Game.screenshot("2-flywheel-filter-on");
+        int empty = FlywheelHook.hiddenVisuals();
+        check("Flywheel: every wheel inside the zone has an empty visual (" + empty + " of " + inside + ")", empty == inside);
+        check("Flywheel: no wheel outside the zone was hidden", Game.get(() -> countHidden(false)) == 0);
+        functionUnchanged(inSpeed, outSpeed, inCapacity);
+
+        RenderFilter.setEnabled(false);
+        Game.ticks(40);
+        check("Flywheel: switching off gives every wheel its visual back", FlywheelHook.hiddenVisuals() == 0);
+        Game.screenshot("3-flywheel-filter-off-again");
+
+        setBackend("off");
+        RenderFilter.setEnabled(true);
+        Game.ticks(60);
+        long before = RenderFilter.rendererSkips;
+        Game.ticks(20);
+        long skips = RenderFilter.rendererSkips - before;
+        info("Backend off, filter on: renderer draws skipped over 20 ticks: " + skips);
+        check("BlockEntityRenderer path: wheels in the zone are skipped", skips > 0);
+        Game.screenshot("4-renderer-filter-on");
+        functionUnchanged(inSpeed, outSpeed, inCapacity);
+        RenderFilter.setEnabled(false);
+        Game.ticks(20);
+        Game.screenshot("5-renderer-filter-off");
+        setBackend("DEFAULT");
+        lateWrap();
+    }
+
+    /**
+     * In a big modpack the first client tick can come before Create has registered its visualizers (seen in ATM10:
+     * Render Filter never wrapped them, so nothing hid). Wheels drawn with Create's own visualizer must still hide
+     * once a zone is set.
+     */
+    private static void lateWrap() {
+        RenderFilter.clearZones();
+        RenderFilter.setEnabled(true);
+        Game.run(() -> FlywheelHook.unwrapAll());
+        Game.run(() -> Game.MC.levelRenderer.allChanged()); // every visual made again, unwrapped
+        Game.ticks(100);
+        RenderFilter.addZone(DEMO_A, DEMO_B);
+        Game.ticks(60);
+        int inside = Game.get(() -> countLoaded(true));
+        int empty = FlywheelHook.hiddenVisuals();
+        check("wheels drawn before Render Filter could wrap Create's visualizer hide once a zone is set (" + empty + " of " + inside + ")", empty == inside);
+        Game.screenshot("6-late-wrap-filter-on");
+    }
+
+    /** With a shader pack only the renderer path exists: hide, keep function, show again. */
+    private static void shaderChecks() {
+        RenderFilter.clearZones();
+        RenderFilter.addZone(DEMO_A, DEMO_B);
+        RenderFilter.setEnabled(false);
+        Game.ticks(100);
+        float inSpeed = serverSpeed(SPIN_IN), outSpeed = serverSpeed(SPIN_OUT), inCapacity = serverCapacity(SPIN_IN);
+        check("the water-driven wheels turn (setup)", inSpeed != 0 && outSpeed != 0);
+        Game.screenshot("1-shaders-filter-off");
+        RenderFilter.setEnabled(true);
+        Game.ticks(20);
+        long before = RenderFilter.rendererSkips;
+        Game.ticks(20);
+        long skips = RenderFilter.rendererSkips - before;
+        info("Shaders, filter on: renderer draws skipped over 20 ticks: " + skips);
+        check("shaders: wheels in the zone are skipped", skips > 0);
+        Game.screenshot("2-shaders-filter-on");
+        functionUnchanged(inSpeed, outSpeed, inCapacity);
+        RenderFilter.setEnabled(false);
+        Game.ticks(20);
+        before = RenderFilter.rendererSkips;
+        Game.ticks(20);
+        check("shaders: switching off draws every wheel again", RenderFilter.rendererSkips == before);
+    }
+
+    /** The active Iris shader pack, read by reflection so the bench still compiles without Iris. */
+    private static String shaderPack() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object instance = api.getMethod("getInstance").invoke(null);
+            return "Iris shaders in use: " + api.getMethod("isShaderPackInUse").invoke(instance);
+        } catch (ReflectiveOperationException e) {
+            return "Iris not found (" + e + ")";
+        }
+    }
+
+    private static void functionUnchanged(float inSpeed, float outSpeed, float inCapacity) {
+        Game.ticks(40);
+        String b = " [" + backend() + "]";
+        check("server: hidden spinner still turns at the same speed" + b, serverSpeed(SPIN_IN) == inSpeed);
+        check("server: hidden spinner still adds the same stress capacity" + b, serverCapacity(SPIN_IN) == inCapacity);
+        check("server: spinner outside unchanged" + b, serverSpeed(SPIN_OUT) == outSpeed);
+        check("client: hidden spinner's block entity is loaded, not removed, and turns at the server's speed" + b, Game.get(() -> {
+            BlockEntity be = Game.MC.level.getBlockEntity(SPIN_IN);
+            return be instanceof KineticBlockEntity k && !be.isRemoved() && k.getSpeed() == inSpeed;
+        }));
+    }
+
+    private static int countLoaded(boolean inZone) {
+        int n = 0;
+        for (BlockPos pos : allWheels()) {
+            BlockEntity be = Game.MC.level.getBlockEntity(pos);
+            if (be != null && RenderFilter.rules().inZone(pos) == inZone) n++;
+        }
+        return n;
+    }
+
+    private static int countHidden(boolean inZone) {
+        int n = 0;
+        for (BlockPos pos : allWheels()) {
+            BlockEntity be = Game.MC.level.getBlockEntity(pos);
+            if (be != null && RenderFilter.rules().inZone(pos) == inZone && RenderFilter.rules().hides(be)) n++;
+        }
+        return n;
+    }
+
+    private static List<BlockPos> allWheels() {
+        List<BlockPos> all = new ArrayList<>();
+        for (int i = 0; i < SIDE; i++) {
+            for (int j = 0; j < SIDE; j++) all.add(GRID_MIN.offset(i * SPACING, 0, j * SPACING));
+        }
+        all.add(SPIN_IN);
+        all.add(SPIN_OUT);
+        all.addAll(LARGE);
+        return all;
+    }
+
+    private static float serverSpeed(BlockPos pos) {
+        return Game.serverGet(level -> level.getBlockEntity(pos) instanceof KineticBlockEntity k ? k.getSpeed() : Float.NaN);
+    }
+
+    private static float serverCapacity(BlockPos pos) {
+        return Game.serverGet(level -> level.getBlockEntity(pos) instanceof KineticBlockEntity k ? k.calculateAddedStressCapacity() : Float.NaN);
+    }
+
+    // ------------------------------------------------------------------ Frame times
+
+    private static void perf() {
+        int blocks = Integer.getInteger("rfbench.blocks", 6);
+        int seconds = Integer.getInteger("rfbench.blockSeconds", 8);
+        RenderFilter.clearZones();
+        RenderFilter.addZone(new BlockPos(-20, Y - 8, -20), new BlockPos(GRID_MAX.getX() + 8, Y + 8, GRID_MAX.getZ() + 8));
+        info("");
+        info("Frame times: zone around every wheel; " + blocks + " blocks of " + seconds + " s per backend, order off,on,on,off,...");
+        // With a shader pack on, Flywheel can't draw at all, so there is one condition and nothing to switch.
+        String[] backends = SHADERS ? new String[] {"shaders"} : new String[] {"indirect", "instancing", "off"};
+        for (String backend : backends) {
+            if (!SHADERS) setBackend(backend);
+            RenderFilter.setEnabled(false);
+            Game.sleep(5000); // warm up
+            List<FrameStats.Result> off = new ArrayList<>(), on = new ArrayList<>();
+            for (int i = 0; i < blocks; i++) {
+                boolean filter = (i % 4 == 1 || i % 4 == 2); // ABBA, so slow drift cancels out
+                RenderFilter.setEnabled(filter);
+                Game.sleep(2000);
+                FrameStats.Result r = measure(seconds);
+                (filter ? on : off).add(r);
+                info(String.format(Locale.ROOT, "  %-10s %-3s %s", backend, filter ? "on" : "off", r.line()));
+            }
+            summary(backend, off, on);
+        }
+        // What the same view costs with no wheels at all: the most hiding could ever give back.
+        RenderFilter.setEnabled(false);
+        Game.server(level -> {
+            for (BlockPos pos : allWheels()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        });
+        Game.ticks(60);
+        for (String backend : backends) {
+            if (!SHADERS) setBackend(backend);
+            Game.sleep(4000);
+            info(String.format(Locale.ROOT, "  %-10s no wheels at all: %s", backend, measure(seconds).line()));
+        }
+        if (!SHADERS) setBackend("DEFAULT");
+    }
+
+    private static FrameStats.Result measure(int seconds) {
+        Game.run(() -> FrameStats.start(seconds * 4000));
+        Game.sleep(seconds * 1000L);
+        return Game.get(FrameStats::stop);
+    }
+
+    private static void summary(String backend, List<FrameStats.Result> off, List<FrameStats.Result> on) {
+        double offFps = mean(off, FrameStats.Result::avgFps), onFps = mean(on, FrameStats.Result::avgFps);
+        double offMs = mean(off, FrameStats.Result::meanMs), onMs = mean(on, FrameStats.Result::meanMs);
+        double offLow = mean(off, FrameStats.Result::onePercentLowFps), onLow = mean(on, FrameStats.Result::onePercentLowFps);
+        info(String.format(Locale.ROOT, "%-10s filter off %.1f FPS (%.2f ms, 1%% low %.1f) -> on %.1f FPS (%.2f ms, 1%% low %.1f): %+.1f%% FPS, %+.2f ms/frame; block FPS off %s on %s",
+            backend, offFps, offMs, offLow, onFps, onMs, onLow, 100 * (onFps / offFps - 1), onMs - offMs, fpsList(off), fpsList(on)));
+    }
+
+    private static double mean(List<FrameStats.Result> rs, java.util.function.ToDoubleFunction<FrameStats.Result> f) {
+        return rs.stream().mapToDouble(f).average().orElse(Double.NaN);
+    }
+
+    private static String fpsList(List<FrameStats.Result> rs) {
+        return rs.stream().map(r -> String.format(Locale.ROOT, "%.0f", r.avgFps())).toList().toString();
+    }
+
+    // ------------------------------------------------------------------ Flywheel backend
+
+    /** Switches with Flywheel's own client command (`/flywheel backend <id>`), which also rebuilds the world's meshes. */
+    static void setBackend(String id) {
+        Game.run(() -> Game.MC.player.connection.sendCommand("flywheel backend " + id));
+        Game.ticks(5);
+        boolean wantOn = !id.equals("off");
+        Game.waitFor("Flywheel backend " + id, 30, () -> BackendManager.isBackendOn() == wantOn);
+        Game.ticks(100); // meshes and visuals rebuilt
+        info("Flywheel backend now: " + backend());
+    }
+
+    static String backend() {
+        return Game.get(() -> String.valueOf(Backend.REGISTRY.getId(BackendManager.currentBackend())));
+    }
+
+    // ------------------------------------------------------------------ Output
+
+    static void check(String what, boolean ok) {
+        if (!ok) failed++;
+        info((ok ? "PASS    " : "FAIL    ") + what);
+        if (!ok) Game.screenshot("failed-" + what.replaceAll("[^A-Za-z0-9]+", "-"));
+    }
+
+    static void info(String line) {
+        LOGGER.info(line);
+        synchronized (OUT) {
+            OUT.add(line);
+        }
+    }
+
+    private static void finish(int exitCode) {
+        String text;
+        synchronized (OUT) {
+            text = String.join("\n", OUT) + "\n" + (failed == 0 ? "All checks passed" : failed + " checks failed") + "\n";
+        }
+        LOGGER.info("Results:\n{}", text);
+        try {
+            Files.writeString(Path.of("results.txt"), text);
+        } catch (java.io.IOException e) {
+            LOGGER.error("Couldn't write results.txt", e);
+        }
+        Runtime.getRuntime().halt(exitCode);
+    }
+}

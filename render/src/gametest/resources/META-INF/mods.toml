@@ -1,0 +1,20 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "rfbench"
+version = "1"
+displayName = "Render Filter bench"
+authors = "Claude by Anthropic (code)"
+description = "Builds a test world of water wheels and other machines, checks Render Filter and measures frame times (./gradlew runBench). Never part of the jar."
+
+[[mixins]]
+config = "rfbench.mixins.json"
+
+[[dependencies.rfbench]]
+modId = "renderfilter"
+${required}
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"

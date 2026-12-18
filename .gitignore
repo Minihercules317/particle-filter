@@ -4,3 +4,6 @@ run/
 *.iml
 .idea/
 mise.toml
+
+# Shader packs for Render Filter's bench (-Pshaders=true): the owner's downloads, not ours to publish.
+render/shaderpacks/

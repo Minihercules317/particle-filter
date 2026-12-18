@@ -1,0 +1,6 @@
+{
+  "pack": {
+    "description": "Render Filter bench resources",
+    "pack_format": ${pack_format}
+  }
+}

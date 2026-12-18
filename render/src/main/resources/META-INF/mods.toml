@@ -1,0 +1,50 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/Minihercules317/particle-filter/issues"
+
+[[mods]]
+modId = "renderfilter"
+version = "${version}"
+displayName = "Render Filter"
+authors = "Minihercules317 (idea, design, testing), Claude by Anthropic (code)"
+displayURL = "https://github.com/Minihercules317/particle-filter"
+credits = "Code written by Claude (Anthropic's AI model) via Claude Code. Idea, design decisions and testing by Minihercules317."
+description = '''
+Hides the rendering of chosen block entities and entities, everywhere or inside areas you choose, to win back frame time, without changing what they do. Profiles what each type costs to draw. Client-side only. Not released yet.
+
+AI disclosure: this mod's code was written by an AI (Claude, by Anthropic). Minihercules317 contributed the idea, design decisions and testing, not the code.
+'''
+
+[[mixins]]
+config = "renderfilter.mixins.json"
+
+# Filter Core: the menu, zones and rules. NeoForge builds Render Filter after it.
+[[dependencies.renderfilter]]
+modId = "filtercore"
+${required}
+versionRange = "[${core_version},)"
+ordering = "AFTER"
+side = "CLIENT"
+
+# Flywheel draws Create's machines (and other mods' objects) itself, so its visualizers are wrapped too.
+[[dependencies.renderfilter]]
+modId = "flywheel"
+${required}
+versionRange = "[1.0.0,2.0.0)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.renderfilter]]
+modId = "${loader}"
+${required}
+versionRange = "${loader_range}"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.renderfilter]]
+modId = "minecraft"
+${required}
+versionRange = "${mc_range}"
+ordering = "NONE"
+side = "CLIENT"

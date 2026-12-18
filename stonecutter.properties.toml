@@ -1,6 +1,6 @@
-# Shared by every build. [core] and [particle] apply only to that mod's builds (Stonecutter tags each build with its
-# branch; the other mod's builds see them prefixed, as core.mod.version); a [<loader>."<mc>"] section adds or overrides
-# properties for one Minecraft version and loader.
+# Shared by every build. [core], [particle] and [render] apply only to that mod's builds (Stonecutter tags each build
+# with its branch; the other mods' builds see them prefixed, as core.mod.version); a [<loader>."<mc>"] section adds or
+# overrides properties for one Minecraft version and loader.
 [core]
 mod.id = "filtercore"
 mod.version = "1.0.0"
@@ -8,6 +8,10 @@ mod.version = "1.0.0"
 [particle]
 mod.id = "particlefilter"
 mod.version = "1.3.0"
+
+[render]
+mod.id = "renderfilter"
+mod.version = "0.1.0"
 
 [neoforge."1.21.1"]
 java = 21

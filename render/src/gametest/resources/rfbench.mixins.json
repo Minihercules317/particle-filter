@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "rftest.mixin",
+  "compatibilityLevel": "${java}",
+  "client": [
+    "HiddenWindowMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
