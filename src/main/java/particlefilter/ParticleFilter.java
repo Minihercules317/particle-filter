@@ -16,14 +16,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.api.MenuPage;
+import particlefilter.api.ModuleRegistries;
+import particlefilter.api.SettingSwitch;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.SpawnObservers;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen;
-import particlefilter.gui.ParticleFilterScreen.Tab;
 import particlefilter.gui.SettingsScreen;
+import particlefilter.gui.page.HiddenPage;
+import particlefilter.gui.page.ScanPage;
+import particlefilter.gui.page.ZonesPage;
 import particlefilter.render.MenuState;
 import particlefilter.render.ZoneRenderer;
 import particlefilter.scan.ParticleScan;
@@ -31,13 +36,13 @@ import particlefilter.world.GameWorld;
 import particlefilter.world.WorldKey;
 
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Client-only core: config, commands, keybinds, and per-tick work. The loader entry points in
- * {@code particlefilter.loader} hook these into each mod loader's events.
+ * Client-only setup: config, and the keybinds, per-tick work, commands, menu pages, settings and guide sections it
+ * adds to {@link ModuleRegistries}. The loader entry points in {@code particlefilter.loader} run those registries from
+ * each mod loader's events.
  */
 public final class ParticleFilter {
 
@@ -56,9 +61,6 @@ public final class ParticleFilter {
     /** Screens requested by commands open on the next tick; the closing chat screen would otherwise replace them. */
     private static Supplier<Screen> pendingScreen;
 
-    /** Keybinds for the loader to register; all unbound by default. */
-    public static final List<KeyMapping> KEYS = List.of(OPEN_MENU, SCAN, TOGGLE_BLOCK, TOGGLE_OUTLINES, CYCLE_MODE, SHOW_ALL);
-
     private ParticleFilter() {}
 
     public static void init(Path configDir) {
@@ -76,6 +78,28 @@ public final class ParticleFilter {
         PfScreen.registerMenuState();
         PfConfig.setTagSource(FilterRules::tags);
         PfConfig.load(configDir.resolve("particlefilter.json"));
+
+        // All unbound by default.
+        for (KeyMapping key : new KeyMapping[]{OPEN_MENU, SCAN, TOGGLE_BLOCK, TOGGLE_OUTLINES, CYCLE_MODE, SHOW_ALL}) {
+            ModuleRegistries.KEYS.add(key);
+        }
+        ModuleRegistries.TICK.add(GameWorld::update);
+        ModuleRegistries.TICK.add(ParticleScan::tick);
+        // Changes kept unsaved while a screen was open (a zone name, a slider drag) are written once it is closed.
+        ModuleRegistries.TICK.add(() -> {
+            if (!MenuState.isOpen()) PfConfig.flush();
+        });
+        ModuleRegistries.TICK.add(ParticleFilter::openPendingScreen);
+        ModuleRegistries.TICK.add(ParticleFilter::handleKeys);
+        ModuleRegistries.COMMANDS.add(ParticleFilter::registerCommands);
+        ModuleRegistries.PAGES.add(new MenuPage(ScanPage.ID, "particlefilter.tab.scan", ScanPage::new));
+        ModuleRegistries.PAGES.add(new MenuPage(HiddenPage.ID, "particlefilter.tab.hidden", HiddenPage::new));
+        ModuleRegistries.PAGES.add(new MenuPage(ZonesPage.ID, "particlefilter.tab.zones", ZonesPage::new));
+        ModuleRegistries.SETTINGS.add(new SettingSwitch("particlefilter.settings.walk", PfConfig::walkInMenu, PfConfig::setWalkInMenu));
+        ModuleRegistries.SETTINGS.add(new SettingSwitch("particlefilter.settings.tracers", PfConfig::zoneTracers, PfConfig::setZoneTracers));
+        for (String section : new String[]{"scan", "hide", "hidden", "zones", "rules", "keys"}) {
+            ModuleRegistries.GUIDE.add("particlefilter.guide." + section);
+        }
     }
 
     /** The settings opened with Config in the loader's mod list; in a world they also open the menu. */
@@ -87,12 +111,12 @@ public final class ParticleFilter {
         return new KeyMapping("key.particlefilter." + name, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, CATEGORY);
     }
 
-    public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+    private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(COMMAND)
             .executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, null)))
             .then(Commands.literal("scan").executes(ctx -> openNextTick(ParticleFilter::scanAndOpen)))
-            .then(Commands.literal("hidden").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, Tab.HIDDEN))))
-            .then(Commands.literal("zones").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, Tab.ZONES)))));
+            .then(Commands.literal("hidden").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, HiddenPage.ID))))
+            .then(Commands.literal("zones").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, ZonesPage.ID)))));
     }
 
     private static int openNextTick(Supplier<Screen> screen) {
@@ -103,20 +127,19 @@ public final class ParticleFilter {
     /** Starts a scan at the crosshair and opens the Scan tab, which fills in when the scan finishes. */
     private static Screen scanAndOpen() {
         ParticleScan.start();
-        return new ParticleFilterScreen(null, Tab.SCAN);
+        return new ParticleFilterScreen(null, ScanPage.ID);
     }
 
-    public static void onClientTick() {
-        Minecraft mc = Minecraft.getInstance();
-        GameWorld.update();
-        ParticleScan.tick();
-        // Changes kept unsaved while a screen was open (a zone name, a slider drag) are written once it is closed.
-        if (!MenuState.isOpen()) PfConfig.flush();
+    private static void openPendingScreen() {
         if (pendingScreen != null) {
             Supplier<Screen> screen = pendingScreen;
             pendingScreen = null;
-            mc.setScreen(screen.get());
+            Minecraft.getInstance().setScreen(screen.get());
         }
+    }
+
+    private static void handleKeys() {
+        Minecraft mc = Minecraft.getInstance();
         while (OPEN_MENU.consumeClick()) mc.setScreen(new ParticleFilterScreen(null, null));
         while (SCAN.consumeClick()) mc.setScreen(scanAndOpen());
         while (TOGGLE_OUTLINES.consumeClick()) {

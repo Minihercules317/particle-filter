@@ -19,6 +19,7 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.network.NetworkConstants;
 import particlefilter.ParticleFilter;
+import particlefilter.api.ModuleRegistries;
 import particlefilter.gui.ModNames;
 import particlefilter.render.ZoneRenderer;
 
@@ -38,12 +39,12 @@ public final class ForgeEntry {
             ModNames.install(namespace -> ModList.get().getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()));
             ParticleFilter.init(FMLPaths.CONFIGDIR.get());
             modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent.class,
-                event -> ParticleFilter.KEYS.forEach(event::register));
+                event -> ModuleRegistries.KEYS.all().forEach(event::register));
             MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, event -> {
-                if (event.phase == TickEvent.Phase.END) ParticleFilter.onClientTick();
+                if (event.phase == TickEvent.Phase.END) ModuleRegistries.tick();
             });
             MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, RegisterClientCommandsEvent.class,
-                event -> ParticleFilter.registerCommands(event.getDispatcher()));
+                event -> ModuleRegistries.registerCommands(event.getDispatcher()));
             MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, RenderLevelStageEvent.class, event -> {
                 if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) ZoneRenderer.render(event.getPoseStack(), event.getCamera());
             });

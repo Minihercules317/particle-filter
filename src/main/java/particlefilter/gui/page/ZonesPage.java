@@ -42,6 +42,9 @@ public class ZonesPage extends Page {
     /** Zone whose Delete button was pressed once and now waits for confirmation. */
     private Zone confirmingDelete;
 
+    /** The page's id, to open the menu on it. */
+    public static final String ID = "zones";
+
     public ZonesPage(ParticleFilterScreen screen) {
         super(screen);
     }
@@ -49,6 +52,12 @@ public class ZonesPage extends Page {
     @Override
     public Component title() {
         return Component.translatable("particlefilter.zones.title");
+    }
+
+    /** Zones in this world. */
+    @Override
+    public String badge() {
+        return Integer.toString(PfConfig.zonesHere().size());
     }
 
     @Override

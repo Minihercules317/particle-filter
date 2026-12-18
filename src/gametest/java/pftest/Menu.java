@@ -23,8 +23,9 @@ final class Menu {
 
     private Menu() {}
 
-    static void open(ParticleFilterScreen.Tab tab) {
-        Game.run(() -> MC.setScreen(new ParticleFilterScreen(null, tab)));
+    /** Opens the menu on the page with id [page]. */
+    static void open(String page) {
+        Game.run(() -> MC.setScreen(new ParticleFilterScreen(null, page)));
         Game.ticks(2);
     }
 

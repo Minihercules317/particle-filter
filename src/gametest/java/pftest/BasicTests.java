@@ -6,10 +6,18 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.block.Blocks;
 import org.lwjgl.glfw.GLFW;
-import particlefilter.ParticleFilter;
+//? if neoforge {
+import net.neoforged.neoforge.client.ClientCommandHandler;
+//?} else {
+/*import net.minecraftforge.client.ClientCommandHandler;
+*///?}
+import particlefilter.api.ModuleRegistries;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
-import particlefilter.gui.ParticleFilterScreen.Tab;
+import particlefilter.gui.ParticleFilterScreen;
+import particlefilter.gui.page.HiddenPage;
+import particlefilter.gui.page.ScanPage;
+import particlefilter.gui.page.ZonesPage;
 import particlefilter.scan.ParticleScan;
 
 import java.util.List;
@@ -58,7 +66,7 @@ final class BasicTests {
 
         test("Everywhere hides a particle everywhere, and is saved", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(ParticleTypes.FLAME, A, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.everywhere("minecraft:smoke"));
             Check.that("smoke still appears", Game.hides(ParticleTypes.SMOKE, A) && Game.hides(ParticleTypes.SMOKE, B));
             Check.that("flame is hidden too", !Game.hides(ParticleTypes.FLAME, A));
@@ -73,7 +81,7 @@ final class BasicTests {
             //?} else {
             /*String tag = "#forge:ores";
             *///?}
-            Menu.open(Tab.HIDDEN);
+            Menu.open(HiddenPage.ID);
             Menu.click(Menu.fields().get(0));
             Menu.type(tag);
             Menu.key(GLFW.GLFW_KEY_ENTER);
@@ -84,7 +92,7 @@ final class BasicTests {
 
         test("a renamed zone keeps its name in the file", () -> {
             Game.run(() -> PfConfig.createZone(0, 100, 0, 3, 3, 3));
-            Menu.open(Tab.ZONES);
+            Menu.open(ZonesPage.ID);
             Menu.click(Menu.labelled("particlefilter.edit"));
             Menu.click(Menu.fields().get(0));
             Menu.key(GLFW.GLFW_KEY_END);
@@ -96,7 +104,7 @@ final class BasicTests {
         });
 
         test("Toggle block saves and removes its rule while Active rules is Zones only", () -> {
-            KeyMapping toggle = ParticleFilter.KEYS.stream().filter(k -> k.getName().endsWith("toggle_block")).findFirst().orElseThrow();
+            KeyMapping toggle = ModuleRegistries.KEYS.all().stream().filter(k -> k.getName().endsWith("toggle_block")).findFirst().orElseThrow();
             InputConstants.Key f9 = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_F9);
             Game.run(() -> {
                 toggle.setKey(f9);
@@ -109,6 +117,15 @@ final class BasicTests {
             Game.run(() -> KeyMapping.click(f9));
             Game.ticks(2);
             Check.equal("rules after the second press", List.of(), Game.get(() -> List.copyOf(PfConfig.hiddenParticles())));
+        });
+
+        test("/particles opens the menu on the page asked for", () -> {
+            for (String page : List.of(HiddenPage.ID, ZonesPage.ID)) {
+                Check.that("the game doesn't know /particles " + page, Game.get(() -> ClientCommandHandler.runCommand("particles " + page)));
+                Game.ticks(2);
+                Check.equal("the page shown", page, Game.get(() -> Game.MC.screen instanceof ParticleFilterScreen menu ? menu.pageId() : null));
+                Menu.close();
+            }
         });
     }
 }

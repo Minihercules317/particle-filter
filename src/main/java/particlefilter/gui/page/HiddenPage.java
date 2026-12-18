@@ -58,6 +58,9 @@ public class HiddenPage extends Page {
     /** Zone whose Delete button was pressed once and now waits for confirmation. */
     private Zone confirmingDelete;
 
+    /** The page's id, to open the menu on it. */
+    public static final String ID = "hidden";
+
     public HiddenPage(ParticleFilterScreen screen) {
         super(screen);
     }
@@ -65,6 +68,13 @@ public class HiddenPage extends Page {
     @Override
     public Component title() {
         return Component.translatable("particlefilter.hidden.title");
+    }
+
+    /** Entries switched on; switched-off ones are listed on the page but don't count as hidden. */
+    @Override
+    public String badge() {
+        return Integer.toString(PfConfig.hiddenParticles().size()
+            + PfConfig.zones().stream().mapToInt(z -> z.particles.size()).sum());
     }
 
     @Override

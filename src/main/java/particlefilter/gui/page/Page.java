@@ -43,6 +43,11 @@ public abstract class Page {
         return 0;
     }
 
+    /** Short text beside the page's name in the sidebar, such as how many things it lists; null for none. */
+    public String badge() {
+        return null;
+    }
+
     /** Called when the player switches to this page. */
     public void shown() {
     }

@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
-import particlefilter.gui.ParticleFilterScreen.Tab;
+import particlefilter.gui.page.ScanPage;
 import particlefilter.scan.ParticleScan;
 
 import java.util.List;
@@ -51,7 +51,7 @@ final class HereTests {
     static void register() {
         test("Here hides each source in its own zone and nowhere else", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(SMOKE));
             Check.equal("zones", 2, zones());
             Check.equal("smoke's switch", "on", here(SMOKE));
@@ -64,11 +64,11 @@ final class HereTests {
 
         test("a deleted Here zone stays gone while others refit, until Here is switched on again", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5), spawn(ParticleTypes.FLAME, C, 3));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(SMOKE));
             Game.run(() -> PfConfig.deleteZone(zoneAt(B)));
             for (int i = 0; i < 3; i++) {
-                Menu.open(Tab.SCAN);
+                Menu.open(ScanPage.ID);
                 Menu.click(Menu.here(FLAME));
                 Check.that("the deleted zone came back at refit " + (i + 1), !Game.hides(ParticleTypes.SMOKE, B));
             }
@@ -80,10 +80,10 @@ final class HereTests {
 
         test("an entry switched off in one Here zone stays off while others refit", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5), spawn(ParticleTypes.FLAME, C, 3));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(SMOKE));
             Game.run(() -> PfConfig.setZoneEntryOn(zoneAt(B), SMOKE, false));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(FLAME));
             Menu.click(Menu.here(FLAME));
             Check.that("smoke is hidden again where it was switched off", !Game.hides(ParticleTypes.SMOKE, B));
@@ -92,7 +92,7 @@ final class HereTests {
 
         test("a folder's Here switch hides everything in it as one rule", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(MINECRAFT));
             Check.equal("the folder's switch", "on", here(MINECRAFT));
             Check.equal("smoke's switch", "on, locked", here(SMOKE));
@@ -103,7 +103,7 @@ final class HereTests {
 
         test("a zone edited by hand keeps its size, and Here doesn't double it", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(SMOKE));
             Zone edited = zoneAt(A);
             Game.run(() -> {
@@ -111,7 +111,7 @@ final class HereTests {
                 edited.width = 5;
                 PfConfig.deleteZone(zoneAt(B));
             });
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Check.equal("smoke's switch", "partly on", here(SMOKE));
             Menu.click(Menu.here(SMOKE));
             Check.equal("zones", 2, zones());
@@ -123,7 +123,7 @@ final class HereTests {
             Zone older = olderZone(A, SMOKE);
             Game.standOn(SECOND);
             scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(ParticleTypes.SMOKE, A.east(3), 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.labelled("particlefilter.grow"));
             Check.equal("the zone's width", 5, older.width);
             Check.that("smoke still appears there", Game.hides(ParticleTypes.SMOKE, A.east(3)));
@@ -131,7 +131,7 @@ final class HereTests {
 
         test("a click on a folder closes it and another opens it", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             var folder = Menu.here(MINECRAFT);
             double x = folder.getX() - 150, y = Menu.middleY(folder);
             int open = Menu.widgets(particlefilter.gui.widget.Toggle.class).size();
@@ -147,7 +147,7 @@ final class HereTests {
             olderZone(A, SMOKE);
             Game.standOn(SECOND);
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Check.equal("smoke's switch", "partly on", here(SMOKE));
             Menu.click(Menu.here(SMOKE));
             Check.equal("smoke's switch once pressed", "on", here(SMOKE));
@@ -159,7 +159,7 @@ final class HereTests {
             olderZone(A, SMOKE);
             Game.standOn(SECOND);
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             if (!Menu.here(SMOKE).value()) Menu.click(Menu.here(SMOKE));
             Menu.click(Menu.here(SMOKE));
             Check.that("smoke is hidden after switching it off", !Game.hides(ParticleTypes.SMOKE, A) && !Game.hides(ParticleTypes.SMOKE, B));
@@ -173,10 +173,10 @@ final class HereTests {
             Zone older = olderZone(A, SMOKE);
             Game.standOn(SECOND);
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5), spawn(ParticleTypes.FLAME, C, 3));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             if (!Menu.here(SMOKE).value()) Menu.click(Menu.here(SMOKE));
             Game.run(() -> PfConfig.setHiddenInZone(older, SMOKE, false));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(FLAME));
             Check.that("smoke is hidden again where its entry was deleted", !Game.hides(ParticleTypes.SMOKE, A));
             Check.that("smoke appears at its other source", Game.hides(ParticleTypes.SMOKE, B));
@@ -186,7 +186,7 @@ final class HereTests {
             olderZone(A, "minecraft:*");
             Game.standOn(SECOND);
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Check.equal("the folder's switch", "partly on", here(MINECRAFT));
             int planned = Game.get(() -> ParticleScan.hereZoneCount(List.of("minecraft:*", "*@minecraft:*")));
             Menu.click(Menu.here(MINECRAFT));
@@ -200,7 +200,7 @@ final class HereTests {
         test("Here doesn't call a particle hidden because of a zone far from it", () -> {
             Game.run(() -> PfConfig.setMaxZones(1));
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(MINECRAFT));
             Check.that("flame is hidden, so this doesn't test anything", !Game.hides(ParticleTypes.FLAME, B));
             Check.equal("flame's switch", "off", here(FLAME));
@@ -213,7 +213,7 @@ final class HereTests {
         test("a partly on folder with nothing left to cover switches off", () -> {
             Game.run(() -> PfConfig.setMaxZones(1));
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here(MINECRAFT));
             Menu.click(Menu.here(MINECRAFT));
             Check.equal("zones", 0, zones());

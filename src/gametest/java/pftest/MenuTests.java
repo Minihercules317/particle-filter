@@ -2,11 +2,14 @@ package pftest;
 
 import net.minecraft.core.particles.ParticleTypes;
 import org.lwjgl.glfw.GLFW;
+import particlefilter.api.MenuPage;
+import particlefilter.api.ModuleRegistries;
 import particlefilter.config.PfConfig;
 import particlefilter.gui.GuideScreen;
 import particlefilter.gui.ParticleFilterScreen;
-import particlefilter.gui.ParticleFilterScreen.Tab;
 import particlefilter.gui.SettingsScreen;
+import particlefilter.gui.page.ScanPage;
+import particlefilter.gui.page.ZonesPage;
 import particlefilter.gui.widget.Slider;
 import particlefilter.gui.widget.TextField;
 import particlefilter.scan.ParticleScan;
@@ -49,7 +52,7 @@ final class MenuTests {
         test("two digits can be typed into Zone options", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5));
             Game.run(() -> PfConfig.setZoneOptionsOpen(true));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here("minecraft:smoke"));
             TextField distance = Menu.fields().get(1);
             Check.equal("the source distance box", "6", Game.get(distance::getValue));
@@ -69,7 +72,7 @@ final class MenuTests {
         test("the Zone options step buttons still step", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10));
             Game.run(() -> PfConfig.setZoneOptionsOpen(true));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             TextField distance = Menu.fields().get(1);
             Menu.click(distance.getX() + distance.getWidth() + 8, Menu.middleY(distance));
             Menu.click(distance.getX() + distance.getWidth() + 8, Menu.middleY(distance));
@@ -79,7 +82,7 @@ final class MenuTests {
         // ---- sliders
 
         test("a slider dragged past the end of a scan keeps following the mouse and is applied", () -> {
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Game.run(ParticleScan::start);
             Game.ticks(3);
             Slider slider = radius();
@@ -96,7 +99,7 @@ final class MenuTests {
         });
 
         test("a slider being dragged is applied when Esc closes the menu", () -> {
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             grab(radius(), PfConfig.MAX_SCAN_RADIUS, 10, PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS);
             Menu.key(GLFW.GLFW_KEY_ESCAPE);
             Check.equal("the screen after Esc", null, Menu.screen());
@@ -109,7 +112,7 @@ final class MenuTests {
             scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(ParticleTypes.SMOKE, A.east(), 5),
                 spawn(ParticleTypes.FLAME, A.east(), 5), spawn(ParticleTypes.FLAME, A.east(2), 5));
             Game.run(() -> PfConfig.setZoneOptionsOpen(true));
-            Menu.open(Tab.SCAN);
+            Menu.open(ScanPage.ID);
             Menu.click(Menu.here("minecraft:smoke"));
             Menu.click(Menu.here("minecraft:flame"));
             Check.equal("zones at 50%", 1, Game.get(() -> PfConfig.zonesHere().size()));
@@ -124,9 +127,9 @@ final class MenuTests {
         // ---- the window
 
         test("the window moves, resizes, is saved, and a double click puts it back", () -> {
-            Menu.open(Tab.ZONES);
+            Menu.open(ZonesPage.ID);
             Game.run(() -> PfConfig.setWindow(new PfConfig.Window(20, 20, 540, 300)));
-            Menu.open(Tab.ZONES);
+            Menu.open(ZonesPage.ID);
             // An empty part of the sidebar, between the pages and Active rules.
             Menu.press(60, 130);
             Menu.drag(60, 130, 70, 140);
@@ -156,12 +159,12 @@ final class MenuTests {
             });
             for (PfConfig.Window window : List.of(new PfConfig.Window(0, 0, 500, 250), new PfConfig.Window(0, 0, 640, 360))) {
                 Game.run(() -> PfConfig.setWindow(window));
-                for (Tab tab : Tab.values()) {
-                    Menu.open(tab);
-                    Game.screenshot(tab.name().toLowerCase(java.util.Locale.ROOT) + "-" + window.width());
+                for (MenuPage page : ModuleRegistries.PAGES.all()) {
+                    Menu.open(page.id());
+                    Game.screenshot(page.id() + "-" + window.width());
                 }
             }
-            Menu.open(Tab.ZONES);
+            Menu.open(ZonesPage.ID);
             Menu.click(Menu.labelled("particlefilter.edit"));
             Game.screenshot("zone-editor");
             Game.run(() -> MC.setScreen(new GuideScreen(new ParticleFilterScreen(null, null))));

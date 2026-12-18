@@ -123,6 +123,9 @@ public class ScanPage extends Page {
     /** Set while a notice is hovered this frame; it sets the outlines itself. */
     private boolean noticeHovered;
 
+    /** The page's id, to open the menu on it. */
+    public static final String ID = "scan";
+
     public ScanPage(ParticleFilterScreen screen) {
         super(screen);
     }
@@ -130,6 +133,12 @@ public class ScanPage extends Page {
     @Override
     public Component title() {
         return Component.translatable("particlefilter.scan.title");
+    }
+
+    /** Seconds left while a scan runs. */
+    @Override
+    public String badge() {
+        return ParticleScan.isRunning() ? ParticleScan.secondsLeft() + "s" : null;
     }
 
     @Override

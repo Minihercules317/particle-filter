@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import particlefilter.ParticleFilter;
+import particlefilter.api.ModuleRegistries;
 import particlefilter.gui.ModNames;
 import particlefilter.render.ZoneRenderer;
 
@@ -24,9 +25,9 @@ public final class NeoForgeEntry {
     public NeoForgeEntry(IEventBus modBus, ModContainer container) {
         ModNames.install(namespace -> ModList.get().getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()));
         ParticleFilter.init(FMLPaths.CONFIGDIR.get());
-        modBus.addListener(RegisterKeyMappingsEvent.class, event -> ParticleFilter.KEYS.forEach(event::register));
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ParticleFilter.onClientTick());
-        NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> ParticleFilter.registerCommands(event.getDispatcher()));
+        modBus.addListener(RegisterKeyMappingsEvent.class, event -> ModuleRegistries.KEYS.all().forEach(event::register));
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ModuleRegistries.tick());
+        NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> ModuleRegistries.registerCommands(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, event -> {
             if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) ZoneRenderer.render(event.getPoseStack(), event.getCamera());
         });

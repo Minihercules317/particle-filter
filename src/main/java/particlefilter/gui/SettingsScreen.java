@@ -4,18 +4,19 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import particlefilter.config.PfConfig;
+import particlefilter.api.ModuleRegistries;
+import particlefilter.api.SettingSwitch;
 import particlefilter.gui.widget.FlatButton.Style;
 import particlefilter.gui.widget.ScrollPanel.Row;
 import particlefilter.gui.widget.Toggle;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
- * Settings opened with Config in the mod list, kept out of the menu so it stays uncluttered: walking while a
- * Particle Filter screen is open, and lines to zones. In a world it also opens the menu itself.
+ * Settings opened with Config in the mod list, kept out of the menu so it stays uncluttered: the switches added to
+ * {@link ModuleRegistries#SETTINGS} (today walking while a Particle Filter screen is open, and lines to zones). In a
+ * world it also opens the menu itself.
  */
 public class SettingsScreen extends PfScreen {
 
@@ -55,8 +56,7 @@ public class SettingsScreen extends PfScreen {
         addPanel(wx + LIST_X, wy + LIST_TOP, ww - 18, wh - LIST_TOP - PAD, 3);
         int w = panel.contentWidth();
         List<Row> rows = new ArrayList<>();
-        rows.add(settingRow("walk", PfConfig.walkInMenu(), PfConfig::setWalkInMenu, w));
-        rows.add(settingRow("tracers", PfConfig.zoneTracers(), PfConfig::setZoneTracers, w));
+        for (SettingSwitch setting : ModuleRegistries.SETTINGS.all()) rows.add(settingRow(setting, w));
         if (minecraft.level != null) {
             Row open = new Row(BUTTON_HEIGHT + 2 * SECTION_TEXT_Y, (g, x, y, rw, h, hovered) -> {});
             open.add(rowButton(Style.SECONDARY, Component.translatable("particlefilter.settings.open_menu"), OPEN_MENU_WIDTH,
@@ -67,13 +67,13 @@ public class SettingsScreen extends PfScreen {
     }
 
     /**
-     * A card for one setting: its name, a description wrapped below it, and a switch on the right. Texts are
-     * particlefilter.settings.[key] and [key].description.
+     * A card for one setting: its name, a description wrapped below it, and a switch on the right. Texts are the
+     * setting's key and [key].description.
      */
-    private Row settingRow(String key, boolean value, Consumer<Boolean> onChange, int width) {
+    private Row settingRow(SettingSwitch setting, int width) {
         int switchX = width - SWITCH_GAP - Toggle.WIDTH;
         int textWidth = switchX - SWITCH_GAP - CARD_TEXT_X;
-        String base = "particlefilter.settings." + key;
+        String base = setting.key();
         List<FormattedCharSequence> name = wrap(Component.translatable(base), textWidth);
         List<FormattedCharSequence> description = wrap(Component.translatable(base + ".description"), textWidth);
         int height = textHeight(name.size()) + textHeight(description.size()) + LINE / 2 + 2 * CARD_TEXT_Y;
@@ -83,7 +83,7 @@ public class SettingsScreen extends PfScreen {
             drawLines(g, name, x + CARD_TEXT_X, y + CARD_TEXT_Y, Theme.TEXT);
             drawLines(g, description, x + CARD_TEXT_X, y + CARD_TEXT_Y + textHeight(name.size()) + LINE / 2, Theme.TEXT_DIM);
         });
-        row.add(new Toggle(0, 0, value, Component.translatable(base), onChange), switchX);
+        row.add(new Toggle(0, 0, setting.value().getAsBoolean(), Component.translatable(base), setting.set()), switchX);
         return row;
     }
 

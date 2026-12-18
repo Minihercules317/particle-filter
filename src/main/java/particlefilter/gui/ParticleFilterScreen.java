@@ -10,27 +10,25 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
+import particlefilter.api.MenuPage;
+import particlefilter.api.ModuleRegistries;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
-import particlefilter.gui.page.HiddenPage;
 import particlefilter.gui.page.Page;
-import particlefilter.gui.page.ScanPage;
-import particlefilter.gui.page.ZonesPage;
 import particlefilter.gui.widget.FlatButton;
 import particlefilter.gui.widget.FlatButton.Style;
 import particlefilter.gui.widget.ScrollPanel;
 import particlefilter.render.ZoneRenderer;
-import particlefilter.scan.ParticleScan;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
- * The Particle Filter window: a sidebar with the pages and the Active rules switch, a header, and the current page
- * (each in {@code gui.page}):
+ * The Particle Filter window: a sidebar with the pages and the Active rules switch, a header, and the current page.
+ * Pages are the ones added to {@link ModuleRegistries#PAGES}, in that order; today's are in {@code gui.page}:
  * - Scan: record which particles spawn around what you're looking at, both those still appearing and those your rules
  *   hide, and hide them everywhere or in zones there
  * - Hidden: everything hidden and where, each entry with an on/off switch and Delete, and a box to hide by id
@@ -38,8 +36,6 @@ import java.util.Map;
  * The page last shown is reopened until the player leaves the world or server.
  */
 public class ParticleFilterScreen extends PfScreen {
-
-    public enum Tab { SCAN, HIDDEN, ZONES }
 
     private static final int SIDEBAR_WIDTH = 124;
     private static final int PAD = 12;
@@ -89,11 +85,17 @@ public class ParticleFilterScreen extends PfScreen {
     /** Two clicks on the window's background this close together, in milliseconds, put it back to its default place. */
     private static final long DOUBLE_CLICK_MS = 300;
 
-    private static Tab lastTab = Tab.SCAN;
+    /** Id of the page last shown, reopened until the player leaves the world or server; null for the first page. */
+    private static String lastPage;
 
-    private Tab tab;
-    /** The pages, made once per screen so what they hold (such as text typed on Hidden) lasts across switches. */
-    private final Map<Tab, Page> pages = new EnumMap<>(Tab.class);
+    /** Id of the page shown. */
+    private String pageId;
+    /**
+     * The pages by id, in sidebar order, made once per screen so what they hold (such as text typed on Hidden) lasts
+     * across switches.
+     */
+    private final Map<String, Page> pages = new LinkedHashMap<>();
+    private final Map<String, Component> pageTitles = new HashMap<>();
     // The window, and the page area right of the sidebar.
     private int wx, wy, ww, wh;
     private int cx, cw, bodyTop, bodyBottom;
@@ -102,7 +104,7 @@ public class ParticleFilterScreen extends PfScreen {
     /** Lines the page subtitle wraps to, set in init so the body can start below it. */
     private int headerLines = 1;
     private int modesTop;
-    private final Map<Tab, FlatButton> navButtons = new EnumMap<>(Tab.class);
+    private final Map<String, FlatButton> navButtons = new HashMap<>();
     /** Where the player put the window, or null for the default: centered, at the default size. */
     private PfConfig.Window placed = PfConfig.window();
 
@@ -119,26 +121,38 @@ public class ParticleFilterScreen extends PfScreen {
     private boolean dragChanged;
     private long lastBackgroundClick;
 
-    public ParticleFilterScreen(Screen parent, Tab tab) {
+    /**
+     * The menu on the page with id [page]; null (or an id no page has) opens the page last shown, or else the first.
+     */
+    public ParticleFilterScreen(Screen parent, String page) {
         super(Component.translatable("particlefilter.title"), parent);
-        this.tab = tab != null ? tab : lastTab;
-        pages.put(Tab.SCAN, new ScanPage(this));
-        pages.put(Tab.HIDDEN, new HiddenPage(this));
-        pages.put(Tab.ZONES, new ZonesPage(this));
+        for (MenuPage p : ModuleRegistries.PAGES.all()) {
+            pages.put(p.id(), p.factory().apply(this));
+            pageTitles.put(p.id(), Component.translatable(p.titleKey()));
+        }
+        if (pages.isEmpty()) throw new IllegalStateException("No menu pages are registered");
+        pageId = page != null && pages.containsKey(page) ? page
+            : lastPage != null && pages.containsKey(lastPage) ? lastPage
+            : pages.keySet().iterator().next();
     }
 
-    /** Called when the player joins or leaves a world or server: the next menu opens on Scan again. */
+    /** Called when the player joins or leaves a world or server: the next menu opens on the first page again. */
     public static void forgetLastPage() {
-        lastTab = Tab.SCAN;
+        lastPage = null;
     }
 
     private Page page() {
-        return pages.get(tab);
+        return pages.get(pageId);
+    }
+
+    /** Id of the page shown. */
+    public String pageId() {
+        return pageId;
     }
 
     @Override
     protected void init() {
-        lastTab = tab;
+        lastPage = pageId;
         placeWindow();
         cx = wx + SIDEBAR_WIDTH + PAD;
         cw = ww - SIDEBAR_WIDTH - 2 * PAD;
@@ -295,9 +309,9 @@ public class ParticleFilterScreen extends PfScreen {
         int w = SIDEBAR_WIDTH - 2 * SIDEBAR_PAD;
         int y = wy + NAV_TOP;
         navButtons.clear();
-        for (Tab t : Tab.values()) {
-            navButtons.put(t, button(Style.NAV, Component.translatable("particlefilter.tab." + t.name().toLowerCase(Locale.ROOT)),
-                x, y, w, BUTTON_HEIGHT, () -> switchTo(t)).selected(t == tab));
+        for (String id : pages.keySet()) {
+            navButtons.put(id, button(Style.NAV, pageTitles.get(id), x, y, w, BUTTON_HEIGHT, () -> switchTo(id))
+                .selected(id.equals(pageId)));
             y += BUTTON_HEIGHT + SIDEBAR_GAP;
         }
 
@@ -314,19 +328,11 @@ public class ParticleFilterScreen extends PfScreen {
     }
 
     private void updateBadges() {
-        navButtons.get(Tab.HIDDEN).badge(Integer.toString(hiddenCount()));
-        navButtons.get(Tab.ZONES).badge(Integer.toString(PfConfig.zonesHere().size()));
-        navButtons.get(Tab.SCAN).badge(ParticleScan.isRunning() ? ParticleScan.secondsLeft() + "s" : null);
+        pages.forEach((id, page) -> navButtons.get(id).badge(page.badge()));
     }
 
-    /** Entries switched on; switched-off ones are listed on the page but don't count as hidden. */
-    private static int hiddenCount() {
-        return PfConfig.hiddenParticles().size()
-            + PfConfig.zones().stream().mapToInt(z -> z.particles.size()).sum();
-    }
-
-    private void switchTo(Tab t) {
-        tab = t;
+    private void switchTo(String id) {
+        pageId = id;
         page().shown();
         savedScroll = 0;
         ZoneRenderer.clear();
