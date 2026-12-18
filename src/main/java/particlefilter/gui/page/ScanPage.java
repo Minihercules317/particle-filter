@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
+import particlefilter.scan.ScanSettings;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.EntryPattern;
 import particlefilter.config.PfConfig;
@@ -171,7 +172,7 @@ public class ScanPage extends Page {
     }
 
     private static Component scanTooltip() {
-        return Component.translatable("particlefilter.scan.button.tooltip", PfConfig.scanRadius(), PfConfig.scanSeconds());
+        return Component.translatable("particlefilter.scan.button.tooltip", ScanSettings.scanRadius(), ScanSettings.scanSeconds());
     }
 
     /** Unlike the other pages, clears every outline: rows and notices set them while hovered, then {@link #render}. */
@@ -201,24 +202,24 @@ public class ScanPage extends Page {
         scanButton.active = !ParticleScan.isRunning();
 
         // Length and radius, always shown.
-        screen.addSpinner(durationSpinnerX(), bodyTop, SPINNER_WIDTH, PfConfig.scanSeconds(), PfConfig.MIN_SCAN_SECONDS, PfConfig.MAX_SCAN_SECONDS,
-            Component.translatable("particlefilter.scan.duration.tooltip", PfConfig.MIN_SCAN_SECONDS, PfConfig.MAX_SCAN_SECONDS), seconds -> {
-                PfConfig.setScanSeconds(seconds);
+        screen.addSpinner(durationSpinnerX(), bodyTop, SPINNER_WIDTH, ScanSettings.scanSeconds(), ScanSettings.SECONDS.min(), ScanSettings.SECONDS.max(),
+            Component.translatable("particlefilter.scan.duration.tooltip", ScanSettings.SECONDS.min(), ScanSettings.SECONDS.max()), seconds -> {
+                ScanSettings.setScanSeconds(seconds);
                 scanButton.tooltip(scanTooltip());
             });
         radiusSlider = screen.addRenderableWidget(new Slider(radiusSliderX(), bodyTop + (SMALL_BUTTON_HEIGHT - Slider.HEIGHT) / 2,
-            radiusSliderWidth(), PfConfig.scanRadius(), PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS,
+            radiusSliderWidth(), ScanSettings.scanRadius(), ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max(),
             Component.translatable("particlefilter.scan.radius"), blocks -> {
-                PfConfig.setScanRadius(blocks);
+                ScanSettings.setScanRadius(blocks);
                 scanButton.tooltip(scanTooltip());
-            }).tooltip(Component.translatable("particlefilter.scan.radius.tooltip", PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS)));
+            }).tooltip(Component.translatable("particlefilter.scan.radius.tooltip", ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max())));
 
         // Zone options: a switch, and the settings below it while open.
-        boolean open = PfConfig.zoneOptionsOpen();
+        boolean open = ScanSettings.zoneOptionsOpen();
         Component optionsLabel = Component.translatable(open ? "particlefilter.scan.options_open" : "particlefilter.scan.options_closed");
         int optionsY = bodyTop + CONTROL_ROW;
         screen.button(Style.GHOST, optionsLabel, cx, optionsY, screen.font().width(optionsLabel) + 2 * OPTIONS_PAD, SMALL_BUTTON_HEIGHT, () -> {
-            PfConfig.setZoneOptionsOpen(!PfConfig.zoneOptionsOpen());
+            ScanSettings.setZoneOptionsOpen(!ScanSettings.zoneOptionsOpen());
             screen.refresh();
         }).tooltip(Component.translatable("particlefilter.scan.options.tooltip"));
         int lastRowY = optionsY;
@@ -275,7 +276,7 @@ public class ScanPage extends Page {
 
     /** The room left before the value at the line's right end, kept between the narrowest and widest slider. */
     private int radiusSliderWidth() {
-        int widestValue = screen.font().width(radiusText(PfConfig.MAX_SCAN_RADIUS));
+        int widestValue = screen.font().width(radiusText(ScanSettings.RADIUS.max()));
         int room = screen.cx() + screen.cw() - widestValue - UNIT_GAP - radiusSliderX();
         return Math.max(RADIUS_SLIDER_MIN, Math.min(RADIUS_SLIDER_MAX, room));
     }
@@ -290,7 +291,7 @@ public class ScanPage extends Page {
         Theme.text(g, font, Component.translatable("particlefilter.scan.duration"), screen.cx(), textY, Theme.TEXT_DIM);
         Theme.text(g, font, Component.translatable("particlefilter.scan.duration_unit"), durationSpinnerX() + SPINNER_WIDTH + UNIT_GAP, textY, Theme.TEXT_DIM);
         Theme.text(g, font, Component.translatable("particlefilter.scan.radius"), radiusLabelX(), textY, Theme.TEXT_DIM);
-        int blocks = radiusSlider != null ? radiusSlider.intValue() : PfConfig.scanRadius();
+        int blocks = radiusSlider != null ? radiusSlider.intValue() : ScanSettings.scanRadius();
         Theme.text(g, font, radiusText(blocks), radiusSliderX() + radiusSliderWidth() + UNIT_GAP, textY, Theme.TEXT);
     }
 
@@ -313,7 +314,7 @@ public class ScanPage extends Page {
     /** Width of an option with its label and unit or widest value. */
     private int optionWidth(Option option) {
         var font = screen.font();
-        int after = option.unitKey != null ? font.width(Component.translatable(option.unitKey)) : font.width(percentText(PfConfig.MAX_MERGE_PERCENT));
+        int after = option.unitKey != null ? font.width(Component.translatable(option.unitKey)) : font.width(percentText(ScanSettings.MERGE_PERCENT.max()));
         return font.width(Component.translatable(option.labelKey)) + LABEL_GAP + option.controlWidth + UNIT_GAP + after;
     }
 
@@ -335,17 +336,17 @@ public class ScanPage extends Page {
         for (PlacedOption placed : options) {
             int controlX = controlX(placed);
             if (placed.option == SOURCE_DISTANCE) {
-                addSpinner(controlX, placed.y, PfConfig.sourceDistance(), PfConfig.MIN_SOURCE_DISTANCE, PfConfig.MAX_SOURCE_DISTANCE,
-                    Component.translatable("particlefilter.scan.source_distance.tooltip", PfConfig.MIN_SOURCE_DISTANCE, PfConfig.MAX_SOURCE_DISTANCE),
+                addSpinner(controlX, placed.y, ScanSettings.sourceDistance(), ScanSettings.SOURCE_DISTANCE.min(), ScanSettings.SOURCE_DISTANCE.max(),
+                    Component.translatable("particlefilter.scan.source_distance.tooltip", ScanSettings.SOURCE_DISTANCE.min(), ScanSettings.SOURCE_DISTANCE.max()),
                     ParticleScan::setSourceDistance);
             } else if (placed.option == MAX_ZONES) {
-                addSpinner(controlX, placed.y, PfConfig.maxZones(), PfConfig.MIN_MAX_ZONES, PfConfig.MAX_MAX_ZONES,
-                    Component.translatable("particlefilter.scan.max_zones.tooltip", PfConfig.MIN_MAX_ZONES, PfConfig.MAX_MAX_ZONES),
+                addSpinner(controlX, placed.y, ScanSettings.maxZones(), ScanSettings.MAX_ZONES.min(), ScanSettings.MAX_ZONES.max(),
+                    Component.translatable("particlefilter.scan.max_zones.tooltip", ScanSettings.MAX_ZONES.min(), ScanSettings.MAX_ZONES.max()),
                     ParticleScan::setMaxZones);
             } else {
                 // Zones follow the slider live; only the list is rebuilt, so the slider keeps its drag and focus.
                 mergeSlider = screen.addRenderableWidget(new Slider(controlX, placed.y + (SMALL_BUTTON_HEIGHT - Slider.HEIGHT) / 2,
-                    MERGE_SLIDER_WIDTH, PfConfig.mergePercent(), PfConfig.MIN_MERGE_PERCENT, PfConfig.MAX_MERGE_PERCENT,
+                    MERGE_SLIDER_WIDTH, ScanSettings.mergePercent(), ScanSettings.MERGE_PERCENT.min(), ScanSettings.MERGE_PERCENT.max(),
                     Component.translatable("particlefilter.scan.merge"), percent -> {
                         ParticleScan.setMergePercent(percent);
                         screen.replaceRows(rows());
@@ -382,7 +383,7 @@ public class ScanPage extends Page {
             if (placed.option.unitKey != null) {
                 Theme.text(g, font, Component.translatable(placed.option.unitKey), afterX, textY, Theme.TEXT_DIM);
             } else {
-                int percent = mergeSlider != null ? mergeSlider.intValue() : PfConfig.mergePercent();
+                int percent = mergeSlider != null ? mergeSlider.intValue() : ScanSettings.mergePercent();
                 Theme.text(g, font, percentText(percent), afterX, textY, Theme.TEXT);
             }
         }
@@ -439,7 +440,7 @@ public class ScanPage extends Page {
         String particle = node.name;
         if (ParticleScan.hereZone() == null && FittedZones.hasMoreSources(particle) && everywhere.state() != ResultTree.State.ON) {
             int sources = FittedZones.sourcesOf(particle).size();
-            rows.add(noticeRow(depth, Component.translatable("particlefilter.scan.many_sources", ParticleScan.displayName(particle), sources, PfConfig.maxZones()),
+            rows.add(noticeRow(depth, Component.translatable("particlefilter.scan.many_sources", ParticleScan.displayName(particle), sources, ScanSettings.maxZones()),
                 noticeTextRight(), () -> ZoneRenderer.updateOutline(o -> o.withPreviewMore(ParticleScan.previewFor(List.of(particle))))));
         }
         FittedZones.Growth growth = FittedZones.growthFor(particle);
@@ -472,7 +473,7 @@ public class ScanPage extends Page {
         int color = folder ? Theme.TEXT_DIM : ParticleKey.isTyped(node.name) ? Theme.TYPED : Theme.UNTYPED;
         float share = node.count / (float) Math.max(1, most);
         boolean hereColumn = here != null && !node.rules.isEmpty();
-        boolean counts = hereColumn && PfConfig.zoneOptionsOpen() && ParticleScan.hereZone() == null;
+        boolean counts = hereColumn && ScanSettings.zoneOptionsOpen() && ParticleScan.hereZone() == null;
         Row row = new Row(PfScreen.textHeight(name.size()) + 2 * RESULT_TEXT_Y, (g, x, y, w, h, hovered) -> {
             Theme.rect(g, x + indent, y, w - indent, h, CARD_RADIUS, hovered ? Theme.CARD_HOVER : folder ? Theme.FOLDER : Theme.CARD);
             if (folder) {
@@ -666,7 +667,7 @@ public class ScanPage extends Page {
                     Component.translatable("particlefilter.scan.empty_running.body", ParticleScan.radius()), cx + cw / 2, centerY, cw);
             } else if (ParticleScan.target() == null) {
                 screen.drawEmptyState(g, Component.translatable("particlefilter.scan.empty_first"),
-                    Component.translatable("particlefilter.scan.empty_first.body", PfConfig.scanRadius(), PfConfig.scanSeconds()), cx + cw / 2, centerY, cw);
+                    Component.translatable("particlefilter.scan.empty_first.body", ScanSettings.scanRadius(), ScanSettings.scanSeconds()), cx + cw / 2, centerY, cw);
             } else {
                 screen.drawEmptyState(g, Component.translatable("particlefilter.scan.empty_none"),
                     Component.translatable("particlefilter.scan.empty_none.body", ParticleScan.radius()), cx + cw / 2, centerY, cw);
@@ -724,7 +725,7 @@ public class ScanPage extends Page {
             boolean capped = FittedZones.anyCapped();
             tip = Component.translatable("particlefilter.scan.zone_fitted.tooltip", Zone.MAX_SIZE);
             color = capped ? Theme.WARNING : ZoneColors.NEW_ZONE;
-            if (hoveredHere != null && PfConfig.zoneOptionsOpen() && ParticleScan.hereZoneCount(hovered.rules) > 0) {
+            if (hoveredHere != null && ScanSettings.zoneOptionsOpen() && ParticleScan.hereZoneCount(hovered.rules) > 0) {
                 text = zoneCountText(hovered, hoveredHere);
                 color = ZoneColors.NEW_ZONE;
             } else if (capped) {

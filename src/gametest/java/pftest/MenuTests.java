@@ -2,6 +2,7 @@ package pftest;
 
 import net.minecraft.core.particles.ParticleTypes;
 import org.lwjgl.glfw.GLFW;
+import particlefilter.scan.ScanSettings;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.api.MenuPage;
 import particlefilter.api.ModuleRegistries;
@@ -52,7 +53,7 @@ final class MenuTests {
 
         test("two digits can be typed into Zone options", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5));
-            Game.run(() -> PfConfig.setZoneOptionsOpen(true));
+            Game.run(() -> ScanSettings.setZoneOptionsOpen(true));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here("minecraft:smoke"));
             TextField distance = Menu.fields().get(1);
@@ -61,23 +62,23 @@ final class MenuTests {
             Menu.key(GLFW.GLFW_KEY_END);
             Menu.key(GLFW.GLFW_KEY_BACKSPACE);
             Menu.type("12");
-            Check.equal("source distance", 12, Game.get(PfConfig::sourceDistance));
+            Check.equal("source distance", 12, Game.get(ScanSettings::sourceDistance));
             Menu.click(Menu.fields().get(2));
             Menu.key(GLFW.GLFW_KEY_END);
             Menu.key(GLFW.GLFW_KEY_BACKSPACE);
             Menu.type("16");
-            Check.equal("most zones", 16, Game.get(PfConfig::maxZones));
+            Check.equal("most zones", 16, Game.get(ScanSettings::maxZones));
             Check.equal("zones once typed", 2, Game.get(() -> PfConfig.zonesHere().size()));
         });
 
         test("the Zone options step buttons still step", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10));
-            Game.run(() -> PfConfig.setZoneOptionsOpen(true));
+            Game.run(() -> ScanSettings.setZoneOptionsOpen(true));
             Menu.open(ScanPage.ID);
             TextField distance = Menu.fields().get(1);
             Menu.click(distance.getX() + distance.getWidth() + 8, Menu.middleY(distance));
             Menu.click(distance.getX() + distance.getWidth() + 8, Menu.middleY(distance));
-            Check.equal("source distance", 8, Game.get(PfConfig::sourceDistance));
+            Check.equal("source distance", 8, Game.get(ScanSettings::sourceDistance));
         });
 
         // ---- sliders
@@ -87,24 +88,24 @@ final class MenuTests {
             Game.run(ParticleScan::start);
             Game.ticks(3);
             Slider slider = radius();
-            double x = grab(slider, PfConfig.MAX_SCAN_RADIUS, 10, PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS);
+            double x = grab(slider, ScanSettings.RADIUS.max(), 10, ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max());
             Game.waitFor("the scan to end", 20, () -> !ParticleScan.isRunning());
             Game.ticks(3);
-            double end = Menu.knobX(slider, 20, PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS);
+            double end = Menu.knobX(slider, 20, ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max());
             Menu.drag(x, Menu.middleY(slider), end, Menu.middleY(slider));
             Menu.release(end, Menu.middleY(slider));
             Game.ticks(3);
-            Check.equal("radius", 20, Game.get(PfConfig::scanRadius));
+            Check.equal("radius", 20, Game.get(ScanSettings::scanRadius));
             Check.equal("the slider shown", 20, Game.get(radius()::intValue));
             Check.that("the scan button still says it is scanning", Menu.labelled("particlefilter.scan.button").active);
         });
 
         test("a slider being dragged is applied when Esc closes the menu", () -> {
             Menu.open(ScanPage.ID);
-            grab(radius(), PfConfig.MAX_SCAN_RADIUS, 10, PfConfig.MIN_SCAN_RADIUS, PfConfig.MAX_SCAN_RADIUS);
+            grab(radius(), ScanSettings.RADIUS.max(), 10, ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max());
             Menu.key(GLFW.GLFW_KEY_ESCAPE);
             Check.equal("the screen after Esc", null, Menu.screen());
-            Check.equal("radius", 10, Game.get(PfConfig::scanRadius));
+            Check.equal("radius", 10, Game.get(ScanSettings::scanRadius));
             Check.that("the radius wasn't saved", Game.savedConfig().contains("\"scanRadius\": 10"));
         });
 
@@ -112,13 +113,13 @@ final class MenuTests {
             // Boxes of 2 x 1 x 1 sharing one block: half of each, so they merge at 50% and not above.
             scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(ParticleTypes.SMOKE, A.east(), 5),
                 spawn(ParticleTypes.FLAME, A.east(), 5), spawn(ParticleTypes.FLAME, A.east(2), 5));
-            Game.run(() -> PfConfig.setZoneOptionsOpen(true));
+            Game.run(() -> ScanSettings.setZoneOptionsOpen(true));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here("minecraft:smoke"));
             Menu.click(Menu.here("minecraft:flame"));
             Check.equal("zones at 50%", 1, Game.get(() -> PfConfig.zonesHere().size()));
             Slider slider = merge();
-            double x = grab(slider, 50, 90, PfConfig.MIN_MERGE_PERCENT, PfConfig.MAX_MERGE_PERCENT);
+            double x = grab(slider, 50, 90, ScanSettings.MERGE_PERCENT.min(), ScanSettings.MERGE_PERCENT.max());
             Check.equal("zones while dragging", 2, Game.get(() -> PfConfig.zonesHere().size()));
             Menu.release(x, Menu.middleY(slider));
             Game.ticks(2);
@@ -154,7 +155,7 @@ final class MenuTests {
         test("every screen draws at the smallest and largest window", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
             Game.run(() -> {
-                PfConfig.setZoneOptionsOpen(true);
+                ScanSettings.setZoneOptionsOpen(true);
                 PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:lava", true);
                 PfConfig.createZone(0, 100, 0, 3, 3, 3);
             });

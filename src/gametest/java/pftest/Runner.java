@@ -2,6 +2,7 @@ package pftest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import particlefilter.scan.ScanSettings;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
@@ -98,12 +99,12 @@ final class Runner {
                 for (Zone zone : List.copyOf(PfConfig.zones())) PfConfig.deleteZone(zone);
                 PfConfig.showEverywhere(ParticlePattern.KIND, entry -> true);
                 PfConfig.setMode(FilterMode.ALL);
-                PfConfig.setScanSeconds(1);
-                PfConfig.setScanRadius(PfConfig.MAX_SCAN_RADIUS);
-                PfConfig.setSourceDistance(PfConfig.DEFAULT_SOURCE_DISTANCE);
-                PfConfig.setMaxZones(PfConfig.DEFAULT_MAX_ZONES);
-                PfConfig.setMergePercent(PfConfig.DEFAULT_MERGE_PERCENT);
-                PfConfig.setZoneOptionsOpen(false);
+                ScanSettings.setScanSeconds(1);
+                ScanSettings.setScanRadius(ScanSettings.RADIUS.max());
+                ScanSettings.setSourceDistance(ScanSettings.SOURCE_DISTANCE.defaultValue());
+                ScanSettings.setMaxZones(ScanSettings.MAX_ZONES.defaultValue());
+                ScanSettings.setMergePercent(ScanSettings.MERGE_PERCENT.defaultValue());
+                ScanSettings.setZoneOptionsOpen(false);
                 PfConfig.setWindow(null);
             });
         });

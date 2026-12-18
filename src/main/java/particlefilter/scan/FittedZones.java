@@ -115,7 +115,7 @@ public final class FittedZones {
     /** [blocks], where [entry] needs hiding, as sources at the current distance, busiest first. */
     private static List<ZoneFit.Source> sources(String entry, Map<BlockPos, Integer> blocks) {
         if (blocks.isEmpty()) return List.of();
-        int distance = PfConfig.sourceDistance();
+        int distance = ScanSettings.sourceDistance();
         Grouped last = grouped.get(entry);
         if (last == null || last.distance != distance || !last.blocks.equals(blocks)) {
             last = new Grouped(blocks, distance, List.copyOf(ZoneFit.sources(blocks, distance)));
@@ -130,7 +130,7 @@ public final class FittedZones {
     }
 
     private static List<ZoneFit.Source> busiest(List<ZoneFit.Source> sources) {
-        int most = PfConfig.maxZones();
+        int most = ScanSettings.maxZones();
         return sources.size() > most ? sources.subList(0, most) : sources;
     }
 
@@ -152,7 +152,7 @@ public final class FittedZones {
 
     /** True if [entry] has more sources than Here makes zones for. */
     public static boolean hasMoreSources(String entry) {
-        return uncovered(entry, sourcesOf(entry)).size() > PfConfig.maxZones();
+        return uncovered(entry, sourcesOf(entry)).size() > ScanSettings.maxZones();
     }
 
     /** The zones the latest scan made that it still adjusts, in this world. */
@@ -234,7 +234,7 @@ public final class FittedZones {
      * would. Worked out once per change.
      */
     public static List<ZoneFit.Box> hereBoxes(List<String> entries) {
-        int stamp = Objects.hash(PfConfig.revision(), ParticleScan.generation(), PfConfig.sourceDistance(), PfConfig.mergePercent(), PfConfig.maxZones());
+        int stamp = Objects.hash(PfConfig.revision(), ParticleScan.generation(), ScanSettings.sourceDistance(), ScanSettings.mergePercent(), ScanSettings.maxZones());
         if (stamp != hereBoxesStamp) {
             hereBoxesCache.clear();
             hereBoxesStamp = stamp;
@@ -338,7 +338,7 @@ public final class FittedZones {
         for (Zone zone : PfConfig.zonesHere()) {
             if (managedIds.contains(zone.id) || zone.on(ParticlePattern.KIND).stream().noneMatch(e -> FilterRules.entryMatches(e, particle))) continue;
             ZoneFit.Box current = ZoneFit.Box.of(zone);
-            ZoneFit.Box grown = ZoneFit.growNear(current, result.appeared().keySet(), PfConfig.sourceDistance());
+            ZoneFit.Box grown = ZoneFit.growNear(current, result.appeared().keySet(), ScanSettings.sourceDistance());
             if (grown.sameBlocks(current)) continue;
             if (best == null || grown.volume() - current.volume() < best.box.volume() - best.zone.volume()) best = new Growth(zone, grown);
         }
@@ -370,7 +370,7 @@ public final class FittedZones {
             Map<BlockPos, Integer> blocks = added.contains(entry) ? null : fittedTo.get(entry);
             List<ZoneFit.Source> all = blocks == null ? sourcesOf(entry) : sources(entry, blocks);
             return busiest(uncovered(entry, all)).stream().map(ZoneFit.Source::box).toList();
-        }, PfConfig.mergePercent());
+        }, ScanSettings.mergePercent());
     }
 
     /** Makes the managed zones match [plan]: reuses, resizes, creates and deletes zones. */

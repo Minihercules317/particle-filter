@@ -5,18 +5,26 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import org.junit.jupiter.api.Test;
 import particlefilter.api.FilterKind;
+import particlefilter.scan.ScanSettings;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Reading config/particlefilter.json, including files written by older versions. */
 class PfConfigTest {
+
+    static {
+        // The file as Particle Filter writes it, with its scan settings section.
+        ScanSettings.register();
+    }
 
     // ---- reading files ----
 
@@ -30,12 +38,6 @@ class PfConfigTest {
         assertEquals(FilterMode.ALL, data.mode);
         assertEquals(List.of(), data.disabledParticles);
         assertNull(data.disabledBlocks);
-        assertEquals(PfConfig.DEFAULT_SCAN_SECONDS, data.scanSeconds);
-        assertEquals(PfConfig.DEFAULT_SOURCE_DISTANCE, data.sourceDistance);
-        assertEquals(PfConfig.DEFAULT_MERGE_PERCENT, data.mergePercent);
-        assertEquals(PfConfig.DEFAULT_SCAN_RADIUS, data.scanRadius);
-        assertEquals(PfConfig.DEFAULT_MAX_ZONES, data.maxZones);
-        assertFalse(data.zoneOptionsOpen);
         assertFalse(data.walkInMenu);
         assertFalse(data.zoneTracers);
         assertNull(data.window);
@@ -99,8 +101,6 @@ class PfConfigTest {
         assertEquals(List.of(4, 3, 6), List.of(zone.width, zone.height, zone.length));
         assertEquals(List.of(), zone.disabledParticles);
         assertNull(zone.color); // load() gives it one
-        assertEquals(PfConfig.DEFAULT_SCAN_SECONDS, data.scanSeconds);
-        assertEquals(PfConfig.DEFAULT_SOURCE_DISTANCE, data.sourceDistance);
     }
 
     @Test
@@ -110,10 +110,39 @@ class PfConfigTest {
     }
 
     @Test
-    void unknownFieldsAreIgnored() {
-        PfConfig.Data data = PfConfig.parse("{\"hiddenParticles\": [\"minecraft:smoke\"], \"addedLater\": 5}");
+    void unknownMembersAreKeptWhereTheyWere() {
+        // Members a newer version, or a module that isn't installed, wrote: an older or smaller install keeps them.
+        String json = """
+            {"hiddenParticles": ["minecraft:smoke"], "addedLater": 5, "renderfilter": {"budget": [1, 2.50]},
+             "zones": [{"id": "a", "locked": true, "particles": ["minecraft:flame"]}]}
+            """;
+        PfConfig.Data data = PfConfig.parse(json);
+
+        String saved = PfConfig.toJson(data);
+        JsonObject tree = JsonParser.parseString(saved).getAsJsonObject();
 
         assertEquals(List.of("minecraft:smoke"), data.hiddenParticles);
+        assertEquals("5", tree.get("addedLater").toString());
+        assertEquals("{\"budget\":[1,2.50]}", tree.get("renderfilter").toString());
+        JsonObject zone = tree.getAsJsonArray("zones").get(0).getAsJsonObject();
+        assertEquals("true", zone.get("locked").toString());
+        assertEquals("[\"minecraft:flame\"]", zone.get("particles").toString());
+        assertEquals(saved, PfConfig.toJson(PfConfig.parse(saved)));
+    }
+
+    @Test
+    void membersReplacedByNewerOnesAreNotWrittenAgain() {
+        PfConfig.Data data = PfConfig.parse("""
+            {"diagnosticSeconds": 20, "hiddenBlocks": ["minecraft:stone"], "disabledBlocks": [],
+             "zones": [{"id": "a", "radius": 2}]}
+            """);
+
+        String saved = PfConfig.toJson(data);
+
+        // diagnosticSeconds: development builds of 1.3.0 had a separate Diagnostic page with its own scan length.
+        for (String gone : List.of("diagnosticSeconds", "hiddenBlocks", "disabledBlocks", "radius")) {
+            assertFalse(saved.contains(gone), gone + " in " + saved);
+        }
     }
 
     @Test
@@ -191,54 +220,6 @@ class PfConfigTest {
         assertFalse(saved.contains("hiddenBlocks"), saved);
         assertFalse(saved.contains("disabledBlocks"), saved);
         assertTrue(saved.contains("*@minecraft:stone"), saved);
-    }
-
-    @Test
-    void scanLengthIsPutInRange() {
-        assertEquals(PfConfig.MIN_SCAN_SECONDS, PfConfig.parse("{\"scanSeconds\": 0}").scanSeconds);
-        assertEquals(PfConfig.MAX_SCAN_SECONDS, PfConfig.parse("{\"scanSeconds\": 999}").scanSeconds);
-    }
-
-    @Test
-    void diagnosticLengthFromBeforeTheMergeIsIgnored() {
-        // Development builds of 1.3.0 had a separate Diagnostic page with its own scan length.
-        PfConfig.Data data = PfConfig.parse("{\"scanSeconds\": 10, \"diagnosticSeconds\": 20, \"sourceDistance\": 4}");
-
-        assertEquals(10, data.scanSeconds);
-        assertEquals(4, data.sourceDistance);
-    }
-
-    @Test
-    void maxZonesIsPutInRange() {
-        assertEquals(PfConfig.MIN_MAX_ZONES, PfConfig.parse("{\"maxZones\": 0}").maxZones);
-        assertEquals(PfConfig.MAX_MAX_ZONES, PfConfig.parse("{\"maxZones\": 100}").maxZones);
-        assertEquals(3, PfConfig.parse("{\"maxZones\": 3}").maxZones);
-    }
-
-    @Test
-    void zoneOptionsOpenIsKept() {
-        assertTrue(PfConfig.parse("{\"zoneOptionsOpen\": true}").zoneOptionsOpen);
-    }
-
-    @Test
-    void sourceDistanceIsPutInRange() {
-        assertEquals(PfConfig.MIN_SOURCE_DISTANCE, PfConfig.parse("{\"sourceDistance\": 0}").sourceDistance);
-        assertEquals(PfConfig.MAX_SOURCE_DISTANCE, PfConfig.parse("{\"sourceDistance\": 500}").sourceDistance);
-        assertEquals(10, PfConfig.parse("{\"sourceDistance\": 10}").sourceDistance);
-    }
-
-    @Test
-    void mergePercentIsPutInRange() {
-        assertEquals(PfConfig.MIN_MERGE_PERCENT, PfConfig.parse("{\"mergePercent\": -5}").mergePercent);
-        assertEquals(0, PfConfig.parse("{\"mergePercent\": 0}").mergePercent);
-        assertEquals(PfConfig.MAX_MERGE_PERCENT, PfConfig.parse("{\"mergePercent\": 150}").mergePercent);
-    }
-
-    @Test
-    void scanRadiusIsPutInRange() {
-        assertEquals(PfConfig.MIN_SCAN_RADIUS, PfConfig.parse("{\"scanRadius\": 0}").scanRadius);
-        assertEquals(PfConfig.MAX_SCAN_RADIUS, PfConfig.parse("{\"scanRadius\": 600}").scanRadius);
-        assertEquals(20, PfConfig.parse("{\"scanRadius\": 20}").scanRadius);
     }
 
     @Test
@@ -337,6 +318,79 @@ class PfConfigTest {
             "height": 250
           }
         }""";
+
+    /** A config as 1.2.0 wrote it: block entries in their own list, no switched-off entries, colors or settings. */
+    private static final String FILE_120 = """
+        {
+          "hiddenParticles": [
+            "minecraft:smoke"
+          ],
+          "hiddenBlocks": [
+            "#minecraft:logs",
+            "create:*"
+          ],
+          "zones": [
+            {
+              "id": "a",
+              "name": "Zone 1",
+              "world": "play.example.net",
+              "dimension": "minecraft:overworld",
+              "x": 0,
+              "y": 60,
+              "z": 0,
+              "width": 4,
+              "height": 3,
+              "length": 6,
+              "particles": [
+                "ae2:energy_fx"
+              ]
+            }
+          ],
+          "mode": "ZONES"
+        }""";
+
+    /** What FILE_120 is saved as since 1.3.0: block entries turned into particle entries, and every default written. */
+    private static final String FILE_120_SAVED = """
+        {
+          "hiddenParticles": [
+            "minecraft:smoke",
+            "*@#minecraft:logs",
+            "*@create:*"
+          ],
+          "zones": [
+            {
+              "id": "a",
+              "name": "Zone 1",
+              "world": "play.example.net",
+              "dimension": "minecraft:overworld",
+              "x": 0,
+              "y": 60,
+              "z": 0,
+              "width": 4,
+              "height": 3,
+              "length": 6,
+              "particles": [
+                "ae2:energy_fx"
+              ],
+              "disabledParticles": []
+            }
+          ],
+          "mode": "ZONES",
+          "disabledParticles": [],
+          "scanSeconds": 3,
+          "sourceDistance": 6,
+          "mergePercent": 50,
+          "scanRadius": 6,
+          "maxZones": 8,
+          "zoneOptionsOpen": false,
+          "walkInMenu": false,
+          "zoneTracers": false
+        }""";
+
+    @Test
+    void version120FileIsSavedAsSince130() {
+        assertEquals(FILE_120_SAVED, PfConfig.toJson(PfConfig.parse(FILE_120)));
+    }
 
     @Test
     void version130FileIsSavedAgainExactlyAsItWas() {

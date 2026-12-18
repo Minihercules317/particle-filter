@@ -51,7 +51,7 @@ class PfConfigFileTest {
         PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:smoke", true);
         PfConfig.setMode(FilterMode.ZONES);
         assertEquals(3, calls[0], "rule and mode changes");
-        PfConfig.setScanSeconds(9);
+        PfConfig.setWindow(new PfConfig.Window(9, 0, 500, 250));
         PfConfig.setWalkInMenu(true);
         assertEquals(3, calls[0], "settings that aren't rules");
     }
@@ -145,17 +145,34 @@ class PfConfigFileTest {
     }
 
     @Test
+    void unknownMembersSurviveALoadAndASave() throws IOException {
+        Path file = dir.resolve("particlefilter.json");
+        Files.writeString(file, "{\"addedLater\": {\"a\": 1}, \"zones\": [{\"id\": \"z\", \"locked\": true}]}");
+        PfConfig.load(file);
+
+        PfConfig.setMode(FilterMode.ZONES);
+        PfConfig.zoneById("z").name = "Renamed";
+        PfConfig.changed();
+
+        String saved = Files.readString(file);
+        assertTrue(saved.contains("\"addedLater\": {"), saved);
+        assertTrue(saved.contains("\"locked\": true"), saved);
+        assertTrue(saved.contains("\"name\": \"Renamed\""), saved);
+        assertTrue(saved.contains("\"mode\": \"ZONES\""), saved);
+    }
+
+    @Test
     void unsavedChangeIsWrittenByFlushNotBefore() throws IOException {
         // Typing a zone name or dragging a slider applies at once but writes the file once, when the screen closes.
         Path file = dir.resolve("particlefilter.json");
         PfConfig.load(file);
 
-        PfConfig.unsaved(() -> PfConfig.setScanSeconds(9));
-        assertEquals(9, PfConfig.scanSeconds());
-        assertFalse(Files.readString(file).contains("\"scanSeconds\": 9"), "written before the flush");
+        PfConfig.unsaved(() -> PfConfig.setWindow(new PfConfig.Window(9, 0, 500, 250)));
+        assertEquals(9, PfConfig.window().x());
+        assertFalse(Files.readString(file).contains("\"x\": 9"), "written before the flush");
 
         PfConfig.flush();
-        assertTrue(Files.readString(file).contains("\"scanSeconds\": 9"), "the flush didn't write it");
+        assertTrue(Files.readString(file).contains("\"x\": 9"), "the flush didn't write it");
     }
 
     @Test
@@ -270,7 +287,7 @@ class PfConfigFileTest {
         link(outer, inner.getFileName()); // relative link to another link
 
         PfConfig.load(outer);
-        PfConfig.setScanSeconds(11);
+        PfConfig.setWindow(new PfConfig.Window(11, 0, 500, 250));
 
         assertTrue(Files.isSymbolicLink(outer));
         assertTrue(Files.isSymbolicLink(inner));
@@ -328,7 +345,7 @@ class PfConfigFileTest {
         setPermissions(file, "rw-rw-r--");
 
         PfConfig.load(file);
-        PfConfig.setScanSeconds(14);
+        PfConfig.setWindow(new PfConfig.Window(14, 0, 500, 250));
 
         assertEquals(PosixFilePermissions.fromString("rw-rw-r--"), Files.getPosixFilePermissions(file));
         assertTrue(Files.readString(file).contains("14"));
@@ -353,7 +370,7 @@ class PfConfigFileTest {
         setPermissions(file, "rw-r-----");
 
         PfConfig.load(file);
-        PfConfig.setScanSeconds(15);
+        PfConfig.setWindow(new PfConfig.Window(15, 0, 500, 250));
 
         assertEquals(PosixFilePermissions.fromString("rw-r-----"), Files.getPosixFilePermissions(file));
         assertTrue(Files.readString(file).contains("15"));
@@ -384,16 +401,16 @@ class PfConfigFileTest {
             assertEquals(List.of(), PfConfig.hiddenEverywhere(ParticlePattern.KIND), "defaults are used in memory");
 
             setPermissions(dir, "rwxr-xr-x"); // writing would work now, but the loaded config must not be saved
-            PfConfig.setScanSeconds(12);
+            PfConfig.setWindow(new PfConfig.Window(12, 0, 500, 250));
             PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:flame", true);
-            assertEquals(12, PfConfig.scanSeconds());
+            assertEquals(12, PfConfig.window().x());
             assertEquals(broken, Files.readString(file));
             assertEquals(List.of(file), files());
 
             // Loading again once the file is fixed saves normally.
             Files.writeString(file, "{}");
             PfConfig.load(file);
-            PfConfig.setScanSeconds(13);
+            PfConfig.setWindow(new PfConfig.Window(13, 0, 500, 250));
             assertTrue(Files.readString(file).contains("13"));
         } finally {
             setPermissions(dir, "rwxr-xr-x");

@@ -2,6 +2,11 @@ package particlefilter.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonSyntaxException;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +33,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,6 +43,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * Persistent settings in config/particlefilter.json. Only used on the client thread; particle spawning reads the
@@ -58,33 +65,6 @@ public final class PfConfig {
     public static final int NEW_ZONE_HEIGHT = 5;
     public static final int NEW_ZONE_LENGTH = 9;
 
-    public static final int MIN_SCAN_SECONDS = 1;
-    public static final int MAX_SCAN_SECONDS = 60;
-    public static final int DEFAULT_SCAN_SECONDS = 3;
-
-    /** How far apart spots where a particle appeared may be and still count as one source, in blocks. */
-    public static final int MIN_SOURCE_DISTANCE = 1;
-    public static final int MAX_SOURCE_DISTANCE = 32;
-    public static final int DEFAULT_SOURCE_DISTANCE = 6;
-
-    /** How far from its center a scan on the Scan page records, in blocks. Minecraft rarely creates particles past 32. */
-    public static final int MIN_SCAN_RADIUS = 1;
-    public static final int MAX_SCAN_RADIUS = 32;
-    public static final int DEFAULT_SCAN_RADIUS = 6;
-
-    /** Most zones Here makes for one particle, one per source, for its busiest sources. */
-    public static final int MIN_MAX_ZONES = 1;
-    public static final int MAX_MAX_ZONES = 32;
-    public static final int DEFAULT_MAX_ZONES = 8;
-
-    /**
-     * How much of the smaller of two zones fitted by a scan must overlap the other for them to merge, in percent. At 0,
-     * zones touching face to face merge too.
-     */
-    public static final int MIN_MERGE_PERCENT = 0;
-    public static final int MAX_MERGE_PERCENT = 100;
-    public static final int DEFAULT_MERGE_PERCENT = 50;
-
     /** The saved settings, as stored in the file. */
     static final class Data {
         List<String> hiddenParticles = new ArrayList<>();
@@ -97,13 +77,6 @@ public final class PfConfig {
         List<String> disabledParticles = new ArrayList<>();
         /** Like [hiddenBlocks], for those switched off; moved to [disabledParticles]. */
         List<String> disabledBlocks;
-        Integer scanSeconds = DEFAULT_SCAN_SECONDS;
-        Integer sourceDistance = DEFAULT_SOURCE_DISTANCE;
-        Integer mergePercent = DEFAULT_MERGE_PERCENT;
-        Integer scanRadius = DEFAULT_SCAN_RADIUS;
-        Integer maxZones = DEFAULT_MAX_ZONES;
-        /** Whether the Scan page's Zone options are expanded. */
-        Boolean zoneOptionsOpen = false;
         /** Settings from the mod list's Config screen. */
         Boolean walkInMenu = false;
         Boolean zoneTracers = false;
@@ -111,6 +84,21 @@ public final class PfConfig {
         Window window;
         /** Added after 1.3.0: Everywhere entries of every kind but particles, by kind id; null while none has any. */
         Map<String, Entries> everywhere;
+        /** Members of the file this version doesn't read, written back as they were. */
+        transient JsonObject unknown;
+        /** Each section's settings, once read from the file; written back after the members above. */
+        transient Map<Section<?>, Claimed> sections = new LinkedHashMap<>();
+
+        /** [section]'s settings, read from the members nothing else read the first time it is asked for. */
+        <T extends SectionValues> T section(Section<T> section) {
+            Claimed claimed = sections.get(section);
+            if (claimed == null) {
+                if (unknown == null) unknown = new JsonObject();
+                claimed = section.claim(unknown);
+                sections.put(section, claimed);
+            }
+            return section.type.cast(claimed.values());
+        }
 
         /** [kind]'s Everywhere entries switched on; the particle kind's are [hiddenParticles], as in 1.3.0. */
         List<String> on(FilterKind kind) {
@@ -147,17 +135,6 @@ public final class PfConfig {
             hiddenBlocks = disabledBlocks = null;
             everywhere = Entries.normalize(everywhere, hiddenParticles, disabledParticles);
             disabledParticles.removeAll(hiddenParticles);
-            if (scanSeconds == null) scanSeconds = DEFAULT_SCAN_SECONDS;
-            scanSeconds = clampScanSeconds(scanSeconds);
-            if (sourceDistance == null) sourceDistance = DEFAULT_SOURCE_DISTANCE;
-            sourceDistance = clampSourceDistance(sourceDistance);
-            if (mergePercent == null) mergePercent = DEFAULT_MERGE_PERCENT;
-            mergePercent = clampMergePercent(mergePercent);
-            if (scanRadius == null) scanRadius = DEFAULT_SCAN_RADIUS;
-            scanRadius = clampScanRadius(scanRadius);
-            if (maxZones == null) maxZones = DEFAULT_MAX_ZONES;
-            maxZones = clampMaxZones(maxZones);
-            if (zoneOptionsOpen == null) zoneOptionsOpen = false;
             if (walkInMenu == null) walkInMenu = false;
             if (zoneTracers == null) zoneTracers = false;
             if (window != null && !window.valid()) window = null;
@@ -190,9 +167,137 @@ public final class PfConfig {
         }
     }
 
+    // ---- sections: a module's own settings ----
+
+    /** A module's settings, read from and written to the file by Gson. Fields left out of the file keep their defaults. */
+    public interface SectionValues {
+        /** Fills defaults for fields missing from older or hand-edited files and puts values back in range. */
+        default void normalize() {}
+    }
+
+    /**
+     * A module's settings in the file: an object under [id], or with [flat] its members at the top level (Particle
+     * Filter's scan settings, where 1.3.0 reads them). Read the first time they are asked for after a load, from the
+     * members nothing else read, so a module may add its section before or after the file is loaded. A section no
+     * installed module adds is kept as it was.
+     */
+    public static final class Section<T extends SectionValues> {
+        private final String id;
+        private final Class<T> type;
+        private final boolean flat;
+        private final Set<String> members;
+
+        private Section(String id, Class<T> type, boolean flat) {
+            this.id = id;
+            this.type = type;
+            this.flat = flat;
+            this.members = Set.copyOf(JsonMembers.of(type));
+        }
+
+        /** The settings as loaded; change their fields, then call {@link #save}. */
+        public T get() {
+            return data.section(this);
+        }
+
+        /** Writes the settings, or waits while saves are held ({@link #batch}, {@link #unsaved}). Not a rule change. */
+        public void save() {
+            PfConfig.save();
+        }
+
+        /** Takes this section's members out of [unknown] and reads them; defaults where they can't be read. */
+        private Claimed claim(JsonObject unknown) {
+            JsonObject source = new JsonObject();
+            if (flat) {
+                for (String name : members) if (unknown.has(name)) source.add(name, unknown.remove(name));
+            } else {
+                JsonElement saved = unknown.remove(id);
+                if (saved != null && saved.isJsonObject()) source = saved.getAsJsonObject();
+                else if (saved != null) LOGGER.warn("The {} settings aren't an object; using their defaults: {}", id, saved);
+            }
+            T values;
+            try {
+                values = GSON.fromJson(source, type);
+            } catch (RuntimeException e) {
+                LOGGER.warn("Couldn't read the {} settings; using their defaults", id, e);
+                values = GSON.fromJson(new JsonObject(), type);
+            }
+            values.normalize();
+            return new Claimed(values, flat ? null : JsonMembers.unknown(source, members));
+        }
+
+        /** Adds the settings to the file's [tree], with the members of its own object it didn't read. */
+        private void write(JsonObject tree, Claimed claimed) {
+            JsonObject values = GSON.toJsonTree(claimed.values()).getAsJsonObject();
+            if (flat) {
+                JsonMembers.addMissing(tree, values);
+            } else {
+                JsonMembers.addMissing(values, claimed.unknown());
+                tree.add(id, values);
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "section " + id;
+        }
+    }
+
+    /** A section's settings as read, and the members of its object it didn't read. */
+    private record Claimed(SectionValues values, JsonObject unknown) {}
+
+    private static final Map<String, Section<?>> SECTIONS = new LinkedHashMap<>();
+
+    /**
+     * The section [id] with settings of [type], added the first time; asking again gives the same one. Throws if the id
+     * or, for a flat section, a member is already taken by the config or another section.
+     */
+    public static synchronized <T extends SectionValues> Section<T> section(String id, Class<T> type, boolean flat) {
+        Section<?> existing = SECTIONS.get(id);
+        if (existing != null) {
+            if (existing.type != type || existing.flat != flat) throw new IllegalArgumentException("Two sections with the id " + id);
+            @SuppressWarnings("unchecked") Section<T> same = (Section<T>) existing;
+            return same;
+        }
+        if (!SECTION_ID.matcher(id).matches()) throw new IllegalArgumentException("Not a valid section id: " + id);
+        Set<String> taken = new HashSet<>(DATA_MEMBERS);
+        taken.addAll(RETIRED_MEMBERS);
+        for (Section<?> other : SECTIONS.values()) {
+            if (other.flat) taken.addAll(other.members);
+            else taken.add(other.id);
+        }
+        Section<T> section = new Section<>(id, type, flat);
+        for (String name : flat ? section.members : Set.of(id)) {
+            if (taken.contains(name)) throw new IllegalArgumentException("The member " + name + " of " + section + " is taken");
+        }
+        SECTIONS.put(id, section);
+        return section;
+    }
+
+    /** Takes [section] out again, for tests: sections a module adds stay for the whole game. */
+    static synchronized void removeSection(Section<?> section) {
+        SECTIONS.remove(section.id, section);
+    }
+
+    private static synchronized List<Section<?>> sections() {
+        return List.copyOf(SECTIONS.values());
+    }
+
+    private static final Pattern SECTION_ID = Pattern.compile("[a-z0-9_]+");
+
     /** Same name as {@code ParticleFilter.LOGGER}; kept here so the config code runs without the game (unit tests). */
     private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    /** The members {@link Data} reads and writes. */
+    private static final Set<String> DATA_MEMBERS = JsonMembers.of(Data.class);
+    /** Members older versions wrote that are read no more, and dropped: a Diagnostic page's scan length (1.3.0 builds). */
+    private static final Set<String> RETIRED_MEMBERS = Set.of("diagnosticSeconds");
+    /**
+     * The order 1.3.0 wrote its members in, kept so a file looks as it did; members it didn't have follow. The scan
+     * settings, now Particle Filter's section, are among them.
+     */
+    private static final List<String> MEMBER_ORDER_130 = List.of("hiddenParticles", "zones", "mode", "disabledParticles",
+        "scanSeconds", "sourceDistance", "mergePercent", "scanRadius", "maxZones", "zoneOptionsOpen", "walkInMenu",
+        "zoneTracers", "window");
     private static Path file;
 
     private static Data data = new Data();
@@ -322,17 +427,40 @@ public final class PfConfig {
         return copy;
     }
 
-    /** The settings in [json], with defaults filled in and values put in range; null for an empty file. */
+    /**
+     * The settings in [json], with defaults filled in and values put in range; null for an empty file. Members it
+     * doesn't read are kept to be written back, and every section added so far reads its own.
+     */
     static Data parse(String json) {
-        Data parsed = GSON.fromJson(json, Data.class);
-        if (parsed != null) parsed.normalize();
+        JsonElement root = JsonParser.parseString(json);
+        if (root.isJsonNull()) return null;
+        if (!root.isJsonObject()) throw new JsonSyntaxException("Not a JSON object: " + root);
+        JsonObject object = root.getAsJsonObject();
+        Data parsed = GSON.fromJson(object, Data.class);
+        Set<String> known = new HashSet<>(DATA_MEMBERS);
+        known.addAll(RETIRED_MEMBERS);
+        parsed.unknown = JsonMembers.unknown(object, known);
+        parsed.sections = new LinkedHashMap<>();
+        if (object.get("zones") instanceof JsonArray zones && parsed.zones != null) {
+            for (int i = 0; i < zones.size() && i < parsed.zones.size(); i++) {
+                Zone zone = parsed.zones.get(i);
+                if (zone != null && zones.get(i).isJsonObject()) zone.unknown = JsonMembers.unknown(zones.get(i).getAsJsonObject(), Zone.MEMBERS);
+            }
+        }
+        parsed.normalize();
+        for (Section<?> section : sections()) parsed.section(section);
         return parsed;
     }
 
     /** [data] as saved; kinds with nothing listed are dropped from it first. */
     static String toJson(Data data) {
         data.dropEmptyKinds();
-        return GSON.toJson(data);
+        JsonObject tree = GSON.toJsonTree(data).getAsJsonObject();
+        JsonArray zones = tree.getAsJsonArray("zones");
+        for (int i = 0; i < data.zones.size(); i++) JsonMembers.addMissing(zones.get(i).getAsJsonObject(), data.zones.get(i).unknown);
+        data.sections.forEach((section, claimed) -> section.write(tree, claimed));
+        JsonMembers.addMissing(tree, data.unknown);
+        return GSON.toJson(JsonMembers.ordered(tree, MEMBER_ORDER_130));
     }
 
     /**
@@ -461,59 +589,6 @@ public final class PfConfig {
         changed();
     }
 
-    // ---- scanning ----
-
-    public static int scanSeconds() {
-        return data.scanSeconds;
-    }
-
-    public static void setScanSeconds(int seconds) {
-        data.scanSeconds = clampScanSeconds(seconds);
-        save();
-    }
-
-    private static int clampScanSeconds(int seconds) {
-        return Math.max(MIN_SCAN_SECONDS, Math.min(MAX_SCAN_SECONDS, seconds));
-    }
-
-    /** How far from what you look at a scan on the Scan page records, in blocks. */
-    public static int scanRadius() {
-        return data.scanRadius;
-    }
-
-    public static void setScanRadius(int blocks) {
-        data.scanRadius = clampScanRadius(blocks);
-        save();
-    }
-
-    private static int clampScanRadius(int blocks) {
-        return Math.max(MIN_SCAN_RADIUS, Math.min(MAX_SCAN_RADIUS, blocks));
-    }
-
-    /** Most zones Here makes for one particle. */
-    public static int maxZones() {
-        return data.maxZones;
-    }
-
-    public static void setMaxZones(int zones) {
-        data.maxZones = clampMaxZones(zones);
-        save();
-    }
-
-    private static int clampMaxZones(int zones) {
-        return Math.max(MIN_MAX_ZONES, Math.min(MAX_MAX_ZONES, zones));
-    }
-
-    /** Whether the Scan page shows its Zone options. */
-    public static boolean zoneOptionsOpen() {
-        return data.zoneOptionsOpen;
-    }
-
-    public static void setZoneOptionsOpen(boolean open) {
-        data.zoneOptionsOpen = open;
-        save();
-    }
-
     // ---- settings from the mod list's Config screen ----
 
     /** Walking with the movement keys while a Particle Filter screen is open. */
@@ -548,34 +623,6 @@ public final class PfConfig {
         if (java.util.Objects.equals(window, data.window)) return;
         data.window = window;
         save();
-    }
-
-    /** Spots where a particle appeared at most this many blocks apart are one source (Scan page, Here). */
-    public static int sourceDistance() {
-        return data.sourceDistance;
-    }
-
-    public static void setSourceDistance(int blocks) {
-        data.sourceDistance = clampSourceDistance(blocks);
-        save();
-    }
-
-    private static int clampSourceDistance(int blocks) {
-        return Math.max(MIN_SOURCE_DISTANCE, Math.min(MAX_SOURCE_DISTANCE, blocks));
-    }
-
-    /** Zones fitted by a scan merge when at least this percent of the smaller one overlaps the other. */
-    public static int mergePercent() {
-        return data.mergePercent;
-    }
-
-    public static void setMergePercent(int percent) {
-        data.mergePercent = clampMergePercent(percent);
-        save();
-    }
-
-    private static int clampMergePercent(int percent) {
-        return Math.max(MIN_MERGE_PERCENT, Math.min(MAX_MERGE_PERCENT, percent));
     }
 
     // ---- entry lists: hide adds or switches on, remove deletes, setOn moves between the on and off lists ----

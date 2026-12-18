@@ -120,8 +120,8 @@ public final class ParticleScan {
         previousZoneId = null;
         Zone existing = zonesAtTarget().stream().findFirst().orElse(null);
         hereZoneId = existing == null ? null : existing.id;
-        durationTicks = ticksLeft = PfConfig.scanSeconds() * 20;
-        radius = PfConfig.scanRadius();
+        durationTicks = ticksLeft = ScanSettings.scanSeconds() * 20;
+        radius = ScanSettings.scanRadius();
         recorder.start(at, radius);
         generation++;
     }
@@ -301,7 +301,7 @@ public final class ParticleScan {
     /** Changes how far apart spots may be and still count as one source, and regroups the latest scan's zones. */
     public static void setSourceDistance(int blocks) {
         PfConfig.batch(() -> {
-            PfConfig.setSourceDistance(blocks);
+            ScanSettings.setSourceDistance(blocks);
             FittedZones.settingsChanged();
         });
     }
@@ -309,7 +309,7 @@ public final class ParticleScan {
     /** Changes how many zones Here makes per particle at most, and regroups the latest scan's zones. */
     public static void setMaxZones(int zones) {
         PfConfig.batch(() -> {
-            PfConfig.setMaxZones(zones);
+            ScanSettings.setMaxZones(zones);
             FittedZones.settingsChanged();
         });
     }
@@ -317,7 +317,7 @@ public final class ParticleScan {
     /** Changes how much zones must overlap to merge, and regroups the latest scan's zones. */
     public static void setMergePercent(int percent) {
         PfConfig.batch(() -> {
-            PfConfig.setMergePercent(percent);
+            ScanSettings.setMergePercent(percent);
             FittedZones.settingsChanged();
         });
     }
@@ -328,7 +328,7 @@ public final class ParticleScan {
      */
     public static void previewMergePercent(int percent) {
         PfConfig.unsaved(() -> {
-            PfConfig.setMergePercent(percent);
+            ScanSettings.setMergePercent(percent);
             FittedZones.settingsChanged();
         });
     }

@@ -2,6 +2,7 @@ package pftest;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import particlefilter.scan.ScanSettings;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
@@ -199,7 +200,7 @@ final class HereTests {
         // ---- more sources than Here makes zones for
 
         test("Here doesn't call a particle hidden because of a zone far from it", () -> {
-            Game.run(() -> PfConfig.setMaxZones(1));
+            Game.run(() -> ScanSettings.setMaxZones(1));
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here(MINECRAFT));
@@ -212,7 +213,7 @@ final class HereTests {
         });
 
         test("a partly on folder with nothing left to cover switches off", () -> {
-            Game.run(() -> PfConfig.setMaxZones(1));
+            Game.run(() -> ScanSettings.setMaxZones(1));
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here(MINECRAFT));

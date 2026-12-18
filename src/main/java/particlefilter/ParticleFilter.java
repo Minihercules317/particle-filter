@@ -34,6 +34,7 @@ import particlefilter.gui.page.ZonesPage;
 import particlefilter.render.MenuState;
 import particlefilter.render.ZoneRenderer;
 import particlefilter.scan.ParticleScan;
+import particlefilter.scan.ScanSettings;
 import particlefilter.world.GameWorld;
 import particlefilter.world.WorldKey;
 
@@ -82,6 +83,7 @@ public final class ParticleFilter {
         SpawnObservers.add(ParticleScan.observer());
         PfScreen.registerMenuState();
         PfConfig.setTagSource(FilterRules::tags);
+        ScanSettings.register();
         PfConfig.load(configDir.resolve("particlefilter.json"));
 
         // All unbound by default.

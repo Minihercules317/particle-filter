@@ -1,5 +1,6 @@
 package particlefilter.config;
 
+import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import particlefilter.api.FilterKind;
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -43,6 +45,11 @@ public final class Zone {
 
     /** Version 1.0.0 stored zones as a cube around (x, y, z); converted on load. */
     Integer radius;
+    /** Members of the zone in the file this version doesn't read, written back as they were. */
+    transient JsonObject unknown;
+
+    /** The members a zone reads and writes. */
+    static final Set<String> MEMBERS = JsonMembers.of(Zone.class);
 
     public int minX() {
         return x - width / 2;
