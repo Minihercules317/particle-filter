@@ -2,10 +2,12 @@ package pftest;
 
 import filtercore.api.MenuPage;
 import filtercore.api.ModuleRegistries;
+import filtercore.api.SettingSwitch;
 import filtercore.config.PfConfig;
 import filtercore.gui.GuideScreen;
 import filtercore.gui.ParticleFilterScreen;
 import filtercore.gui.SettingsScreen;
+import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ZonesPage;
 import filtercore.gui.widget.Slider;
 import filtercore.gui.widget.TextField;
@@ -49,6 +51,18 @@ final class MenuTests {
     }
 
     static void register() {
+        // ---- order: the core and Particle Filter each add their own, in no fixed order on Forge
+
+        test("pages, settings and guide sections are in their order whichever mod added them first", () -> {
+            Check.equal("the pages", List.of(ScanPage.ID, HiddenPage.ID, ZonesPage.ID),
+                Game.get(() -> ModuleRegistries.PAGES.all().stream().map(MenuPage::id).toList()));
+            Check.equal("the settings", List.of("filtercore.settings.walk", "filtercore.settings.tracers"),
+                Game.get(() -> ModuleRegistries.SETTINGS.all().stream().map(SettingSwitch::key).toList()));
+            Check.equal("the guide's sections", List.of("particlefilter.guide.scan", "particlefilter.guide.hide",
+                "filtercore.guide.hidden", "filtercore.guide.zones", "filtercore.guide.rules", "particlefilter.guide.keys"),
+                Game.get(ModuleRegistries.GUIDE::all));
+        });
+
         // ---- numbers
 
         test("two digits can be typed into Zone options", () -> {

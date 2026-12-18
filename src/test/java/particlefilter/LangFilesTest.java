@@ -26,13 +26,14 @@ class LangFilesTest {
 
     @Test
     void eachModsKeysUseItsOwnPrefix() throws Exception {
+        // Keybind names keep their old ids in both mods, so binds saved in options.txt still apply. The core holds the
+        // category, shared by both mods' keys, since it is always installed.
         for (String key : lang("filtercore").keySet()) {
-            assertTrue(key.startsWith("filtercore."), key);
+            assertTrue(key.startsWith("filtercore.") || key.startsWith("key.particlefilter.")
+                || key.equals("key.categories.particlefilter"), key);
         }
         for (String key : lang("particlefilter").keySet()) {
-            // Keybind names keep their old ids, so binds saved in options.txt still apply.
-            assertTrue(key.startsWith("particlefilter.") || key.startsWith("key.particlefilter.")
-                || key.equals("key.categories.particlefilter"), key);
+            assertTrue(key.startsWith("particlefilter.") || key.startsWith("key.particlefilter."), key);
         }
     }
 

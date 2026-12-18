@@ -20,6 +20,28 @@ class RegistryTest {
     }
 
     @Test
+    void lowerOrdersComeFirstWhateverTheyWereAddedIn() {
+        // Mods register in no fixed order (Forge builds them in parallel), so the core's pages sit at an order of
+        // their own and a module's Scan page still comes first.
+        Registry<String> registry = new Registry<>();
+        registry.add(100, "hidden");
+        registry.add(100, "zones");
+        registry.add(200, "keys");
+        registry.add("scan");
+        registry.add(-100, "world");
+        assertEquals(List.of("world", "scan", "hidden", "zones", "keys"), registry.all());
+    }
+
+    @Test
+    void entriesWithTheSameOrderKeepTheOrderTheyWereAddedIn() {
+        Registry<String> registry = new Registry<>();
+        registry.add(5, "b");
+        registry.add(5, "a");
+        registry.add(5, "c");
+        assertEquals(List.of("b", "a", "c"), registry.all());
+    }
+
+    @Test
     void aRemovedEntryIsGone() {
         Registry<String> registry = new Registry<>();
         registry.add("kept");

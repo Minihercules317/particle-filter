@@ -1,6 +1,7 @@
 package particlefilter.loader;
 
 //? if neoforge {
+import filtercore.FilterCore;
 import filtercore.api.ModuleRegistries;
 import filtercore.gui.ModNames;
 import filtercore.render.ZoneRenderer;
@@ -24,14 +25,15 @@ public final class NeoForgeEntry {
 
     public NeoForgeEntry(IEventBus modBus, ModContainer container) {
         ModNames.install(namespace -> ModList.get().getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()));
-        ParticleFilter.init(FMLPaths.CONFIGDIR.get());
+        FilterCore.init(FMLPaths.CONFIGDIR.get());
+        ParticleFilter.init();
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> ModuleRegistries.KEYS.all().forEach(event::register));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ModuleRegistries.tick());
         NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> ModuleRegistries.registerCommands(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, event -> {
             if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) ZoneRenderer.render(event.getPoseStack(), event.getCamera());
         });
-        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> ParticleFilter.configScreen(parent));
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> FilterCore.configScreen(parent));
     }
 }
 //?}

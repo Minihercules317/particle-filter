@@ -149,8 +149,18 @@ These come from the tools' sources, read on 2026-12-18. Items marked unconfirmed
 - The tree has one active version. A branch without it (`render` while `1.20.1-forge` is active) stays inactive.
 - `stonecutter parameters {}` applies to every node of every branch.
 - A build script reaches the same version in another branch with `sc.node.sibling("core")`.
-- Unconfirmed: whether `stonecutter.properties.toml` is read per branch. It loads from the controller's folder, so
-  it is probably shared, which means per-mod versions need branch-prefixed keys.
+- Confirmed on 2026-12-18 (step 3), in the 0.9.8 source (commit `73632f32`) and a scratch build with 0.9.8:
+  - A tree may have only named branches and no root versions: `create(rootProject) { branch("core") { version(…) };
+    branch("particle") { version(…) } }`. Inside a branch call the branch's own `version`; a helper function defined
+    outside the branch lambda binds to the tree's and leaves the branch empty ("Branch 'core' has no registered nodes").
+  - A node's build script is looked up from its branch folder (`<branch>/<script>`), so both branches share the root's
+    `build.<loader>.gradle.kts` with `.buildscript("../build.<loader>.gradle.kts")`. A script tells the branches apart
+    with `sc.node.branch.id`.
+  - `stonecutter.properties.toml` at the root is shared by every node. Each node is tagged with its branch id and its
+    project name, so a `[core]` or `[particle]` table applies only to that branch's nodes; other nodes see it with the
+    prefix (`core.mod.version` in Particle Filter's nodes). The most specific value wins.
+  - `sc.node.sibling("core")` gives the core's node of the same version.
+  - "Set active project to …" and "Reset active project" rewrite the `//?` comments in every branch's `src/`.
 - Sources: [TreeBuilderImpl](https://codeberg.org/stonecutter/stonecutter/src/commit/73632f3266a1e81683dedb4a52168ec53c583442/stonecutter/src/main/kotlin/dev/kikugie/stonecutter/settings/tree/TreeBuilderImpl.kt)
   and the [project model docs](https://codeberg.org/stonecutter/docs/src/commit/b7c0f09642e7b2bb4662f1c81835da01c85caddc/docs/docs/wiki/v2/reference/gradle-api/project-model.md).
 

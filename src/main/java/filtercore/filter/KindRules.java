@@ -124,17 +124,27 @@ public final class KindRules {
      * {@link #rebuildAll}. Asking again for the same kind gives the same rules.
      */
     public static KindRules of(FilterKind kind) {
-        KindRules rules = KINDS.computeIfAbsent(kind.id(), id -> {
-            KindRules created = new KindRules(kind);
-            created.rebuild(tags);
-            return created;
-        });
+        KindRules rules = KINDS.get(kind.id());
+        if (rules == null) rules = create(kind);
         if (!rules.kind.equals(kind)) throw new IllegalArgumentException("Two kinds with the id " + kind.id() + ": " + rules.kind + ", " + kind);
         return rules;
     }
 
+    /**
+     * Holds the same lock as {@link #rebuildAll}. Forge builds mods in parallel, so a module can make its kind's rules
+     * while the core loads the config: compiled before the load's rebuild, they are rebuilt by it; after, they see the
+     * loaded config.
+     */
+    private static synchronized KindRules create(FilterKind kind) {
+        return KINDS.computeIfAbsent(kind.id(), id -> {
+            KindRules created = new KindRules(kind);
+            created.rebuild(tags);
+            return created;
+        });
+    }
+
     /** Recompiles every kind's rules, leaving out what the current {@link FilterMode} switches off. */
-    public static void rebuildAll() {
+    public static synchronized void rebuildAll() {
         TagCheck fresh = new GameTags();
         tags = fresh;
         for (KindRules rules : KINDS.values()) rules.rebuild(fresh);

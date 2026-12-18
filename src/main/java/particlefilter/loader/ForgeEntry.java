@@ -2,6 +2,7 @@ package particlefilter.loader;
 
 //? if forge {
 /*import net.minecraftforge.api.distmarker.Dist;
+import filtercore.FilterCore;
 import filtercore.api.ModuleRegistries;
 import filtercore.gui.ModNames;
 import filtercore.render.ZoneRenderer;
@@ -37,7 +38,8 @@ public final class ForgeEntry {
     private static final class Client {
         static void init(IEventBus modBus) {
             ModNames.install(namespace -> ModList.get().getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()));
-            ParticleFilter.init(FMLPaths.CONFIGDIR.get());
+            FilterCore.init(FMLPaths.CONFIGDIR.get());
+            ParticleFilter.init();
             modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent.class,
                 event -> ModuleRegistries.KEYS.all().forEach(event::register));
             MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, event -> {
@@ -49,7 +51,7 @@ public final class ForgeEntry {
                 if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) ZoneRenderer.render(event.getPoseStack(), event.getCamera());
             });
             ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> ParticleFilter.configScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> FilterCore.configScreen(parent)));
         }
     }
 }

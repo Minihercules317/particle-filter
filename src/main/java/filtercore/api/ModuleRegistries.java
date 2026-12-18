@@ -8,12 +8,23 @@ import java.util.function.Consumer;
 
 /**
  * What filter modules add to the shared parts: keybinds, work done every client tick, client commands, menu pages,
- * settings switches, guide sections and the kinds of entries the menu lists. Each list keeps the order things were
- * added in. The loader reads them when the game asks (keys, commands, ticks), the menu each time it opens.
+ * settings switches, guide sections and the kinds of entries the menu lists. Each list is sorted by the order given
+ * when adding ({@link Registry}). The loader reads them when the game asks (keys, commands, ticks), the menu each time
+ * it opens.
+ *
+ * Mods register in no fixed order, so the core puts its own entries at fixed orders: its pages, settings switches and
+ * guide sections at {@link #CORE}, its tick work at {@link #FIRST} (the world update, before any module's) and
+ * {@link #CORE} (saving, commands' screens, its keys). A module's entries go before the core's with a lower order (the
+ * default, 0: Particle Filter's Scan page comes first) or after them with a higher one.
  */
 public final class ModuleRegistries {
 
-    /** Keybinds, shown in Controls in this order. */
+    /** The order of the core's own tick work that runs before every module's: the world update. */
+    public static final int FIRST = -100;
+    /** The order of the core's own entries: Hidden and Zones pages, settings switches, guide sections, later tick work. */
+    public static final int CORE = 100;
+
+    /** Keybinds. Controls lists them by name within their category, whatever the order. */
     public static final Registry<KeyMapping> KEYS = new Registry<>();
     /** Run at the end of every client tick, in this order. */
     public static final Registry<Runnable> TICK = new Registry<>();

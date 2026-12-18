@@ -1,4 +1,9 @@
 {
+  "key.categories.particlefilter": "Particle Filter",
+  "key.particlefilter.open_menu": "Open Particle Filter",
+  "key.particlefilter.toggle_outlines": "Always Show Zone Outlines",
+  "key.particlefilter.cycle_mode": "Cycle Active Rules",
+  "key.particlefilter.show_all": "Hold to Show All Particles",
   "filtercore.title": "Particle Filter",
   "filtercore.close": "Close",
   "filtercore.settings.title": "Particle Filter settings",
