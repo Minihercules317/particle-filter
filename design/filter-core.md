@@ -127,6 +127,44 @@ registries, 3.2 `660d6fb` the core's own mixin config, 3.3 `ad40b25` core tests 
 - Profiler page + Here. Re-run the bench (`runBench -Ponly=check,mixed`) and the world-copy test.
 - Re-check Create/Flywheel/Mekanism versions first. Fix in the core whatever doesn't fit, before freezing the API.
 
+Under way since 2026-12-18:
+- Versions re-checked (2026-12-18): Create 6.0.10 is still the newest release (6.0.11 exists only as CI builds on
+  Maven, without a slim jar); Mekanism 10.7.19.85 and Registrate +67 are the newest; Ponder 1.0.92 and Flywheel 1.0.7
+  are on Maven but only Create 6.0.11 asks for them. Sodium 0.8.15 (needs NeoForge 21.1.262 and Iris 1.8.13+) and
+  NeoForge 21.1.268 are newer, but the owner's ATM10 To the Sky runs NeoForge 21.1.250, Sodium 0.6.13 and Iris 1.8.12,
+  which the build keeps, so the bench matches the pack. Create's addon guide moved to
+  `wiki.createmod.net/developers/depend-on-create/neoforge-1.21.1` and still gives the pinned versions.
+- 4.1 `fe1b16b`: branch `render` (1.21.1-neoforge only) with the proof of concept's mod and bench as they were
+  (from the private repo at `6fe5c15`); the shared NeoForge script tells the branches apart (`isRender`), run folders
+  `run/render-1.21.1-neoforge[-bench]`. The mod compiles against Flywheel's API only; dev runs and the bench load
+  Create, the bench also Mekanism. `runBench -Ponly=check` 17 of 17 with the core loaded.
+- 4.2 `fe7c7be`: kinds `block_entity` and `entity` (no source part), listed by the menu; rules from the saved config,
+  resolved against the registries (`filtercore.filter.ResolvedRules`, new in the core) whenever the core's snapshot
+  changes. The bench and `/renderfilter` keep in-memory test rules that replace the saved ones until
+  `/renderfilter saved` (`RenderFilter.useSavedRules`), so they never write to the config. Bench check 25 of 25 (8 new:
+  a saved zone hides wheels on both paths, Active rules, delete), mixed 132 of 132.
+
+Decisions taken in step 4, open to the owner:
+- No bare `*` entry for players yet. The core's grammar refuses it ("would hide everything of the kind", pinned by
+  `EntryPatternTest`), and hiding every entity everywhere would hide mobs. The test rules still take `*`. Allowing it
+  for render kinds, at least in zones (the A/B "hide everything within 64 blocks" saved a large share of the frame in the owner's base),
+  is the owner's call.
+- No Hidden page box for the render kinds yet: four buttons beside the box may not fit at 500 px. Their entries come
+  from the profiler page (next).
+- The render kinds are named "Block entities" and "Entities" in the menu; a block entity type reads as the block with
+  the same id ("Water Wheel"), an entity type by its game name.
+- The findings (`FINDINGS.md`, `FINDINGS-2.md`) haven't moved in yet. They describe the owner's base and cite raw
+  files that stay private (`results/`), so they need a read-through before going public with the code.
+
+Next in step 4:
+- 4.3 a Render page: profile for some seconds (`RenderProfiler`), list types by cost, each with Everywhere and Here
+  switches; Here fits zones around the hidden objects' positions. Needs `ZoneFit`, `Regroup`, `FittedZones` and
+  `ResultTree` (particle side today: they read `ParticleKey`, `ParticlePattern`, `ScanSettings`) made kind-generic
+  and moved to the core. Guide sections for it. Pixel compare of the particle pages before and after the move.
+- 4.4 re-run `runBench -Ponly=check,mixed,mixedperf`, with and without shaders, and the world-copy test (the
+  driver stays in the private repo; it has to build against this jar).
+- 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there.
+
 **5. Release tooling, then release Particle Filter on the core** (Render Filter's own release is a later decision):
 - Per-mod versions, changelogs and tags (`filtercore-v1.0.0`, `particlefilter-v…`).
 - `release.yml` and `publish-curseforge.sh` handle several CurseForge projects and declare the core relation.

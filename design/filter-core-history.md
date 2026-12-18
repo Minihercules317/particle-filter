@@ -142,3 +142,16 @@ detail. `design/HANDOFF.md` has the summary; read this only when a step's detail
   rejected mod's config. So it was rerun as a player would have it: the reobfuscated jar alone in
   `run/1.20.1-forge/mods/`, no configs on the command line. That shows the same error screen text as NeoForge.
   `mods.toml` needed no change.
+
+## Step 4: Render Filter as a module (2026-12-18, under way)
+- Versions looked up from the publishers' Maven metadata, the Modrinth API and GitHub releases: no change taken
+  (details in `design/filter-core.md`, step 4).
+- `fe1b16b` 4.1: the proof of concept moved in unchanged as branch `render`; its metadata became templates (`mods.toml`,
+  mixin config, `pack.mcmeta`), requiring `filtercore` (AFTER) and Flywheel `[1.0.0,2.0.0)`. `runBench -Ponly=check`
+  17 of 17 with the core loaded beside it.
+- `fe7c7be` 4.2: test first `ResolvedRulesTest` (5 tests, both versions), then `ResolvedRules` and
+  `KindRules.Snapshot.resolve`; `KindRules.snapshot()` public. Render Filter compiles its `RenderRules` on its first
+  tick and whenever either kind's snapshot object changes. `FlywheelHook.refresh` looks through every loaded chunk
+  within render distance (+1) of the camera, not only the zones' chunks. Bench: 8 new saved-rules checks; check 25 of
+  25, mixed 132 of 132 (the proof of concept's 146 were these plus the 14 wheel checks; only tick counts differ).
+  Unit tests 210 core + 70 Particle Filter per version; runClientTest 30 of 30 on both.

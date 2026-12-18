@@ -1,6 +1,6 @@
 # Filter Core: handoff
 
-Written by Claude (Claude Code), 2026-12-18 (updated the same day after step 3). Read the repo's `CLAUDE.md` first, then `design/filter-core.md` (the
+Written by Claude (Claude Code), 2026-12-18 (updated the same day after step 3, and again after steps 4.1–4.2). Read the repo's `CLAUDE.md` first, then `design/filter-core.md` (the
 design, the order of work and the build/release facts), then this.
 
 ## Goal
@@ -48,9 +48,24 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 - Missing-core check, 2026-12-18 (Claude): Particle Filter without Filter Core refuses to start on both loaders,
   with the loader's error screen "Mod particlefilter requires filtercore 1.0.0 or above / Currently, filtercore is not
   installed". No `mods.toml` change needed. How it was run: `design/filter-core-history.md`.
+- Step 4 so far (2026-12-18): versions re-checked, nothing changed (they match the owner's pack); `fe1b16b` 4.1 branch
+  `render` with the proof of concept moved in; `fe7c7be` 4.2 the render kinds on the core's saved rules
+  (`ResolvedRules`), with the bench's test rules kept apart from the config. Verified at `fe7c7be`: bench check 25 of
+  25 and mixed 132 of 132, unit tests 210 core + 70 Particle Filter per version, runClientTest 30 of 30 on both.
+  Details and the decisions taken: `design/filter-core.md`, step 4.
 - Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
+- Allow a bare `*` entry for the render kinds ("every block entity / entity"), in zones at least? Today refused by the
+  core's grammar; hiding every entity everywhere would hide mobs.
+- The Render page (4.3): a list of types by measured cost with Everywhere and Here switches, like the Scan page. Any
+  other shape wanted?
+- The findings move into this public repo with the code (as the design says) after a read-through, or stay private?
+- ATM10SKY: the 1.3.0 release jar `particlefilter-neoforge-1.3.0+1.21.1.jar` came back into the mods folder 16 s after
+  `mc-deploy` installed the dev jars (17:29:14 → 17:29:30), most likely the CurseForge app restoring the mod it
+  manages. The owner's check still ran the dev jar (the log shows `KeyboardInputMixin` only from
+  `filtercore.mixins.json`; 1.3.0's own config also has it), but with both in the folder a later launch may pick
+  either. Fix in the CurseForge app (disable or remove Particle Filter in the instance), and maybe teach `mc-deploy`.
 - Push `feature/filter-core` (repo is public)? Not yet: the owner said on 2026-12-18, when starting step 3, "Branch is
   unpushed: the repo is public; ask me before pushing." Asked when step 3's code was done (2026-12-18).
 
@@ -58,8 +73,8 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
-1. Step 4, Render Filter as a module (`design/filter-core.md`): a third branch, 1.21.1-neoforge only. Re-check the
-   Create/Flywheel/Mekanism versions first, and read the private repo's own HANDOFF (`~/Work/render-filter`).
+1. Step 4.3, the Render page with Here (plan in `design/filter-core.md`, "Next in step 4"); waits on the owner's
+   answers above for its shape. Then 4.4 (bench perf and shader runs, world-copy test) and 4.5 (freeze the API).
 2. Step 5, release tooling per mod; until then don't tag a release from this branch.
 
 ## Gotchas
@@ -75,6 +90,13 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
   return a remover. Tests that set a world must reset it with `WorldKey.set(null, null, null)`.
 - Unit tests get no `FilterRules` rebuild unless they register `PfConfig.onRulesChanged(FilterRules::rebuild)`
   themselves.
+- Render Filter (branch `render`) exists only for 1.21.1-neoforge; its run folders are `run/render-1.21.1-neoforge`
+  and `run/render-1.21.1-neoforge-bench` because Particle Filter's 1.21.1 build already uses `run/1.21.1-neoforge`.
+- Render Filter's bench and `/renderfilter` commands set test rules (in memory) that replace the saved ones; any
+  setter switches to them, `RenderFilter.useSavedRules()` / `/renderfilter saved` goes back. At start it uses the
+  saved rules. `AutoTest` snapshots and restores which rules were in use.
+- `RenderRules.inZone` answers for test zones even while the test rules are off or list no types (the bench counts
+  wheels by it), but saved zones count only when they hide something of a render kind (`ResolvedRules` drops the rest).
 - Gradle paths name the branch since step 3.4: `:particle:1.21.1-neoforge:runClientTest`, `:core:1.20.1-forge:test`.
   Only Particle Filter's builds have runs. The root `versions/` folder is a leftover of the one-jar build (ignored
   build output, safe to delete); each branch has its own `versions/` now.
