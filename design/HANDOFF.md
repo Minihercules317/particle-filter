@@ -54,13 +54,36 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   `runClientTest` 27 of 27 on both, and a pixel compare of nine scenes (each page and its badges, the last page
   reopened, a hovered and a clicked sidebar button, a running scan's badge, the guide, the settings): no opaque pixel
   changed and no pixel differs by more than 1 level on either version (see "How to verify" for why not 0).
+- `62b3394` step 2.1: `api/FilterKind` (id, `sourcePart`, `classNames`) and `filter/EntryPattern`, the entry grammar for
+  any kind (`id`/`source` instead of `particle`/`block`; `EntryPattern.TagCheck`; `idOf`/`sourceOf` split keys;
+  `everythingFrom(source)` makes `*@source`). `ParticlePattern` is now the particle facade: `KIND`, `parse`, `covers`,
+  `entryMatches`, and `blockEntry`/`typedEntry`/`enterEntry` (moved out of `PfConfig`). 5 new tests in
+  `EntryPatternTest` (a kind with no source part or class names); `ParticlePatternTest` now holds the moved
+  block/Enter tests.
+- `7e0f6ff` step 2.2: entries per kind. `config/Entries` (one kind's `on`/`off`); `Zone.on(kind)`, `off(kind)`,
+  `set(kind, on, off)`; `Zone.particles`/`disabledParticles` are package-private now. Every `PfConfig` entry method takes
+  a `FilterKind` (`hiddenEverywhere(kind)`, `disabledEverywhere(kind)`, `setHiddenInZone(zone, kind, entry, hidden)`...),
+  and grouping (`hide` dropping covered entries) uses that kind's grammar. Saved layout: the particle kind stays in
+  1.3.0's fields; other kinds under top-level `everywhere` and a zone's `entries`, `{"<kind>": {"on": [], "off": []}}`,
+  dropped while empty (in `toJson`); kinds no mod adds are kept. Test first: `PfConfigTest.FILE_130`, a full 1.3.0
+  file, is saved again byte for byte (checked against the code before the change too, so the golden text is what
+  1.3.0 writes). 11 new tests (`ZoneTest`, `PfConfigTest`, `PfConfigFileTest`).
+- `2967a11` step 2.3: `filter/KindRules`: per-kind `Rules`/`ZoneBox`/`Snapshot` (moved from `FilterRules`), one
+  volatile snapshot per kind; `KindRules.of(kind)` gives the same instance per kind id and compiles it at once;
+  `rebuildAll()` makes one fresh `GameTags` (now its own class) for every kind; Show All and `tags()` are shared.
+  `FilterRules` keeps its static API for the particle kind. `ParticleFilter.init` wires `KindRules::rebuildAll` and makes
+  the particle kind's rules there (not on first use, which can be on a particle-spawning thread). 6 new tests in
+  `KindRulesTest`.
+- Verified at `2967a11`: 251 unit tests on both versions (22 new in step 2), `runClientTest` 27 of 27 on both. No pixel
+  compare: no layout changed (the menu shows the particle kind exactly as before).
 - Verified at `100c6ef`: 217 unit tests on both versions, in-game `runClientTest` 26 of 26 on both versions (27 with
   the temporary pixel test), and a pixel compare: nine scenes (Scan row hovered and not, Hidden-page zone heading,
   Zones row, zone editor with and without lines to zones, outlines with no menu), identical before and after on both
   versions. The pixel test was temporary and isn't committed; how it was set up is under "How to verify".
 
 ## Open questions for the owner
-- Push `feature/filter-core` (repo is public)? The owner answered "not yet" on 2026-12-18 (after step 1.5). Don't
+- Push `feature/filter-core` (repo is public)? The owner answered "not yet" on 2026-12-18 (after step 1.5) and said again
+  to ask first when starting step 2. Don't
   push until they say so; ask again at a natural milestone.
 
 ## In progress
@@ -68,12 +91,23 @@ Nothing. The working tree is clean, apart from the old untracked `benchmarks/` l
 
 ## Next steps
 Step 1 (cut the package edges) is done.
-1. Step 2 in `design/filter-core.md`: make the data kind-aware, still one jar, with particles the only kind. Start
-   with `FilterKind` + `EntryPattern` + per-kind compiled rules (`FilterRules` becomes the particle kind's facade),
-   then `Zone` entries per kind, test first that a 1.3.0 file loads the same and saves its particle entries readably.
-2. Then steps 3–5.
+Step 2's first two bullets (kinds, patterns, per-kind rules, per-kind zone entries) are done.
+1. Next in step 2: config sections with unknown members kept. Tests first: a 1.2.0 and a 1.3.0 file read the same (the
+   1.3.0 golden test exists: `PfConfigTest.FILE_130`), and an unknown top-level member survives a load and a save
+   (today Gson drops it: `PfConfigTest.unknownFieldsAreIgnored` describes that and will change). Unknown kinds are
+   already kept.
+2. Then: packages renamed into `filtercore.*` and `particlefilter.*` (`filtercore.api` the only package a module
+   imports), lang keys split by mod, and the Hidden page and zone editor grouped by kind (pixel compare: identical
+   with one kind). Grouping needs a list of kinds for the menu: `KindRules.of` is the only kind registry so far; add
+   `ModuleRegistries.KINDS` (with a display name key) when the menu needs it.
+3. Then steps 3–5.
 
 ## Gotchas
+- `Zone.on(kind)` / `PfConfig.Data.on(kind)` for a kind with no entries yet adds an empty `Entries` in memory; `toJson`
+  drops empty kinds before writing. The particle kind is matched by id (`Entries.PARTICLE_KIND = "particle"`): its
+  lists are the 1.3.0 fields. A hand-written `"particle"` under `entries`/`everywhere` is merged into them on load.
+- `KindRules` is a static registry: a test's kind stays registered for later tests (harmless; it gets rebuilt too).
+  Two `FilterKind`s with one id but different flags throw.
 - Static listener lists. Tests that add a listener must remove it afterwards: `onChange` and `onRulesChanged`
   return a remover. Tests that set a world must reset it with `WorldKey.set(null, null, null)`.
 - Unit tests get no `FilterRules` rebuild unless they register `PfConfig.onRulesChanged(FilterRules::rebuild)`

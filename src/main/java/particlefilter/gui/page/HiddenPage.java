@@ -153,7 +153,8 @@ public class HiddenPage extends Page {
             rows.add(section(Theme.caps("particlefilter.hidden.section_everywhere", everywhere.size()), !mode.global, pausedTip));
             for (String p : everywhere) {
                 rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.global,
-                    () -> PfConfig.isHiddenEverywhere(ParticlePattern.KIND, p), on -> PfConfig.setEverywhereOn(ParticlePattern.KIND, p, on), () -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, p, false), null));
+                    () -> PfConfig.isHiddenEverywhere(ParticlePattern.KIND, p), on -> PfConfig.setEverywhereOn(ParticlePattern.KIND, p, on),
+                    () -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, p, false), null));
             }
         }
 
@@ -165,8 +166,8 @@ public class HiddenPage extends Page {
             rows.add(zoneSection(zone, here, !mode.zones, pausedTip));
             for (String p : listed(zone.on(ParticlePattern.KIND), zone.off(ParticlePattern.KIND))) {
                 rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.zones,
-                    () -> zone.on(ParticlePattern.KIND).contains(p), on -> PfConfig.setZoneEntryOn(zone, ParticlePattern.KIND, p, on), () -> PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, p, false),
-                    here ? zone : null));
+                    () -> zone.on(ParticlePattern.KIND).contains(p), on -> PfConfig.setZoneEntryOn(zone, ParticlePattern.KIND, p, on),
+                    () -> PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, p, false), here ? zone : null));
             }
         }
         return rows;

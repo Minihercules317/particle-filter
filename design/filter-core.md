@@ -74,8 +74,13 @@ tools' sources rather than guessed.
 6. Registries for keys, tick actions, commands, pages (`Tab` → registry), settings rows, guide sections.
 
 **2. Make the data kind-aware, still one jar, particle as the only kind:**
-- `FilterKind` + `EntryPattern` + per-kind compiled rules. `FilterRules` becomes the particle kind's facade.
-- `Zone` entries per kind. Test first that a 1.3.0 file loads the same and saves its particle entries readably.
+- `FilterKind` + `EntryPattern` + per-kind compiled rules. `FilterRules` becomes the particle kind's facade. Done:
+  2.1 `62b3394` (`api/FilterKind`, `filter/EntryPattern`, `ParticlePattern` as the particle facade), 2.3 `2967a11`
+  (`filter/KindRules`).
+- `Zone` entries per kind. Test first that a 1.3.0 file loads the same and saves its particle entries readably. Done:
+  2.2 `7e0f6ff`. Particle entries stay in 1.3.0's own fields (`hiddenParticles`, a zone's `particles`...), other kinds
+  go under `everywhere` and a zone's `entries` (`kind → {on, off}`), left out while empty; a 1.3.0 file is saved again
+  byte for byte. Step 3's `filtercore.json` can store every kind the same way and read 1.3.0's fields once.
 - Config sections, with unknown members kept (tests: a 1.2.0 and a 1.3.0 file read the same; an unknown member
   survives a load and a save).
 - Packages renamed into `filtercore.*` and `particlefilter.*`, with `filtercore.api` as the only package a module
