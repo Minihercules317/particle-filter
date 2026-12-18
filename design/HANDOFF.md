@@ -90,6 +90,32 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   there). Config file tests that used scan length as "a setting that saves" use the window now.
 - Verified at `78c448c`: 261 unit tests on both versions, `runClientTest` 27 of 27 on both. No pixel compare: no layout
   changed.
+- `344595d` step 2.5: the Hidden page, zone editor and Zones counts grouped by kind. `api/KindMenu` (a kind's name key,
+  entry names, dot colors, and the Hidden page's add box with its buttons and Enter), `ModuleRegistries.KINDS`,
+  `gui/KindGroups` (pure: groups, counts, whether to show kind names). `PfScreen.kindRow` names a kind above its
+  entries, only once more than one kind is added. `gui/ParticleKindMenu` is the particle kind's (`Theme.entryColor`
+  moved there as `color`; `ThemeTest` became `ParticleKindMenuTest`). `PfConfig.zoneEditedByHand(zone)` and
+  `onZoneEditedByHand` replace the zone editor's call to `ParticleScan.stopFitting`. Tests: `KindGroupsTest` (3), a
+  `PfConfigFileTest` for the event. Pixel compare: 11 scenes (the step 1.6 ones plus the zone editor with entries
+  switched on and off, and an empty one; the Hidden page with group, tag, class-name and switched-off entries)
+  identical before and after on both versions. Also screenshotted, not compared: a fake second kind, which shows the
+  kind names and summed counts.
+- `605548b` step 2.6: packages split. `filtercore.*`: api, config, `filter/EntryPattern`, `KindRules`, `GameTags`,
+  world, render, the menu shell, Hidden and Zones pages, zone editor, guide, settings, widgets, `ModNames`,
+  `MenuWalking`, `scan/SpawnRecorder`, `ZoneFit`. `particlefilter.*`: `ParticleFilter`, loader, mixins,
+  `ParticleKey`, `ParticlePattern`, `FilterRules`, `SpawnObservers`, `ParticleScan`, `ScanSettings`, `FittedZones`,
+  `Regroup`, `ResultTree`, `ScanPage`, `RuleNames`, `ParticleKindMenu`. Tests moved with their classes. Core code
+  imports nothing from `particlefilter` (grep `particlefilter\.` in `src/main/java/filtercore`). `SpawnRecorder` and
+  `KindRules.Snapshot`/`compile` are public now; `FilterRulesTest` no longer reads the snapshot's insides.
+- `d836ef9` step 2.7: lang keys split by mod. `assets/filtercore/lang/en_us.json` (87 `filtercore.*` keys) and
+  `assets/particlefilter/lang/en_us.json` (112: `particlefilter.*` and every `key.particlefilter.*` keybind name,
+  kept so `options.txt` binds survive). A key's prefix follows the feature's owner, even where `ParticleFilter`
+  still registers it (Hidden/Zones tabs, both settings, outlines, Show All, the guide's Hidden page, Zones and
+  Active rules sections). Every key kept its text (checked by script), and every key literal in the code names a
+  key. `LangFilesTest` (2) checks the prefixes; `FilterModeTest` reads the core file. Pixel compare against 2.5's
+  shots: identical on both versions, so the game loads both files from the one jar.
+- Verified at `d836ef9`: 267 unit tests on both versions, `runClientTest` 27 of 27 on both (also at `344595d` and
+  `605548b`), `build buildAndCollect` makes both jars (at `605548b`; the Forge refmap still maps both mixins).
 - Verified at `100c6ef`: 217 unit tests on both versions, in-game `runClientTest` 26 of 26 on both versions (27 with
   the temporary pixel test), and a pixel compare: nine scenes (Scan row hovered and not, Hidden-page zone heading,
   Zones row, zone editor with and without lines to zones, outlines with no menu), identical before and after on both
@@ -104,13 +130,18 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
 Nothing. The working tree is clean, apart from the old untracked `benchmarks/` leftovers (not ours, leave them).
 
 ## Next steps
-Step 1 (cut the package edges) is done.
-Step 2's first three bullets (kinds, patterns, per-kind rules, per-kind zone entries, config sections) are done.
-1. Next in step 2: packages renamed into `filtercore.*` and `particlefilter.*` (`filtercore.api` the only package a module
-   imports), lang keys split by mod, and the Hidden page and zone editor grouped by kind (pixel compare: identical
-   with one kind). Grouping needs a list of kinds for the menu: `KindRules.of` is the only kind registry so far; add
-   `ModuleRegistries.KINDS` (with a display name key) when the menu needs it.
-2. Then steps 3–5.
+Steps 1 and 2 are done.
+1. Step 3, split the build into two jars (`design/filter-core.md`). Before it: look up how Stonecutter branches work
+   (the design says branches, not new trees) and how ModDevGradle runs two mods in one dev client, rather than
+   guessing. Things step 2 left for step 3:
+   - Registrations for core features still live in `ParticleFilter.init`: the Hidden and Zones pages, the open-menu,
+     outlines, cycle-mode and Show All keys, both settings switches, the core guide sections, the world-change
+     wiring, `PfConfig.load`, the core tick work. They move to the core's own setup, which needs a page order
+     (sort key) so Scan stays first.
+   - `KeyboardInputMixin` (core feature) is still in `particlefilter.mixin`; it moves to the core's own mixin config.
+   - The core's unit tests use the particle kind as their example (the 1.3.0 golden files are particle entries);
+     with two source sets they need the particle module on the test classpath, or a test kind.
+2. Then steps 4–5.
 
 ## Gotchas
 - Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
@@ -145,9 +176,10 @@ Step 2's first three bullets (kinds, patterns, per-kind rules, per-kind zone ent
   `(7,90,-4) 3×3×3`, scans smoke at `(-5,94,4)` and flame at `(-1,94,4)` (flame hidden in the first zone), waits 100
   ticks for the particles to die, then screenshots each scene twice, 30 ticks after moving the mouse. Compare with
   PIL `ImageChops.difference(...).getbbox()`. Delete the test and the `Runner` line before committing.
-- The step 1.6 pixel test is saved at `/home/mini/Work/notes/particle-filter/PixelTests.java` (scenes: each page with
-  its badges, the last page reopened, a hovered and a clicked sidebar button, a running scan, the guide, the
-  settings); its header says how to drop it in. For step 2's grouped Hidden page and zone editor, add those scenes.
+- The pixel test is saved at `/home/mini/Work/notes/particle-filter/PixelTests.java` (scenes: each page with its
+  badges, the zone editor with entries and empty, the last page reopened, a hovered and a clicked sidebar button, a
+  running scan, the guide, the settings); its header says how to drop it in. Its imports and keys are as of step 2.7;
+  for a "before" run on a commit older than `605548b`, put the `particlefilter.*` names back.
 - Pixel compare caveats (step 1.6): run "before" in this checkout, not a git worktree (stash the work with
   `git stash push -u -- src CLAUDE.md`, back up `src/` first, pop it after): a worktree's fresh run folder gave
   different world shading. Turn clouds off in the test (`MC.options.cloudStatus().set(CloudStatus.OFF)`). Even then the

@@ -87,7 +87,16 @@ tools' sources rather than guessed.
   `filtercore.json` can hold each module's section as an object under its id.
 - Packages renamed into `filtercore.*` and `particlefilter.*`, with `filtercore.api` as the only package a module
   imports. Lang keys split by mod. Hidden page and zone editor group by kind; with one kind they look identical
-  (pixel compare).
+  (pixel compare). Done: 2.5 `344595d` (grouping: `api/KindMenu`, `ModuleRegistries.KINDS`, `gui/KindGroups`; a
+  kind's name shows above its entries only with more than one kind; `PfConfig.zoneEditedByHand` replaces the zone
+  editor's call into the scan), 2.6 `605548b` (packages; core code imports nothing from `particlefilter`), 2.7
+  `d836ef9` (lang files per mod: `filtercore.*` and `particlefilter.*`, keybind names kept). Pixel compare: 11 scenes identical on both versions at each of 2.5 and 2.7.
+  Left for later, on purpose: modules may still import any `filtercore` package, not only `filtercore.api`; the API
+  is frozen in step 4, once Render Filter shows what it needs. `Regroup`, `ResultTree`, `FittedZones` and
+  `ScanPage` stay on the particle side for now (they read `ParticleKey`, `ParticlePattern` and `ScanSettings`);
+  making them kind-generic is step 4's job, when Render Filter needs Here. Some core text still says "particles"
+  (`filtercore.title` "Particle Filter", `hidden.empty.body`, the guide's core sections, the walking setting's
+  description); rewording it is for when a second kind ships.
 
 **3. Split the build into two jars:**
 - Stonecutter branches `core` and `particle` (per the review's tooling table: branches, not new trees).
