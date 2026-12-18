@@ -61,7 +61,8 @@ public final class FilterCore {
         PfConfig.onRulesChanged(KindRules::rebuildAll);
         PfScreen.registerMenuState();
         PfConfig.setTagSource(KindRules::tags);
-        PfConfig.load(configDir.resolve("particlefilter.json"));
+        // The core's own file; on the first start it is read from Particle Filter's, which is left for 1.3.0.
+        PfConfig.load(configDir.resolve("filtercore.json"), configDir.resolve("particlefilter.json"));
 
         // All unbound by default.
         for (KeyMapping key : new KeyMapping[]{OPEN_MENU, TOGGLE_OUTLINES, CYCLE_MODE, SHOW_ALL}) {

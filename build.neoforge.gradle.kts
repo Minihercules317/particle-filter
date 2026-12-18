@@ -132,7 +132,7 @@ if (core != null) {
         named("runClientTest") {
             doFirst {
                 delete(gameTestDir.resolve("saves"), gameTestDir.resolve("screenshots"), gameTestDir.resolve("results.txt"),
-                    gameTestDir.resolve("config/particlefilter.json"))
+                    gameTestDir.resolve("config/filtercore.json"), gameTestDir.resolve("config/particlefilter.json"))
                 gameTestDir.resolve("config").mkdirs()
                 gameTestDir.resolve("config/fml.toml").writeText("earlyWindowControl = false\n")
                 gameTestDir.resolve("options.txt").writeText(listOf("onboardAccessibility:false", "enableVsync:false", "maxFps:60",

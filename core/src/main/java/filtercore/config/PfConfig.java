@@ -47,7 +47,8 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * Persistent settings in config/particlefilter.json. Only used on the client thread; particle spawning reads the
+ * Persistent settings in config/filtercore.json (read once from particlefilter.json, Particle Filter's file before the
+ * split, see {@link #load(Path, Path)}). Only used on the client thread; particle spawning reads the
  * compiled {@code FilterRules} snapshot instead, which a {@link #onRulesChanged} listener rebuilds.
  *
  * Entries are kept per {@link FilterKind}, Everywhere and in each zone ({@link Entries}). They are
@@ -397,8 +398,20 @@ public final class PfConfig {
     }
 
     public static void load(Path path) {
+        load(path, null);
+    }
+
+    /**
+     * Loads [path], the core's own file. While it doesn't exist yet (the first start with Filter Core), the settings
+     * are read from [oldFile] instead, Particle Filter's file from before the split, and saved to [path]. [oldFile] is
+     * never written, so going back to Particle Filter 1.3.0 still finds its rules and zones there (but not those made
+     * after the move). Null [oldFile]: there is none.
+     */
+    public static void load(Path path, Path oldFile) {
         file = path;
-        Loaded loaded = read(file);
+        boolean moving = oldFile != null && Files.notExists(path) && Files.exists(oldFile);
+        if (moving) LOGGER.info("First start of {}: reading the settings from {}, which is left as it is", path.getFileName(), oldFile.getFileName());
+        Loaded loaded = read(moving ? oldFile : file);
         data = loaded.data();
         saveBlocked = !loaded.safeToSave();
         assignColors(data.zones);
@@ -411,7 +424,8 @@ public final class PfConfig {
 
     /**
      * The settings in [file], or the defaults if it is missing or empty. Saving replaces the file, so one that can't
-     * be read (a typo from editing it by hand, say) is first copied next to it as particlefilter.broken-<time>.json.
+     * be read (a typo from editing it by hand, say) is first copied next to it as <name>.broken-<time>.json. [file]
+     * itself is never changed here.
      * If that copy fails too, the defaults are used but the result is marked unsafe to save.
      * Only a file known not to exist counts as missing; if its existence can't be determined it is treated as present.
      */
@@ -434,7 +448,7 @@ public final class PfConfig {
         }
     }
 
-    /** A free name next to [file]: particlefilter.broken-20261110-123100.json, then -2, -3... in the same second. */
+    /** A free name next to [file]: filtercore.broken-20261110-123100.json, then -2, -3... in the same second. */
     private static Path brokenCopyPath(Path file) {
         String name = file.getFileName().toString();
         String base = name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;

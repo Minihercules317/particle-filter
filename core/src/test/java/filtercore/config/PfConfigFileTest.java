@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** Loading config/particlefilter.json from disk. Each test gets its own empty folder. */
+/** Loading config/filtercore.json (and, on the first start, particlefilter.json) from disk. Each test gets its own empty folder. */
 class PfConfigFileTest {
 
     private static final FilterKind PARTICLES = TestKinds.PARTICLE;
@@ -513,5 +513,85 @@ class PfConfigFileTest {
         assertEquals(List.of(), PfConfig.hiddenEverywhere(PLAIN));
         assertEquals(List.of("create:belt"), PfConfig.hiddenEverywhere(PARTICLES));
         assertFalse(Files.readString(file).contains("plain"), "nothing left of the kind is saved");
+    }
+
+    // ---- Filter Core's own file, read from Particle Filter's on the first start ----
+
+    /** Particle Filter 1.3.0's file, before the core had one of its own. */
+    private static final String PARTICLE_FILTER_JSON = """
+        {"hiddenParticles": ["minecraft:smoke"], "zones": [{"id": "a", "name": "Furnaces", "world": "w",
+          "dimension": "minecraft:overworld", "x": 1, "y": 2, "z": 3, "width": 4, "height": 5, "length": 6,
+          "particles": ["minecraft:flame"]}], "mode": "ZONES", "window": {"x": 10, "y": 20, "width": 500, "height": 250},
+          "scanSeconds": 7}""";
+
+    @Test
+    void theFirstStartReadsParticleFilterJsonAndLeavesItAsItWas() throws IOException {
+        Path old = dir.resolve("particlefilter.json");
+        Path core = dir.resolve("filtercore.json");
+        Files.writeString(old, PARTICLE_FILTER_JSON);
+
+        PfConfig.load(core, old);
+
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(PARTICLES));
+        assertEquals(List.of("Furnaces"), PfConfig.zones().stream().map(z -> z.name).toList());
+        assertEquals(List.of("minecraft:flame"), PfConfig.zones().get(0).on(PARTICLES));
+        assertEquals(FilterMode.ZONES, PfConfig.mode());
+        assertEquals(new PfConfig.Window(10, 20, 500, 250), PfConfig.window());
+        assertEquals(PARTICLE_FILTER_JSON, Files.readString(old), "Particle Filter 1.3.0 still reads its own file");
+        String saved = Files.readString(core);
+        assertTrue(saved.contains("\"minecraft:flame\""), saved);
+        assertTrue(saved.contains("\"scanSeconds\": 7"), "a module's settings move along: " + saved);
+    }
+
+    @Test
+    void changesAfterTheMoveGoToFiltercoreJsonOnly() throws IOException {
+        Path old = dir.resolve("particlefilter.json");
+        Path core = dir.resolve("filtercore.json");
+        Files.writeString(old, PARTICLE_FILTER_JSON);
+        PfConfig.load(core, old);
+
+        PfConfig.setHiddenEverywhere(PARTICLES, "minecraft:lava", true);
+
+        assertEquals(PARTICLE_FILTER_JSON, Files.readString(old));
+        assertTrue(Files.readString(core).contains("\"minecraft:lava\""));
+    }
+
+    @Test
+    void onceFiltercoreJsonExistsParticleFilterJsonIsNotRead() throws IOException {
+        Path old = dir.resolve("particlefilter.json");
+        Path core = dir.resolve("filtercore.json");
+        Files.writeString(old, PARTICLE_FILTER_JSON);
+        Files.writeString(core, "{\"hiddenParticles\": [\"minecraft:lava\"]}");
+
+        PfConfig.load(core, old);
+
+        assertEquals(List.of("minecraft:lava"), PfConfig.hiddenEverywhere(PARTICLES));
+        assertEquals(List.of(), PfConfig.zones());
+        assertEquals(PARTICLE_FILTER_JSON, Files.readString(old));
+    }
+
+    @Test
+    void anUnreadableParticleFilterJsonIsLeftAsItWasAndTheCoreStartsEmpty() throws IOException {
+        Path old = dir.resolve("particlefilter.json");
+        Path core = dir.resolve("filtercore.json");
+        Files.writeString(old, "{\"zones\": [");
+
+        PfConfig.load(core, old);
+
+        assertEquals(List.of(), PfConfig.zones());
+        assertEquals("{\"zones\": [", Files.readString(old));
+        assertTrue(Files.exists(core), "the core's own file is written, so the next start doesn't read the old one");
+    }
+
+    @Test
+    void withNeitherFileTheCoreStartsEmptyAndWritesOnlyItsOwn() {
+        Path old = dir.resolve("particlefilter.json");
+        Path core = dir.resolve("filtercore.json");
+
+        PfConfig.load(core, old);
+
+        assertEquals(List.of(), PfConfig.zones());
+        assertTrue(Files.exists(core));
+        assertFalse(Files.exists(old));
     }
 }

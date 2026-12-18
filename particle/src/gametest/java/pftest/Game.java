@@ -153,9 +153,9 @@ final class Game {
         return spawn(particle, pos, 1) == 0;
     }
 
-    /** Particle Filter's config file as it is on disk. */
+    /** The config file as it is on disk: Filter Core's own. */
     static Path configFile() {
-        return MC.gameDirectory.toPath().resolve("config/particlefilter.json");
+        return MC.gameDirectory.toPath().resolve("config/filtercore.json");
     }
 
     static String savedConfig() {

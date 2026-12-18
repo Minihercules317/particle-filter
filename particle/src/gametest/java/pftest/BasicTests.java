@@ -130,6 +130,12 @@ final class BasicTests {
             }
         });
 
+        test("settings are saved in the core's own file, never in Particle Filter's old one", () -> {
+            Game.run(() -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:lava", true));
+            Check.that("filtercore.json doesn't have the new rule", Game.savedConfig().contains("\"minecraft:lava\""));
+            Check.that("particlefilter.json was written", java.nio.file.Files.notExists(Game.configFile().resolveSibling("particlefilter.json")));
+        });
+
         test("walking in the menu is hooked into the game", () -> {
             // The physical keys it reads can't be pressed from here, so this only checks that the core's mixin config
             // was loaded and applied: Mixin merges the hook into KeyboardInput under a name holding the handler's.
