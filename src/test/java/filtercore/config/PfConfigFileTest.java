@@ -1,13 +1,13 @@
 package filtercore.config;
 
+import filtercore.TestKinds;
 import filtercore.api.FilterKind;
 import filtercore.filter.EntryPattern;
+import filtercore.filter.KindRules;
 import filtercore.world.WorldKey;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import particlefilter.filter.FilterRules;
-import particlefilter.filter.ParticlePattern;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 /** Loading config/particlefilter.json from disk. Each test gets its own empty folder. */
 class PfConfigFileTest {
 
-    private static final FilterKind PARTICLES = ParticlePattern.KIND;
+    private static final FilterKind PARTICLES = TestKinds.PARTICLE;
 
     @TempDir
     Path dir;
@@ -48,7 +48,7 @@ class PfConfigFileTest {
 
         PfConfig.load(dir.resolve("particlefilter.json"));
         assertEquals(1, calls[0], "load");
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:smoke", true);
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "minecraft:smoke", true);
         PfConfig.setMode(FilterMode.ZONES);
         assertEquals(3, calls[0], "rule and mode changes");
         PfConfig.setWindow(new PfConfig.Window(9, 0, 500, 250));
@@ -58,29 +58,29 @@ class PfConfigFileTest {
 
     @Test
     void compiledRulesFollowTheConfigOnceListening() throws IOException {
-        cleanUp.add(PfConfig.onRulesChanged(FilterRules::rebuild));
+        cleanUp.add(PfConfig.onRulesChanged(KindRules::rebuildAll));
         Path file = dir.resolve("particlefilter.json");
         Files.writeString(file, "{\"hiddenParticles\": [\"minecraft:smoke\"]}");
 
         PfConfig.load(file);
-        assertTrue(FilterRules.isParticleHidden("minecraft:smoke", "minecraft:smoke", 0, 0, 0));
+        assertTrue(KindRules.of(TestKinds.PARTICLE).hides("minecraft:smoke", "minecraft:smoke", 0, 0, 0));
         PfConfig.setMode(FilterMode.ZONES);
-        assertFalse(FilterRules.isParticleHidden("minecraft:smoke", "minecraft:smoke", 0, 0, 0), "Everywhere paused");
+        assertFalse(KindRules.of(TestKinds.PARTICLE).hides("minecraft:smoke", "minecraft:smoke", 0, 0, 0), "Everywhere paused");
         PfConfig.setMode(FilterMode.ALL);
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:smoke", false);
-        assertFalse(FilterRules.isParticleHidden("minecraft:smoke", "minecraft:smoke", 0, 0, 0), "deleted");
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "minecraft:smoke", false);
+        assertFalse(KindRules.of(TestKinds.PARTICLE).hides("minecraft:smoke", "minecraft:smoke", 0, 0, 0), "deleted");
     }
 
     @Test
     void hidingATagDropsTheEntriesItCoversByTheInstalledTags() throws IOException {
         PfConfig.setTagSource(() -> (block, tag) -> block.equals("minecraft:iron_ore") && tag.equals("c:ores"));
         PfConfig.load(dir.resolve("particlefilter.json"));
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@minecraft:iron_ore", true);
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@minecraft:stone", true);
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "*@minecraft:iron_ore", true);
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "*@minecraft:stone", true);
 
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@#c:ores", true);
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "*@#c:ores", true);
 
-        assertEquals(List.of("*@minecraft:stone", "*@#c:ores"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("*@minecraft:stone", "*@#c:ores"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
     }
 
     private List<Path> files() throws IOException {
@@ -101,7 +101,7 @@ class PfConfigFileTest {
         PfConfig.load(file);
 
         assertEquals(List.of(file), files());
-        assertEquals(List.of(), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of(), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
     }
 
     @Test
@@ -111,7 +111,7 @@ class PfConfigFileTest {
 
         PfConfig.load(file);
 
-        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
         assertEquals(List.of(file), files());
     }
 
@@ -123,11 +123,11 @@ class PfConfigFileTest {
 
         PfConfig.load(file);
 
-        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
         assertEquals(List.of(file), files()); // read fine, so no broken-file copy
         assertFalse(Files.readString(file).contains("null"));
         PfConfig.load(file);
-        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
     }
 
     @Test
@@ -139,9 +139,9 @@ class PfConfigFileTest {
 
         PfConfig.load(file);
 
-        assertEquals("*@#c:ores", PfConfig.everywhereRuleCovering(ParticlePattern.KIND, "*@minecraft:iron_ore", ores));
-        assertNull(PfConfig.everywhereRuleCovering(ParticlePattern.KIND, "*@minecraft:stone", ores), "switched-off rules don't count");
-        assertNull(PfConfig.everywhereRuleCovering(ParticlePattern.KIND, "*@#c:ores", ores), "an entry doesn't cover itself");
+        assertEquals("*@#c:ores", PfConfig.everywhereRuleCovering(TestKinds.PARTICLE, "*@minecraft:iron_ore", ores));
+        assertNull(PfConfig.everywhereRuleCovering(TestKinds.PARTICLE, "*@minecraft:stone", ores), "switched-off rules don't count");
+        assertNull(PfConfig.everywhereRuleCovering(TestKinds.PARTICLE, "*@#c:ores", ores), "an entry doesn't cover itself");
     }
 
     @Test
@@ -277,7 +277,7 @@ class PfConfigFileTest {
 
         PfConfig.load(file);
 
-        assertEquals(List.of(), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of(), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
         List<Path> backups = files().stream().filter(p -> !p.equals(file)).toList();
         assertEquals(1, backups.size(), "expected one copy of the broken file next to it, found " + files());
         assertEquals(broken, Files.readString(backups.get(0)));
@@ -351,7 +351,7 @@ class PfConfigFileTest {
 
         PfConfig.load(file);
 
-        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
         assertEquals(original, Files.readString(file));
         assertEquals(List.of(file), files());
     }
@@ -416,11 +416,11 @@ class PfConfigFileTest {
             assumeTrue(!Files.isWritable(dir), "folders are writable regardless of permissions (root?)");
 
             PfConfig.load(file);
-            assertEquals(List.of(), PfConfig.hiddenEverywhere(ParticlePattern.KIND), "defaults are used in memory");
+            assertEquals(List.of(), PfConfig.hiddenEverywhere(TestKinds.PARTICLE), "defaults are used in memory");
 
             setPermissions(dir, "rwxr-xr-x"); // writing would work now, but the loaded config must not be saved
             PfConfig.setWindow(new PfConfig.Window(12, 0, 500, 250));
-            PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:flame", true);
+            PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "minecraft:flame", true);
             assertEquals(12, PfConfig.window().x());
             assertEquals(broken, Files.readString(file));
             assertEquals(List.of(file), files());
@@ -446,11 +446,11 @@ class PfConfigFileTest {
             """);
         PfConfig.load(file);
 
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "geore:*", true);
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@geore:*", true);
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "geore:*", true);
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "*@geore:*", true);
 
-        assertEquals(List.of("minecraft:smoke", "geore:*", "*@geore:*"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
-        assertEquals(List.of(), PfConfig.disabledEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("minecraft:smoke", "geore:*", "*@geore:*"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
+        assertEquals(List.of(), PfConfig.disabledEverywhere(TestKinds.PARTICLE));
     }
 
     @Test
@@ -459,10 +459,10 @@ class PfConfigFileTest {
         Files.writeString(file, "{\"disabledParticles\": [\"geore:*\"]}");
         PfConfig.load(file);
 
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "geore:*", true);
+        PfConfig.setHiddenEverywhere(TestKinds.PARTICLE, "geore:*", true);
 
-        assertEquals(List.of("geore:*"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
-        assertEquals(List.of(), PfConfig.disabledEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("geore:*"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
+        assertEquals(List.of(), PfConfig.disabledEverywhere(TestKinds.PARTICLE));
     }
 
     @Test
@@ -471,10 +471,10 @@ class PfConfigFileTest {
         Files.writeString(file, "{\"hiddenParticles\": [\"geore:*\", \"minecraft:smoke\"], \"disabledParticles\": [\"geore:glint\"]}");
         PfConfig.load(file);
 
-        PfConfig.showEverywhere(ParticlePattern.KIND, e -> e.startsWith("geore:"));
+        PfConfig.showEverywhere(TestKinds.PARTICLE, e -> e.startsWith("geore:"));
 
-        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(ParticlePattern.KIND));
-        assertEquals(List.of(), PfConfig.disabledEverywhere(ParticlePattern.KIND));
+        assertEquals(List.of("minecraft:smoke"), PfConfig.hiddenEverywhere(TestKinds.PARTICLE));
+        assertEquals(List.of(), PfConfig.disabledEverywhere(TestKinds.PARTICLE));
     }
 
     // ---- kinds ----

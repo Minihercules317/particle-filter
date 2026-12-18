@@ -1,5 +1,6 @@
 package filtercore.filter;
 
+import filtercore.TestKinds;
 import filtercore.api.FilterKind;
 import filtercore.config.FilterMode;
 import filtercore.config.PfConfig;
@@ -8,7 +9,6 @@ import filtercore.world.WorldKey;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import particlefilter.filter.ParticlePattern;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -25,7 +25,7 @@ class KindRulesTest {
 
     /** A second kind, as Render Filter will add: registered ids, no source part. */
     private static final FilterKind PLAIN = new FilterKind("plain", false, false);
-    private static final FilterKind PARTICLES = ParticlePattern.KIND;
+    private static final FilterKind PARTICLES = TestKinds.PARTICLE;
 
     @TempDir
     Path dir;

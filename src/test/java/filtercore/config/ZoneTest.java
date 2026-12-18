@@ -1,9 +1,9 @@
 package filtercore.config;
 
+import filtercore.TestKinds;
 import filtercore.api.FilterKind;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
-import particlefilter.filter.ParticlePattern;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -214,7 +214,7 @@ class ZoneTest {
 
     // ---- entries per kind ----
 
-    private static final FilterKind PARTICLES = ParticlePattern.KIND;
+    private static final FilterKind PARTICLES = TestKinds.PARTICLE;
     /** A second kind, as Render Filter will add. */
     private static final FilterKind PLAIN = new FilterKind("plain", false, false);
 

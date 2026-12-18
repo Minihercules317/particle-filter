@@ -84,4 +84,86 @@ class ScanSettingsTest {
             remove.run();
         }
     }
+
+    // ---- the whole file as Particle Filter saves it ----
+
+    /** A config as 1.2.0 wrote it: block entries in their own list, no switched-off entries, colors or settings. */
+    private static final String FILE_120 = """
+        {
+          "hiddenParticles": [
+            "minecraft:smoke"
+          ],
+          "hiddenBlocks": [
+            "#minecraft:logs",
+            "create:*"
+          ],
+          "zones": [
+            {
+              "id": "a",
+              "name": "Zone 1",
+              "world": "play.example.net",
+              "dimension": "minecraft:overworld",
+              "x": 0,
+              "y": 60,
+              "z": 0,
+              "width": 4,
+              "height": 3,
+              "length": 6,
+              "particles": [
+                "ae2:energy_fx"
+              ]
+            }
+          ],
+          "mode": "ZONES"
+        }""";
+
+    /**
+     * What FILE_120 is saved as since 1.3.0: block entries turned into particle entries, every default written, and the
+     * zone given its color on load.
+     */
+    private static final String FILE_120_SAVED = """
+        {
+          "hiddenParticles": [
+            "minecraft:smoke",
+            "*@#minecraft:logs",
+            "*@create:*"
+          ],
+          "zones": [
+            {
+              "id": "a",
+              "name": "Zone 1",
+              "world": "play.example.net",
+              "dimension": "minecraft:overworld",
+              "x": 0,
+              "y": 60,
+              "z": 0,
+              "width": 4,
+              "height": 3,
+              "length": 6,
+              "particles": [
+                "ae2:energy_fx"
+              ],
+              "disabledParticles": [],
+              "color": 0
+            }
+          ],
+          "mode": "ZONES",
+          "disabledParticles": [],
+          "scanSeconds": 3,
+          "sourceDistance": 6,
+          "mergePercent": 50,
+          "scanRadius": 6,
+          "maxZones": 8,
+          "zoneOptionsOpen": false,
+          "walkInMenu": false,
+          "zoneTracers": false
+        }""";
+
+    @Test
+    void version120FileIsSavedAsSince130() throws IOException {
+        // Every default is written, Particle Filter's scan settings included, so this needs its section.
+        Path file = load(FILE_120);
+        PfConfig.changed();
+        assertEquals(FILE_120_SAVED, Files.readString(file));
+    }
 }

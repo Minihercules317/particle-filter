@@ -1,8 +1,8 @@
 package filtercore.filter;
 
+import filtercore.TestKinds;
 import filtercore.api.FilterKind;
 import org.junit.jupiter.api.Test;
-import particlefilter.filter.ParticlePattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,7 +18,7 @@ class EntryPatternTest {
         tag.equals("c:ores") && (block.equals("geore:ruby_ore") || block.equals("minecraft:iron_ore"));
 
     private static boolean matches(String entry, String key) {
-        EntryPattern pattern = ParticlePattern.parse(entry);
+        EntryPattern pattern = EntryPattern.parse(TestKinds.PARTICLE, entry);
         assertTrue(pattern != null, "not a valid entry: " + entry);
         return pattern.matches(key, ORES);
     }
@@ -27,53 +27,53 @@ class EntryPatternTest {
 
     @Test
     void plainIdsAndClassNamesAreExact() {
-        assertTrue(ParticlePattern.parse("minecraft:smoke").isExact());
-        assertTrue(ParticlePattern.parse(TERRAIN).isExact());
-        assertTrue(ParticlePattern.parse("minecraft:block@minecraft:stone").isExact());
+        assertTrue(EntryPattern.parse(TestKinds.PARTICLE, "minecraft:smoke").isExact());
+        assertTrue(EntryPattern.parse(TestKinds.PARTICLE, TERRAIN).isExact());
+        assertTrue(EntryPattern.parse(TestKinds.PARTICLE, "minecraft:block@minecraft:stone").isExact());
     }
 
     @Test
     void wildcardsAndTagsAreNotExact() {
-        assertFalse(ParticlePattern.parse("geore:*").isExact());
-        assertFalse(ParticlePattern.parse("*@minecraft:stone").isExact());
-        assertFalse(ParticlePattern.parse("minecraft:block@geore:*").isExact());
-        assertFalse(ParticlePattern.parse("minecraft:block@#c:ores").isExact());
+        assertFalse(EntryPattern.parse(TestKinds.PARTICLE, "geore:*").isExact());
+        assertFalse(EntryPattern.parse(TestKinds.PARTICLE, "*@minecraft:stone").isExact());
+        assertFalse(EntryPattern.parse(TestKinds.PARTICLE, "minecraft:block@geore:*").isExact());
+        assertFalse(EntryPattern.parse(TestKinds.PARTICLE, "minecraft:block@#c:ores").isExact());
     }
 
     @Test
     void missingNamespacesBecomeMinecraft() {
-        assertEquals("minecraft:smoke", ParticlePattern.parse("smoke").toString());
-        assertEquals("*@minecraft:stone", ParticlePattern.parse("*@stone").toString());
-        assertEquals("*@#minecraft:logs", ParticlePattern.parse("*@#logs").toString());
-        assertEquals(TERRAIN, ParticlePattern.parse(TERRAIN).toString()); // class names keep their dots
+        assertEquals("minecraft:smoke", EntryPattern.parse(TestKinds.PARTICLE, "smoke").toString());
+        assertEquals("*@minecraft:stone", EntryPattern.parse(TestKinds.PARTICLE, "*@stone").toString());
+        assertEquals("*@#minecraft:logs", EntryPattern.parse(TestKinds.PARTICLE, "*@#logs").toString());
+        assertEquals(TERRAIN, EntryPattern.parse(TestKinds.PARTICLE, TERRAIN).toString()); // class names keep their dots
     }
 
     @Test
     void surroundingSpacesAreIgnored() {
-        assertEquals("geore:*", ParticlePattern.parse("  geore:*  ").toString());
+        assertEquals("geore:*", EntryPattern.parse(TestKinds.PARTICLE, "  geore:*  ").toString());
     }
 
     @Test
     void invalidEntriesAreRejected() {
-        assertNull(ParticlePattern.parse(""));
-        assertNull(ParticlePattern.parse("   "));
-        assertNull(ParticlePattern.parse("*"), "would hide every particle");
-        assertNull(ParticlePattern.parse("*@"));
-        assertNull(ParticlePattern.parse("*@*"));
-        assertNull(ParticlePattern.parse("minecraft:sm*ke"));
-        assertNull(ParticlePattern.parse("#c:ores"), "a tag is only for blocks");
-        assertNull(ParticlePattern.parse("Minecraft:Smoke"));
-        assertNull(ParticlePattern.parse("*@geore:ore*"));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, ""));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "   "));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "*"), "would hide every particle");
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "*@"));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "*@*"));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "minecraft:sm*ke"));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "#c:ores"), "a tag is only for blocks");
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "Minecraft:Smoke"));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "*@geore:ore*"));
     }
 
     @Test
     void partsAreReadable() {
-        EntryPattern pattern = ParticlePattern.parse("geore:*@#c:ores");
+        EntryPattern pattern = EntryPattern.parse(TestKinds.PARTICLE, "geore:*@#c:ores");
         assertEquals("geore", pattern.idNamespace());
         assertEquals("c:ores", pattern.sourceTag());
         assertNull(pattern.sourceNamespace());
-        assertTrue(ParticlePattern.parse("*@geore:*").anyId());
-        assertEquals("geore", ParticlePattern.parse("*@geore:*").sourceNamespace());
+        assertTrue(EntryPattern.parse(TestKinds.PARTICLE, "*@geore:*").anyId());
+        assertEquals("geore", EntryPattern.parse(TestKinds.PARTICLE, "*@geore:*").sourceNamespace());
     }
 
     // ---- matching ----
@@ -133,7 +133,7 @@ class EntryPatternTest {
     // ---- one entry covering another ----
 
     private static boolean covers(String rule, String entry) {
-        return ParticlePattern.covers(rule, entry, ORES);
+        return EntryPattern.covers(TestKinds.PARTICLE, rule, entry, ORES);
     }
 
     @Test
@@ -197,7 +197,7 @@ class EntryPatternTest {
     void kindWithoutClassNamesReadsDottedNamesAsIds() {
         assertEquals("minecraft:a.b", EntryPattern.parse(PLAIN, "a.b").toString());
         assertNull(EntryPattern.parse(PLAIN, TERRAIN), "upper case isn't an id");
-        assertEquals(TERRAIN, ParticlePattern.parse(TERRAIN).toString());
+        assertEquals(TERRAIN, EntryPattern.parse(TestKinds.PARTICLE, TERRAIN).toString());
     }
 
     @Test

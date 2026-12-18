@@ -1,5 +1,6 @@
 package particlefilter.filter;
 
+import filtercore.api.FilterKind;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +10,13 @@ import static particlefilter.filter.ParticlePattern.enterEntry;
 
 /** The particle kind's entries, as the Hidden page's box and the Toggle block key make them. */
 class ParticlePatternTest {
+
+    @Test
+    void theKindIsTheOneTheCoreKeepsIn130Fields() {
+        // The core saves this kind's entries in 1.3.0's own fields, by id; its tests stand in for it with this kind
+        // (filtercore.TestKinds.PARTICLE), so the two must stay the same.
+        assertEquals(new FilterKind("particle", true, true), ParticlePattern.KIND);
+    }
 
     @Test
     void blockEntryFillsInTheNamespace() {

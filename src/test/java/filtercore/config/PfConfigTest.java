@@ -5,7 +5,6 @@ import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import filtercore.api.FilterKind;
 import org.junit.jupiter.api.Test;
-import particlefilter.scan.ScanSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,11 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Reading config/particlefilter.json, including files written by older versions. */
 class PfConfigTest {
-
-    static {
-        // The file as Particle Filter writes it, with its scan settings section.
-        ScanSettings.register();
-    }
 
     // ---- reading files ----
 
@@ -318,79 +312,6 @@ class PfConfigTest {
             "height": 250
           }
         }""";
-
-    /** A config as 1.2.0 wrote it: block entries in their own list, no switched-off entries, colors or settings. */
-    private static final String FILE_120 = """
-        {
-          "hiddenParticles": [
-            "minecraft:smoke"
-          ],
-          "hiddenBlocks": [
-            "#minecraft:logs",
-            "create:*"
-          ],
-          "zones": [
-            {
-              "id": "a",
-              "name": "Zone 1",
-              "world": "play.example.net",
-              "dimension": "minecraft:overworld",
-              "x": 0,
-              "y": 60,
-              "z": 0,
-              "width": 4,
-              "height": 3,
-              "length": 6,
-              "particles": [
-                "ae2:energy_fx"
-              ]
-            }
-          ],
-          "mode": "ZONES"
-        }""";
-
-    /** What FILE_120 is saved as since 1.3.0: block entries turned into particle entries, and every default written. */
-    private static final String FILE_120_SAVED = """
-        {
-          "hiddenParticles": [
-            "minecraft:smoke",
-            "*@#minecraft:logs",
-            "*@create:*"
-          ],
-          "zones": [
-            {
-              "id": "a",
-              "name": "Zone 1",
-              "world": "play.example.net",
-              "dimension": "minecraft:overworld",
-              "x": 0,
-              "y": 60,
-              "z": 0,
-              "width": 4,
-              "height": 3,
-              "length": 6,
-              "particles": [
-                "ae2:energy_fx"
-              ],
-              "disabledParticles": []
-            }
-          ],
-          "mode": "ZONES",
-          "disabledParticles": [],
-          "scanSeconds": 3,
-          "sourceDistance": 6,
-          "mergePercent": 50,
-          "scanRadius": 6,
-          "maxZones": 8,
-          "zoneOptionsOpen": false,
-          "walkInMenu": false,
-          "zoneTracers": false
-        }""";
-
-    @Test
-    void version120FileIsSavedAsSince130() {
-        assertEquals(FILE_120_SAVED, PfConfig.toJson(PfConfig.parse(FILE_120)));
-    }
 
     @Test
     void version130FileIsSavedAgainExactlyAsItWas() {
