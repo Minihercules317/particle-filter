@@ -65,7 +65,7 @@ Each step keeps behaviour, or is a test-first fix. GUI steps get the CLAUDE.md p
 **0. Design doc + lookups (no code).** This file, plus the build and release facts below, looked up from the
 tools' sources rather than guessed.
 
-**1. Cut the package edges, one jar** (review "Order of work" steps 3–11). Done: 1.1 `d013455`, 1.2 `351ab64`, 1.3 `100c6ef`, 1.4 `b83317b`, 1.5 `c8fb400`, 1.6 (registries).
+**1. Cut the package edges, one jar** (review "Order of work" steps 3–11). Done: 1.1 `d013455`, 1.2 `351ab64`, 1.3 `100c6ef`, 1.4 `b83317b`, 1.5 `c8fb400`, 1.6 `834eafd`.
 1. World seam (`WorldKey`) and world-change event; `onClientTick` reacts to it in today's order.
 2. Config change listeners; `PfConfig` stops calling `FilterRules.rebuild()`; the tag supplier is passed in.
 3. Palette and `mix` out of `gui`; a menu-open check instead of `instanceof PfScreen`; one outline value.

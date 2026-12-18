@@ -43,7 +43,7 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   skip checks `anyObserving()` too. `ParticleScan.record` is gone: `ParticleScan.observer()` records while a scan runs
   and `ParticleFilter.init` adds it. `mixin` no longer imports `scan`. Verified: 224 unit tests on both versions (4 new
   in `SpawnObserversTest`), `runClientTest` 26 of 26 on both. No pixel compare: no layout changed.
-- step 1.6: `api/Registry` (ordered, thread-safe, `add` returns a remover, `all()` a snapshot) and
+- `834eafd` step 1.6: `api/Registry` (ordered, thread-safe, `add` returns a remover, `all()` a snapshot) and
   `api/ModuleRegistries`: `KEYS`, `TICK`, `COMMANDS`, `PAGES` (`api/MenuPage`: id, title key, factory), `SETTINGS`
   (`api/SettingSwitch`) and `GUIDE` (section keys). `ParticleFilter.init` adds everything in today's order; the loader
   entries register `KEYS`, and call `ModuleRegistries.tick()` and `registerCommands`. `ParticleFilterScreen.Tab` is
@@ -60,8 +60,8 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   versions. The pixel test was temporary and isn't committed; how it was set up is under "How to verify".
 
 ## Open questions for the owner
-- Push `feature/filter-core` (repo is public)? Asked 2026-12-18 after steps 1.3, 1.4 and 1.5; the owner said to ask
-  first, with no yes yet. Don't push until they say so.
+- Push `feature/filter-core` (repo is public)? The owner answered "not yet" on 2026-12-18 (after step 1.5). Don't
+  push until they say so; ask again at a natural milestone.
 
 ## In progress
 Nothing. The working tree is clean, apart from the old untracked `benchmarks/` leftovers (not ours, leave them).
@@ -98,6 +98,9 @@ Step 1 (cut the package edges) is done.
   `(7,90,-4) 3×3×3`, scans smoke at `(-5,94,4)` and flame at `(-1,94,4)` (flame hidden in the first zone), waits 100
   ticks for the particles to die, then screenshots each scene twice, 30 ticks after moving the mouse. Compare with
   PIL `ImageChops.difference(...).getbbox()`. Delete the test and the `Runner` line before committing.
+- The step 1.6 pixel test is saved at `/home/mini/Work/notes/particle-filter/PixelTests.java` (scenes: each page with
+  its badges, the last page reopened, a hovered and a clicked sidebar button, a running scan, the guide, the
+  settings); its header says how to drop it in. For step 2's grouped Hidden page and zone editor, add those scenes.
 - Pixel compare caveats (step 1.6): run "before" in this checkout, not a git worktree (stash the work with
   `git stash push -u -- src CLAUDE.md`, back up `src/` first, pop it after): a worktree's fresh run folder gave
   different world shading. Turn clouds off in the test (`MC.options.cloudStatus().set(CloudStatus.OFF)`). Even then the
