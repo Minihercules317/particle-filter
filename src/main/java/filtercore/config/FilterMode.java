@@ -29,6 +29,6 @@ public enum FilterMode {
 
     /** Translation key of the mode's name; add ".tooltip" for its description. */
     public String key() {
-        return "particlefilter.mode." + name().toLowerCase(Locale.ROOT);
+        return "filtercore.mode." + name().toLowerCase(Locale.ROOT);
     }
 }

@@ -33,7 +33,7 @@ class FilterModeTest {
     @Test
     void everyModeHasANameAndTooltipInEnglish() throws Exception {
         JsonObject lang;
-        try (InputStream in = getClass().getResourceAsStream("/assets/particlefilter/lang/en_us.json")) {
+        try (InputStream in = getClass().getResourceAsStream("/assets/filtercore/lang/en_us.json")) {
             assertNotNull(in, "en_us.json is missing");
             lang = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
         }

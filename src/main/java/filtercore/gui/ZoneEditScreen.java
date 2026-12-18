@@ -56,7 +56,7 @@ public class ZoneEditScreen extends PfScreen {
     private int titleLines;
 
     public ZoneEditScreen(Screen parent, Zone zone) {
-        super(Component.translatable("particlefilter.zone.title"), parent);
+        super(Component.translatable("filtercore.zone.title"), parent);
         this.zone = zone;
     }
 
@@ -78,8 +78,8 @@ public class ZoneEditScreen extends PfScreen {
         int w = panel.contentWidth();
         List<Row> rows = new ArrayList<>();
 
-        rows.add(sectionRow(Theme.caps("particlefilter.zone.name")));
-        TextField name = new TextField(font, 0, 0, w, COMPACT_HEIGHT, Component.translatable("particlefilter.zone.name"));
+        rows.add(sectionRow(Theme.caps("filtercore.zone.name")));
+        TextField name = new TextField(font, 0, 0, w, COMPACT_HEIGHT, Component.translatable("filtercore.zone.name"));
         name.setMaxLength(48);
         name.setValue(zone.name);
         name.setResponder(s -> {
@@ -88,13 +88,13 @@ public class ZoneEditScreen extends PfScreen {
         });
         rows.add(new Row(FIELD_ROW, (g, x, y, rw, h, hovered) -> {}).add(name, 0));
 
-        rows.add(sectionRow(Theme.caps("particlefilter.zone.position")));
-        rows.add(fieldRow("particlefilter.zone.center_x", null, zone.x, -COORD_LIMIT, COORD_LIMIT, v -> zone.x = v));
-        rows.add(fieldRow("particlefilter.zone.bottom_y", null, zone.y, -COORD_LIMIT, COORD_LIMIT, v -> zone.y = v));
-        rows.add(fieldRow("particlefilter.zone.center_z", null, zone.z, -COORD_LIMIT, COORD_LIMIT, v -> zone.z = v));
+        rows.add(sectionRow(Theme.caps("filtercore.zone.position")));
+        rows.add(fieldRow("filtercore.zone.center_x", null, zone.x, -COORD_LIMIT, COORD_LIMIT, v -> zone.x = v));
+        rows.add(fieldRow("filtercore.zone.bottom_y", null, zone.y, -COORD_LIMIT, COORD_LIMIT, v -> zone.y = v));
+        rows.add(fieldRow("filtercore.zone.center_z", null, zone.z, -COORD_LIMIT, COORD_LIMIT, v -> zone.z = v));
         // Side by side when both labels fit, otherwise one above the other at full width.
-        Component onMe = Component.translatable("particlefilter.zone.center_on_me");
-        Component onTarget = Component.translatable("particlefilter.zone.center_on_crosshair");
+        Component onMe = Component.translatable("filtercore.zone.center_on_me");
+        Component onTarget = Component.translatable("filtercore.zone.center_on_crosshair");
         int half = (w - 4) / 2;
         boolean stacked = Math.max(font.width(onMe), font.width(onTarget)) + 6 > half;
         int buttonWidth = stacked ? w : half;
@@ -102,10 +102,10 @@ public class ZoneEditScreen extends PfScreen {
             if (minecraft.player == null) return;
             BlockPos feet = minecraft.player.blockPosition();
             moveTo(feet.getX(), feet.getY(), feet.getZ());
-        }).tooltip(Component.translatable("particlefilter.zone.center_on_me.tooltip"));
+        }).tooltip(Component.translatable("filtercore.zone.center_on_me.tooltip"));
         FlatButton targetButton = active(new FlatButton(Style.SECONDARY, onTarget, 0, 0, buttonWidth, COMPACT_HEIGHT,
             () -> GameWorld.targetedBlock().ifPresent(pos -> moveTo(pos.getX(), pos.getY() - zone.height / 2, pos.getZ())))
-            .tooltip(Component.translatable("particlefilter.zone.center_on_crosshair.tooltip")), GameWorld.targetedBlock().isPresent());
+            .tooltip(Component.translatable("filtercore.zone.center_on_crosshair.tooltip")), GameWorld.targetedBlock().isPresent());
         if (stacked) {
             rows.add(new Row(22, (g, x, y, rw, h, hovered) -> {}).add(meButton, 0, 3));
             rows.add(new Row(21, (g, x, y, rw, h, hovered) -> {}).add(targetButton, 0, 1));
@@ -128,15 +128,15 @@ public class ZoneEditScreen extends PfScreen {
             String volume = volumeText(zone);
             Theme.text(g, font, volume, x + rw - SECTION_TEXT_X - font.width(volume), y + SECTION_TEXT_Y, Theme.TEXT_DIM);
         }));
-        rows.add(fieldRow("particlefilter.zone.side1", () -> direction(true), zone.width, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.width = v));
-        rows.add(fieldRow("particlefilter.zone.height", null, zone.height, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.height = v));
-        rows.add(fieldRow("particlefilter.zone.side2", () -> direction(false), zone.length, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.length = v));
+        rows.add(fieldRow("filtercore.zone.side1", () -> direction(true), zone.width, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.width = v));
+        rows.add(fieldRow("filtercore.zone.height", null, zone.height, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.height = v));
+        rows.add(fieldRow("filtercore.zone.side2", () -> direction(false), zone.length, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.length = v));
 
         List<KindMenu> kinds = ModuleRegistries.KINDS.all();
         List<KindGroups.Group> groups = KindGroups.of(kinds, zone::on, zone::off);
-        rows.add(sectionRow(Theme.caps("particlefilter.zone.hides", KindGroups.count(groups))));
+        rows.add(sectionRow(Theme.caps("filtercore.zone.hides", KindGroups.count(groups))));
         if (!zone.hasEntries()) {
-            rows.add(hintRow(Component.translatable("particlefilter.zone.hides_nothing"), w));
+            rows.add(hintRow(Component.translatable("filtercore.zone.hides_nothing"), w));
         }
         for (KindGroups.Group group : groups) {
             FilterKind kind = group.menu().kind();
@@ -150,7 +150,7 @@ public class ZoneEditScreen extends PfScreen {
         setRows(rows);
 
         int footerY = footerTop();
-        button(Style.DANGER, Component.translatable(confirmingDelete ? "particlefilter.zone.delete_confirm" : "particlefilter.zone.delete"),
+        button(Style.DANGER, Component.translatable(confirmingDelete ? "filtercore.zone.delete_confirm" : "filtercore.zone.delete"),
             dx + PAD, footerY, 104, BUTTON_HEIGHT, () -> {
                 if (confirmingDelete) {
                     PfConfig.deleteZone(zone);
@@ -159,7 +159,7 @@ public class ZoneEditScreen extends PfScreen {
                     confirmingDelete = true;
                     refresh();
                 }
-            }).selected(confirmingDelete).tooltip(Component.translatable("particlefilter.zone.delete.tooltip"));
+            }).selected(confirmingDelete).tooltip(Component.translatable("filtercore.zone.delete.tooltip"));
         button(Style.PRIMARY, Component.translatable("gui.done"), dx + dw - PAD - DONE_WIDTH, footerY, DONE_WIDTH, BUTTON_HEIGHT, this::onClose);
     }
 
@@ -191,7 +191,7 @@ public class ZoneEditScreen extends PfScreen {
     }
 
     private String sizeLabel() {
-        return Theme.caps("particlefilter.zone.size", zone.sizeText());
+        return Theme.caps("filtercore.zone.size", zone.sizeText());
     }
 
     /**
@@ -210,7 +210,7 @@ public class ZoneEditScreen extends PfScreen {
 
     /** "220 blocks affected". */
     public static String volumeText(Zone zone) {
-        return Component.translatable(zone.volume() == 1 ? "particlefilter.zone.volume_one" : "particlefilter.zone.volume",
+        return Component.translatable(zone.volume() == 1 ? "filtercore.zone.volume_one" : "filtercore.zone.volume",
             Zone.formatCount(zone.volume())).getString();
     }
 
@@ -223,7 +223,7 @@ public class ZoneEditScreen extends PfScreen {
         double yaw = Math.toRadians(minecraft.player.getYRot());
         boolean facingAlongZ = Math.abs(Math.cos(yaw)) >= Math.abs(Math.sin(yaw));
         boolean leftRight = alongX == facingAlongZ;
-        return Component.translatable(leftRight ? "particlefilter.zone.dir.left_right" : "particlefilter.zone.dir.front_back").getString();
+        return Component.translatable(leftRight ? "filtercore.zone.dir.left_right" : "filtercore.zone.dir.front_back").getString();
     }
 
     /**

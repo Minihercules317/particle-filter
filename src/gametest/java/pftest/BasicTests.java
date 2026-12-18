@@ -94,7 +94,7 @@ final class BasicTests {
         test("a renamed zone keeps its name in the file", () -> {
             Game.run(() -> PfConfig.createZone(0, 100, 0, 3, 3, 3));
             Menu.open(ZonesPage.ID);
-            Menu.click(Menu.labelled("particlefilter.edit"));
+            Menu.click(Menu.labelled("filtercore.edit"));
             Menu.click(Menu.fields().get(0));
             Menu.key(GLFW.GLFW_KEY_END);
             Menu.type(" of mine");

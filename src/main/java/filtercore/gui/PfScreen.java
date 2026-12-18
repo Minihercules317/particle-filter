@@ -235,9 +235,9 @@ public abstract class PfScreen extends Screen {
 
     /** A clearly labelled "← Back" button that returns to the previous screen. */
     protected FlatButton backButton(int x, int y) {
-        Component label = Component.translatable("particlefilter.back_button");
+        Component label = Component.translatable("filtercore.back_button");
         return button(FlatButton.Style.SECONDARY, label, x, y, font.width(label) + 14, SMALL_BUTTON_HEIGHT, this::onClose)
-            .tooltip(Component.translatable("particlefilter.back.tooltip"));
+            .tooltip(Component.translatable("filtercore.back.tooltip"));
     }
 
     private static void parse(String text, int min, int max, IntConsumer onValue) {
@@ -332,11 +332,11 @@ public abstract class PfScreen extends Screen {
         });
         if (id != null && !id.equals(name)) row.tooltip(Component.literal(id));
         row.add(new Toggle(0, 0, isOn.getAsBoolean(), Component.literal(name), setOn)
-            .tooltip(Component.translatable("particlefilter.entry.switch.tooltip")), switchX);
-        row.add(rowButton(FlatButton.Style.GHOST, Component.translatable("particlefilter.delete"), DELETE_WIDTH, () -> {
+            .tooltip(Component.translatable("filtercore.entry.switch.tooltip")), switchX);
+        row.add(rowButton(FlatButton.Style.GHOST, Component.translatable("filtercore.delete"), DELETE_WIDTH, () -> {
             delete.run();
             refreshNextTick();
-        }).tooltip(Component.translatable("particlefilter.entry.delete.tooltip")), w - DELETE_WIDTH - ENTRY_RIGHT);
+        }).tooltip(Component.translatable("filtercore.entry.delete.tooltip")), w - DELETE_WIDTH - ENTRY_RIGHT);
         return row;
     }
 

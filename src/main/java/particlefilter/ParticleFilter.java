@@ -103,12 +103,13 @@ public final class ParticleFilter {
         ModuleRegistries.TICK.add(ParticleFilter::handleKeys);
         ModuleRegistries.COMMANDS.add(ParticleFilter::registerCommands);
         ModuleRegistries.PAGES.add(new MenuPage(ScanPage.ID, "particlefilter.tab.scan", ScanPage::new));
-        ModuleRegistries.PAGES.add(new MenuPage(HiddenPage.ID, "particlefilter.tab.hidden", HiddenPage::new));
-        ModuleRegistries.PAGES.add(new MenuPage(ZonesPage.ID, "particlefilter.tab.zones", ZonesPage::new));
-        ModuleRegistries.SETTINGS.add(new SettingSwitch("particlefilter.settings.walk", PfConfig::walkInMenu, PfConfig::setWalkInMenu));
-        ModuleRegistries.SETTINGS.add(new SettingSwitch("particlefilter.settings.tracers", PfConfig::zoneTracers, PfConfig::setZoneTracers));
-        for (String section : new String[]{"scan", "hide", "hidden", "zones", "rules", "keys"}) {
-            ModuleRegistries.GUIDE.add("particlefilter.guide." + section);
+        ModuleRegistries.PAGES.add(new MenuPage(HiddenPage.ID, "filtercore.tab.hidden", HiddenPage::new));
+        ModuleRegistries.PAGES.add(new MenuPage(ZonesPage.ID, "filtercore.tab.zones", ZonesPage::new));
+        ModuleRegistries.SETTINGS.add(new SettingSwitch("filtercore.settings.walk", PfConfig::walkInMenu, PfConfig::setWalkInMenu));
+        ModuleRegistries.SETTINGS.add(new SettingSwitch("filtercore.settings.tracers", PfConfig::zoneTracers, PfConfig::setZoneTracers));
+        for (String section : new String[]{"particlefilter.guide.scan", "particlefilter.guide.hide", "filtercore.guide.hidden",
+            "filtercore.guide.zones", "filtercore.guide.rules", "particlefilter.guide.keys"}) {
+            ModuleRegistries.GUIDE.add(section);
         }
     }
 
@@ -155,14 +156,14 @@ public final class ParticleFilter {
         while (TOGGLE_OUTLINES.consumeClick()) {
             ZoneRenderer.alwaysShow = !ZoneRenderer.alwaysShow;
             if (mc.player != null) mc.player.displayClientMessage(Component.translatable(ZoneRenderer.alwaysShow
-                ? "particlefilter.outlines.on" : "particlefilter.outlines.off"), true);
+                ? "filtercore.outlines.on" : "filtercore.outlines.off"), true);
         }
         while (TOGGLE_BLOCK.consumeClick()) toggleTargetedBlock(mc);
         updateShowAll(mc);
         while (CYCLE_MODE.consumeClick()) {
             FilterMode mode = PfConfig.mode().next();
             PfConfig.setMode(mode);
-            if (mc.player != null) mc.player.displayClientMessage(Component.translatable("particlefilter.mode.changed",
+            if (mc.player != null) mc.player.displayClientMessage(Component.translatable("filtercore.mode.changed",
                 Component.translatable(mode.key()).withStyle(ChatFormatting.AQUA)), true);
         }
     }
@@ -177,9 +178,9 @@ public final class ParticleFilter {
         FilterRules.setShowAll(held);
         if (mc.player == null || mc.level == null) return;
         if (held && (changed || mc.level.getGameTime() % 40 == 0)) {
-            mc.player.displayClientMessage(Component.translatable("particlefilter.show_all.on").withStyle(ChatFormatting.AQUA), true);
+            mc.player.displayClientMessage(Component.translatable("filtercore.show_all.on").withStyle(ChatFormatting.AQUA), true);
         } else if (changed) {
-            mc.player.displayClientMessage(Component.translatable("particlefilter.mode.changed",
+            mc.player.displayClientMessage(Component.translatable("filtercore.mode.changed",
                 Component.translatable(PfConfig.mode().key()).withStyle(ChatFormatting.AQUA)), true);
         }
     }

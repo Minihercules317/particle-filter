@@ -41,7 +41,7 @@ public class SettingsScreen extends PfScreen {
     private int titleX;
 
     public SettingsScreen(Screen parent) {
-        super(Component.translatable("particlefilter.settings.title"), parent);
+        super(Component.translatable("filtercore.settings.title"), parent);
     }
 
     @Override
@@ -59,7 +59,7 @@ public class SettingsScreen extends PfScreen {
         for (SettingSwitch setting : ModuleRegistries.SETTINGS.all()) rows.add(settingRow(setting, w));
         if (minecraft.level != null) {
             Row open = new Row(BUTTON_HEIGHT + 2 * SECTION_TEXT_Y, (g, x, y, rw, h, hovered) -> {});
-            open.add(rowButton(Style.SECONDARY, Component.translatable("particlefilter.settings.open_menu"), OPEN_MENU_WIDTH,
+            open.add(rowButton(Style.SECONDARY, Component.translatable("filtercore.settings.open_menu"), OPEN_MENU_WIDTH,
                 () -> minecraft.setScreen(new ParticleFilterScreen(this, null))), (w - OPEN_MENU_WIDTH) / 2);
             rows.add(open);
         }

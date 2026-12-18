@@ -125,7 +125,7 @@ public class ParticleFilterScreen extends PfScreen {
      * The menu on the page with id [page]; null (or an id no page has) opens the page last shown, or else the first.
      */
     public ParticleFilterScreen(Screen parent, String page) {
-        super(Component.translatable("particlefilter.title"), parent);
+        super(Component.translatable("filtercore.title"), parent);
         for (MenuPage p : ModuleRegistries.PAGES.all()) {
             pages.put(p.id(), p.factory().apply(this));
             pageTitles.put(p.id(), Component.translatable(p.titleKey()));
@@ -166,9 +166,9 @@ public class ParticleFilterScreen extends PfScreen {
 
         initSidebar();
         button(Style.GHOST, Component.literal("?"), helpX, wy + CORNER_PAD, CORNER_BUTTON, CORNER_BUTTON, () -> minecraft.setScreen(new GuideScreen(this)))
-            .tooltip(Component.translatable("particlefilter.guide.open"));
+            .tooltip(Component.translatable("filtercore.guide.open"));
         button(Style.GHOST, Component.literal("×"), closeX, wy + CORNER_PAD, CORNER_BUTTON, CORNER_BUTTON, this::onClose)
-            .tooltip(Component.translatable("particlefilter.close"));
+            .tooltip(Component.translatable("filtercore.close"));
         page().init();
     }
 
@@ -402,7 +402,7 @@ public class ParticleFilterScreen extends PfScreen {
         // Sidebar title and the Active rules label.
         Theme.dot(g, wx + 12, wy + 14, 6, Theme.ACCENT);
         Theme.text(g, font, title, wx + 23, wy + 13, Theme.TEXT);
-        Theme.text(g, font, Theme.caps("particlefilter.mode.title"), wx + 10, modesTop - 12, Theme.TEXT_FAINT);
+        Theme.text(g, font, Theme.caps("filtercore.mode.title"), wx + 10, modesTop - 12, Theme.TEXT_FAINT);
 
         renderHeader(g, page().title());
         page().render(g, mouseX, mouseY);

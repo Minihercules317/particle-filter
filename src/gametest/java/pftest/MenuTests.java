@@ -167,7 +167,7 @@ final class MenuTests {
                 }
             }
             Menu.open(ZonesPage.ID);
-            Menu.click(Menu.labelled("particlefilter.edit"));
+            Menu.click(Menu.labelled("filtercore.edit"));
             Game.screenshot("zone-editor");
             Game.run(() -> MC.setScreen(new GuideScreen(new ParticleFilterScreen(null, null))));
             Game.screenshot("guide");

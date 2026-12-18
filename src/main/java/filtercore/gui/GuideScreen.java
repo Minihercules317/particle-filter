@@ -25,7 +25,7 @@ public class GuideScreen extends PfScreen {
     private int titleX;
 
     public GuideScreen(Screen parent) {
-        super(Component.translatable("particlefilter.guide.title"), parent);
+        super(Component.translatable("filtercore.guide.title"), parent);
     }
 
     @Override

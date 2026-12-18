@@ -53,7 +53,7 @@ public class ZonesPage extends Page {
 
     @Override
     public Component title() {
-        return Component.translatable("particlefilter.zones.title");
+        return Component.translatable("filtercore.zones.title");
     }
 
     /** Zones in this world. */
@@ -64,7 +64,7 @@ public class ZonesPage extends Page {
 
     @Override
     public Component subtitle() {
-        return Component.translatable("particlefilter.zones.subtitle");
+        return Component.translatable("filtercore.zones.subtitle");
     }
 
     @Override
@@ -81,11 +81,11 @@ public class ZonesPage extends Page {
     public void init() {
         int cx = screen.cx(), cw = screen.cw(), bodyTop = screen.bodyTop(), bodyBottom = screen.bodyBottom();
         var minecraft = screen.minecraft();
-        screen.headerButton(Style.PRIMARY, Component.translatable("particlefilter.zones.new"), () -> {
+        screen.headerButton(Style.PRIMARY, Component.translatable("filtercore.zones.new"), () -> {
             if (minecraft.player == null) return;
             Zone zone = PfConfig.createZone(minecraft.player.blockPosition());
             if (zone != null) minecraft.setScreen(new ZoneEditScreen(screen, zone));
-        }).tooltip(Component.translatable("particlefilter.zones.new.tooltip"));
+        }).tooltip(Component.translatable("filtercore.zones.new.tooltip"));
 
         screen.addPanel(cx, bodyTop, cw, bodyBottom - bodyTop - LIST_FOOTER, 3);
         List<Row> rows = new ArrayList<>();
@@ -100,7 +100,7 @@ public class ZonesPage extends Page {
                 new Piece(zone.sizeText(), Theme.TEXT_DIM),
                 new Piece(ZoneEditScreen.volumeText(zone), Theme.TEXT_DIM),
                 new Piece(zone.coordsText(), Theme.TEXT_DIM),
-                new Piece(Component.translatable("particlefilter.zones.details_hidden", KindGroups.onCount(ModuleRegistries.KINDS.all(), zone::on)).getString(), Theme.TEXT_DIM)),
+                new Piece(Component.translatable("filtercore.zones.details_hidden", KindGroups.onCount(ModuleRegistries.KINDS.all(), zone::on)).getString(), Theme.TEXT_DIM)),
                 Theme.TEXT_DIM, textWidth);
             int detailsY = TEXT_Y + name.size() * LINE + 2;
             int color = ZoneColors.of(zone);
@@ -111,12 +111,12 @@ public class ZonesPage extends Page {
                 screen.drawLines(g, details, x + TEXT_X, y + detailsY, Theme.TEXT_DIM);
                 if (hovered) ZoneRenderer.updateOutline(o -> o.withHighlighted(zone));
             });
-            row.tooltip(Component.translatable("particlefilter.zones.row.tooltip", zone.sizeText(), ZoneEditScreen.volumeText(zone),
+            row.tooltip(Component.translatable("filtercore.zones.row.tooltip", zone.sizeText(), ZoneEditScreen.volumeText(zone),
                 zone.coordsText(), KindGroups.onCount(ModuleRegistries.KINDS.all(), zone::on)));
-            row.add(screen.rowButton(Style.SECONDARY, Component.translatable("particlefilter.edit"), EDIT_WIDTH,
+            row.add(screen.rowButton(Style.SECONDARY, Component.translatable("filtercore.edit"), EDIT_WIDTH,
                 () -> minecraft.setScreen(new ZoneEditScreen(screen, zone))), editX);
             boolean confirming = zone == confirmingDelete;
-            row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "particlefilter.confirm" : "particlefilter.delete"), DELETE_WIDTH, () -> {
+            row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "filtercore.confirm" : "filtercore.delete"), DELETE_WIDTH, () -> {
                 if (confirmingDelete == zone) {
                     PfConfig.deleteZone(zone);
                     confirmingDelete = null;
@@ -129,15 +129,15 @@ public class ZonesPage extends Page {
         }
         screen.setRows(rows);
 
-        screen.addRenderableWidget(Toggle.labelled(cx, bodyBottom - FOOTER_LINE, ZoneRenderer.alwaysShow, Component.translatable("particlefilter.zones.always_show"),
-            on -> ZoneRenderer.alwaysShow = on)).tooltip(Component.translatable("particlefilter.zones.always_show.tooltip"));
+        screen.addRenderableWidget(Toggle.labelled(cx, bodyBottom - FOOTER_LINE, ZoneRenderer.alwaysShow, Component.translatable("filtercore.zones.always_show"),
+            on -> ZoneRenderer.alwaysShow = on)).tooltip(Component.translatable("filtercore.zones.always_show.tooltip"));
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY) {
         int cx = screen.cx(), cw = screen.cw();
         if (screen.panel().isEmpty()) {
-            screen.drawEmptyState(g, Component.translatable("particlefilter.zones.empty"), Component.translatable("particlefilter.zones.empty.body"),
+            screen.drawEmptyState(g, Component.translatable("filtercore.zones.empty"), Component.translatable("filtercore.zones.empty.body"),
                 cx + cw / 2, emptyStateTop(screen.bodyTop(), screen.bodyBottom()), cw);
         }
     }

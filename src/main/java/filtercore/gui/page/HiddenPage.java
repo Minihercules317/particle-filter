@@ -69,7 +69,7 @@ public class HiddenPage extends Page {
 
     @Override
     public Component title() {
-        return Component.translatable("particlefilter.hidden.title");
+        return Component.translatable("filtercore.hidden.title");
     }
 
     /** Entries of every kind switched on; switched-off ones are listed on the page but don't count as hidden. */
@@ -87,7 +87,7 @@ public class HiddenPage extends Page {
 
     @Override
     public Component subtitle() {
-        return Component.translatable("particlefilter.hidden.subtitle");
+        return Component.translatable("filtercore.hidden.subtitle");
     }
 
     @Override
@@ -164,13 +164,13 @@ public class HiddenPage extends Page {
     private List<Row> hiddenRows() {
         List<Row> rows = new ArrayList<>();
         FilterMode mode = PfConfig.mode();
-        Component pausedTip = Component.translatable("particlefilter.paused.tooltip", Component.translatable(mode.key()));
+        Component pausedTip = Component.translatable("filtercore.paused.tooltip", Component.translatable(mode.key()));
 
         List<KindMenu> kinds = ModuleRegistries.KINDS.all();
         boolean names = KindGroups.showNames(kinds);
         List<KindGroups.Group> everywhere = KindGroups.of(kinds, PfConfig::hiddenEverywhere, PfConfig::disabledEverywhere);
         if (!everywhere.isEmpty()) {
-            rows.add(section(Theme.caps("particlefilter.hidden.section_everywhere", KindGroups.count(everywhere)), !mode.global, pausedTip));
+            rows.add(section(Theme.caps("filtercore.hidden.section_everywhere", KindGroups.count(everywhere)), !mode.global, pausedTip));
             for (KindGroups.Group group : everywhere) {
                 FilterKind kind = group.menu().kind();
                 if (names) rows.add(screen.kindRow(group.menu()));
@@ -210,7 +210,7 @@ public class HiddenPage extends Page {
     /** Section label, with a Paused pill while Active rules leaves this kind of rule out. */
     private Row section(String label, boolean paused, Component pausedTip) {
         var font = screen.font();
-        String pausedText = Theme.caps("particlefilter.paused");
+        String pausedText = Theme.caps("filtercore.paused");
         var shown = screen.wrap(label, screen.panel().contentWidth() - 4 - (paused ? pausedRoom(pausedText) : 0));
         int lastY = SECTION_TOP + (shown.size() - 1) * LINE;
         int lastWidth = font.width(shown.get(shown.size() - 1));
@@ -226,7 +226,7 @@ public class HiddenPage extends Page {
     private Row zoneSection(Zone zone, boolean here, boolean paused, Component pausedTip) {
         var font = screen.font();
         int w = screen.panel().contentWidth();
-        String pausedText = Theme.caps("particlefilter.paused");
+        String pausedText = Theme.caps("filtercore.paused");
         // Delete zone at the right, Edit left of it in this world; the text keeps clear of the leftmost button.
         int deleteX = w - ZONE_BUTTONS_RIGHT - ZONE_DELETE_WIDTH;
         int editX = deleteX - BUTTON_GAP - ZONE_EDIT_WIDTH;
@@ -236,7 +236,7 @@ public class HiddenPage extends Page {
         // "ZONE · name · x, y, z", wrapped left of the buttons; the Paused pill follows the last line.
         int room = buttonsX - ZONE_TEXT_GAP - DOT_TEXT_X - (paused ? pausedRoom(pausedText) : 0);
         var shown = screen.wrapPieces(List.of(
-            new Piece(Theme.caps(here ? "particlefilter.hidden.section_zone" : "particlefilter.hidden.section_zone_elsewhere"), nameColor),
+            new Piece(Theme.caps(here ? "filtercore.hidden.section_zone" : "filtercore.hidden.section_zone_elsewhere"), nameColor),
             new Piece(zone.name, nameColor),
             new Piece(zone.coordsText(), Theme.TEXT_FAINT)), Theme.TEXT_FAINT, room);
         int lastY = SECTION_TOP + (shown.size() - 1) * LINE;
@@ -249,15 +249,15 @@ public class HiddenPage extends Page {
             if (paused) Theme.pill(g, font, pausedText, x + DOT_TEXT_X + lastWidth + PILL_GAP, y + lastY - 2, Theme.fade(Theme.WARNING, 0.16f), Theme.WARNING);
             if (hovered && here) ZoneRenderer.updateOutline(o -> o.withHighlighted(zone));
         });
-        Component where = Component.translatable("particlefilter.hidden.zone_where", zone.coordsText(), zone.sizeText(),
+        Component where = Component.translatable("filtercore.hidden.zone_where", zone.coordsText(), zone.sizeText(),
             ZoneEditScreen.volumeText(zone), zone.world, zone.dimension);
         row.tooltip(paused ? Component.empty().append(where).append("\n").append(pausedTip) : where);
         if (here) {
-            row.add(screen.rowButton(Style.GHOST, Component.translatable("particlefilter.edit"), ZONE_EDIT_WIDTH,
+            row.add(screen.rowButton(Style.GHOST, Component.translatable("filtercore.edit"), ZONE_EDIT_WIDTH,
                 () -> screen.minecraft().setScreen(new ZoneEditScreen(screen, zone))), editX, buttonY);
         }
         boolean confirming = zone == confirmingDelete;
-        row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "particlefilter.confirm" : "particlefilter.zone.delete"), ZONE_DELETE_WIDTH, () -> {
+        row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "filtercore.confirm" : "filtercore.zone.delete"), ZONE_DELETE_WIDTH, () -> {
             if (confirmingDelete == zone) {
                 PfConfig.deleteZone(zone);
                 confirmingDelete = null;
@@ -265,14 +265,14 @@ public class HiddenPage extends Page {
                 confirmingDelete = zone;
             }
             screen.refreshNextTick();
-        }).selected(confirming).tooltip(Component.translatable("particlefilter.zone.delete.tooltip")), deleteX, buttonY);
+        }).selected(confirming).tooltip(Component.translatable("filtercore.zone.delete.tooltip")), deleteX, buttonY);
         return row;
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY) {
         if (screen.panel().isEmpty()) {
-            screen.drawEmptyState(g, Component.translatable("particlefilter.hidden.empty"), Component.translatable("particlefilter.hidden.empty.body"),
+            screen.drawEmptyState(g, Component.translatable("filtercore.hidden.empty"), Component.translatable("filtercore.hidden.empty.body"),
                 screen.cx() + screen.cw() / 2, emptyStateTop(screen.panel().getY(), screen.bodyBottom()), screen.cw());
         }
     }
