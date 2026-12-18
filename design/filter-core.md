@@ -1,0 +1,173 @@
+# Filter Core: what to separate, and in what order
+
+Design for splitting Particle Filter into a shared core mod and filter mods built on it. Written by Claude
+(Claude Code) on 2026-12-18 from the owner's decisions below; update it as steps land.
+
+## Context
+Particle Filter 1.3.0 shipped on 2026-12-17. The owner wants one shared base for a family of filter mods
+(Particle Filter, Render Filter, later Sound Filter and Light Filter). Render Filter's prototype (a private repo
+for now) is parked until the core can carry it. Today everything is particle-only: `Zone.particles`, `FilterRules`, the menu,
+the scan. muad-yasin's outside review of 1.3.0 (not in the repo; its "Core with modules" through "Build tooling"
+sections) is the reference. None of its seams has been built yet: `PfConfig` still calls `FilterRules`, `render` imports `gui`, and the
+root class knows every feature.
+
+**Owner's decisions (2026-12-18):**
+- **Filter Core is its own CurseForge project and jar.** Every filter mod declares it as a required dependency.
+- **One repo.** Core, Particle Filter and Render Filter all live in `particle-filter`, built and released from it.
+  Render Filter's code becomes public once it moves in.
+- **Shared zones and one menu.** A zone can hold entries of every kind. Each installed filter adds its own pages, its
+  own section in the zone editor and its own settings.
+- **Render Filter is the second module.** It proves the core before anything is released. Sound Filter comes after.
+
+## What goes where
+
+### Filter Core (`filtercore`, both versions): everything that doesn't know what is being filtered
+| Part | Comes from | Change |
+|---|---|---|
+| World identity + change event | `FilterRules.currentWorld/tick`, `oldSingleplayerKey` | Own class (`WorldKey`). Fires "world changed" and "dimension changed" in today's tick order (review refactor 1). |
+| Zones | `config/Zone` | Box, name, color, world: unchanged. Entries become per kind: `kind → {on, off}`. Edits go through config methods, with an "edited by hand" event. |
+| Config + saving | `PfConfig` (load, atomic save, ACL copy, flush/unsaved/batch, `Window`, mode) | `CoreConfig` with change listeners (refactor 2), one section per module, unknown members kept on save, `IntSetting(min, max, default)` (refactor 9) |
+| Active rules + Show All | `FilterMode`, `FilterRules.showAll` | Shared by every kind |
+| Entry patterns | `ParticlePattern` grammar (`id`, `mod:*`, `*`, `@block`, `#tag`, `TagCheck`) | Generic `EntryPattern`. Each kind says whether it takes a `@block` part (particles and sounds do; render doesn't). |
+| Compiled rules | `FilterRules.Rules/ZoneBox/Snapshot`, `compile` | Generic per-kind snapshot (`KindRules`), rebuilt on config/world change. Each kind gets its own volatile snapshot for its hot path. |
+| Scan engine | `ZoneFit`, `Regroup`, `SpawnRecorder`, `ResultTree`, `FittedZones` (Here) | Already game-free or nearly. They work on (key, position) events from any kind. The kind supplies its folder labels. |
+| Zone outlines | `render/ZoneRenderer`, zone palette from `Theme` | No `gui` import. Palette and `mix` move beside `Zone`, with a test that palette size = `COLOR_COUNT`. One outline value. A menu-open check the gui registers (refactors 6–7). |
+| UI toolkit | `gui/widget/*`, `Theme`, generic half of `PfScreen` | As is |
+| Menu shell + shared pages | `ParticleFilterScreen`, `ZonesPage`, `ZoneEditScreen`, `HiddenPage`, `SettingsScreen`, `GuideScreen`, `MenuWalking` + `KeyboardInputMixin` | `Tab` enum → page registry. Hidden page and zone editor group entries by kind. Settings rows and guide sections come from registries. |
+| Registries / API | `ParticleFilter` keys, tick order, commands | `filtercore.api`: `FilterModule` gives kinds, pages, settings, keys, tick actions, commands, guide sections. Modules register through a static, thread-safe registry; the core reads it lazily or at load complete, never in its own client setup (see the facts below). |
+| Loader glue | `loader/NeoForgeEntry`, `ForgeEntry`, `ModNames`, `targetedBlock()` | Core's entry points; `ModNames` behind a lookup the loader installs (edge 5) |
+
+### Particle Filter (`particlefilter`, both versions): the particle kind
+- `ParticleEngineMixin` (spawn, destroy and crack hooks), `ParticleKey` (`particle@block` keys), the particle
+  `FilterKind` and its hot-path checks (`isParticleHidden`, `hidesEverythingFrom`).
+- `ParticleScan` (spawn recording) and the particle parts of `ScanPage`: Here, Zone options, scan radius and seconds.
+- Toggle block key, Scan key, `/particles` (opens the shared menu on its pages), the particle lang keys, and the
+  particle settings (scan seconds/radius, source distance, max zones, merge %).
+
+### Render Filter (`renderfilter`, 1.21.1 NeoForge only, needs Flywheel): render kinds
+- Two kinds: block entity types and entity types (patterns `id`, `ns:*`, `*`, no `@block`).
+- `FlywheelHook`, the dispatcher mixins, and the profiler as its scan (sources are BE/entity positions, so Here
+  works). `/renderfilter test` and the bench stay as dev tools.
+- From the private repo, only the mod code, the bench and the findings move in. `results/`, `world-copy/` and the
+  Prism driver stay private.
+
+### Compatibility kept for players
+- Mod id `particlefilter`, `/particles` and keybind names stay. Core keys keep their `key.particlefilter.*` names, so
+  existing binds in `options.txt` survive.
+- The core's own file is `config/filtercore.json`. On its first start it reads zones, mode and window from
+  `particlefilter.json` and leaves that file untouched, so going back to 1.3.0 still works (zones made after the move
+  aren't carried back).
+
+## Order of work
+Each step keeps behaviour, or is a test-first fix. GUI steps get the CLAUDE.md pixel compare. Mixin steps get
+`runClientTest` on both versions. Work on a branch (`feature/filter-core`). Pushing the branch waits for the owner's OK.
+
+**0. Design doc + lookups (no code).** This file, plus the build and release facts below, looked up from the
+tools' sources rather than guessed.
+
+**1. Cut the package edges, one jar** (review "Order of work" steps 3–11). Done: 1.1 `d013455`, 1.2 `351ab64`.
+1. World seam (`WorldKey`) and world-change event; `onClientTick` reacts to it in today's order.
+2. Config change listeners; `PfConfig` stops calling `FilterRules.rebuild()`; the tag supplier is passed in.
+3. Palette and `mix` out of `gui`; a menu-open check instead of `instanceof PfScreen`; one outline value.
+4. `targetedBlock()` helper and local loggers (edges 3–4); the `ModNames` lookup (edge 5).
+5. Spawn-observer hook: the mixin calls registered observers, not `ParticleScan` (edge 6).
+6. Registries for keys, tick actions, commands, pages (`Tab` → registry), settings rows, guide sections.
+
+**2. Make the data kind-aware, still one jar, particle as the only kind:**
+- `FilterKind` + `EntryPattern` + per-kind compiled rules. `FilterRules` becomes the particle kind's facade.
+- `Zone` entries per kind. Test first that a 1.3.0 file loads the same and saves its particle entries readably.
+- Config sections, with unknown members kept (tests: a 1.2.0 and a 1.3.0 file read the same; an unknown member
+  survives a load and a save).
+- Packages renamed into `filtercore.*` and `particlefilter.*`, with `filtercore.api` as the only package a module
+  imports. Lang keys split by mod. Hidden page and zone editor group by kind; with one kind they look identical
+  (pixel compare).
+
+**3. Split the build into two jars:**
+- Stonecutter branches `core` and `particle` (per the review's tooling table: branches, not new trees).
+- Each mod has its own `mods.toml` (Particle Filter requires `filtercore`), its own mixin config, and a refmap on
+  Forge (mixins compiled by the Forge project).
+- Dev runs and `runClientTest` load both mods. `buildAndCollect` collects both jars. CI builds both.
+- `filtercore.json` migration, test first.
+- The owner checks both jars in ATM10.
+
+**4. Render Filter as a module:**
+- Its own branch, 1.21.1-neoforge only. Port `RenderRules` onto the two render kinds, so rules persist and show in
+  the menu and zone editor instead of debug commands.
+- Profiler page + Here. Re-run the bench (`runBench -Ponly=check,mixed`) and the world-copy test.
+- Re-check Create/Flywheel/Mekanism versions first. Fix in the core whatever doesn't fit, before freezing the API.
+
+**5. Release tooling, then release Particle Filter on the core** (Render Filter's own release is a later decision):
+- Per-mod versions, changelogs and tags (`filtercore-v1.0.0`, `particlefilter-v…`).
+- `release.yml` and `publish-curseforge.sh` handle several CurseForge projects and declare the core relation.
+- The `release` skill is updated.
+- README, mod metadata and website get the AI disclosure for each mod. Broad wording stays.
+- **Owner:** create the Filter Core CurseForge project and give its id.
+
+## Critical files
+`src/main/java/particlefilter/{ParticleFilter, config/PfConfig, config/Zone, filter/FilterRules, filter/ParticlePattern,
+mixin/ParticleEngineMixin, render/ZoneRenderer, gui/ParticleFilterScreen, gui/PfScreen, gui/page/*, scan/*}`,
+`settings.gradle.kts`, `stonecutter.gradle.kts`, `stonecutter.properties.toml`, `build.*.gradle.kts`,
+`src/main/resources/META-INF/mods.toml`, `.github/workflows/*`, `scripts/publish-curseforge.sh`,
+`.claude/skills/release/`; Render Filter: its prototype's `renderfilter/*` classes.
+
+## Verification
+- Every step: `mise exec -- ./gradlew build` (unit tests on both versions) and `runClientTest` on both versions.
+- New seams get unit tests first (world events, listeners, palette size, kind-aware zones, config round-trips with old
+  files and unknown members).
+- GUI refactors: pixel compare before and after, on the same deterministic setup.
+- After step 3: both jars in a fresh dev client and in the owner's ATM10 (owner). Remove the core jar and check the
+  loader names the missing dependency.
+- After step 4: render bench checks pass; a zone holding particle and render entries hides both; the menu works at
+  500 × 250.
+
+## Build and release facts (step 0)
+These come from the tools' sources, read on 2026-12-18. Items marked unconfirmed still need checking.
+
+**Stonecutter 0.9.8 branches**
+- One tree can hold several branches, declared in `settings.gradle.kts`:
+  `create(rootProject) { branch("core") { … }; branch("render") { versions("1.21.1-neoforge" to "1.21.1").buildscript(…) } }`.
+- `branch("x")` with no lambda copies the root's versions.
+- Each branch is the project `:<branch>`. Its source is in `<branch>/src/` and its version nodes in
+  `<branch>/versions/<ver>/`, so step 3 moves `src/` into `core/src/` and `particle/src/`.
+- A branch root must not apply `java` or `base`.
+- The tree has one active version. A branch without it (`render` while `1.20.1-forge` is active) stays inactive.
+- `stonecutter parameters {}` applies to every node of every branch.
+- A build script reaches the same version in another branch with `sc.node.sibling("core")`.
+- Unconfirmed: whether `stonecutter.properties.toml` is read per branch. It loads from the controller's folder, so
+  it is probably shared, which means per-mod versions need branch-prefixed keys.
+- Sources: [TreeBuilderImpl](https://codeberg.org/stonecutter/stonecutter/src/commit/73632f3266a1e81683dedb4a52168ec53c583442/stonecutter/src/main/kotlin/dev/kikugie/stonecutter/settings/tree/TreeBuilderImpl.kt)
+  and the [project model docs](https://codeberg.org/stonecutter/docs/src/commit/b7c0f09642e7b2bb4662f1c81835da01c85caddc/docs/docs/wiki/v2/reference/gradle-api/project-model.md).
+
+**ModDevGradle (both plugins)**
+- A dev run loads another project's mod with
+  `mods { register("filtercore") { sourceSet(project(":core:X").sourceSets.main.get()) } }`, after
+  `evaluationDependsOn(":core:X")`.
+- The add-on compiles with `implementation(project(":core:X"))`.
+- Legacyforge picks the core's named (Mojang-mapped) classes for project dependencies. Only `jarJar` gets the
+  reobfuscated jar.
+- Mixins are set up per project. Each mod with mixins needs its own annotation processor, refmap and
+  `mixin { config(…) }`. Forge dev runs need one `--mixin.config` per config, the core's included.
+- The `gametest` source set carries over: list core main, add-on main and add-on gametest in `mods {}`.
+- Sources: [MDG test project](https://github.com/neoforged/ModDevGradle/blob/904903d91679cceb4cadd7481716049154fd704c/testproject/build.gradle)
+  and `LegacyForgeModDevPlugin.java` (lines 221–250) at the same commit.
+
+**CurseForge relations**
+- Add-on uploads add `"relations": {"projects": [{"slug": "<core-slug>", "type": "requiredDependency"}]}` to the
+  metadata.
+- An unknown slug fails the upload (error 1018), so the core's CurseForge project must exist before the first add-on
+  upload.
+- Unconfirmed: whether the core project must also be approved first.
+- Sources: [upload API](https://support.curseforge.com/en/support/solutions/articles/9000197321-curseforge-upload-api)
+  and [mc-publish errors](https://github.com/Kir-Antipov/mc-publish/blob/c23376546a97f5ba7984e94445da359459b14419/src/platforms/curseforge/curseforge-error.ts).
+
+**Registering modules**
+- Forge 47 runs each loading stage for all mods at once, whatever the `ordering`.
+- NeoForge 21.1 makes a mod's construct and setup wait for the mods it declares `ordering = "AFTER"`. The core
+  never waits for its add-ons.
+- So add-ons register through the core's static, thread-safe registry, from their constructor or client setup. The
+  core reads the registry lazily or at load complete, never during its own client setup.
+- `ServiceLoader.load(FMLLoader.getGameLayer(), …)` also works on both loaders (`META-INF/services` becomes module
+  `provides`). It is unconfirmed in MDG folder-based dev runs.
+- IMC is the weakest option: its payloads are untyped and it arrives after client setup.
+- Sources: FML 4.0.44 `ModLoader.dispatchParallelTask`, Forge `fmlcore` 47.4.28 `ModList.futureVisitor`,
+  securejarhandler `SimpleJarMetadata`.
