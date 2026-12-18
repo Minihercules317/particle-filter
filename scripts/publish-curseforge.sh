@@ -34,7 +34,7 @@ while (($#)); do
   shift
 done
 [[ $release_type =~ ^(release|beta|alpha)$ ]] || { echo "--type must be release, beta or alpha" >&2; exit 1; }
-[[ -n $version ]] || version=$(sed -n 's/^mod\.version = "\(.*\)"/\1/p' stonecutter.properties.toml)
+[[ -n $version ]] || version=$(sed -n '/^\[particle\]/,/^\[/ s/^mod\.version = "\(.*\)"/\1/p' stonecutter.properties.toml)
 
 # particlefilter-<loader>-<version>+<mc>.jar, as written by ./gradlew buildAndCollect; every build needs its jar.
 declare -A jars=()

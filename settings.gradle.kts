@@ -11,15 +11,17 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-// One build per Minecraft version and loader, as versions/<mc>-<loader>, each using build.<loader>.gradle.kts.
-// The source in src/ is shared; `//? if ...` comments switch the parts that differ (see stonecutter.gradle.kts).
+// Two mods, each a Stonecutter branch with its own source: core/ (Filter Core) and particle/ (Particle Filter, which
+// needs the core). Each has one build per Minecraft version and loader, as <branch>/versions/<mc>-<loader>, and both
+// use the root's build.<loader>.gradle.kts. A branch's source is shared by its builds; `//? if ...` comments switch the
+// parts that differ (see stonecutter.gradle.kts).
 stonecutter {
     create(rootProject) {
-        fun target(minecraft: String, loader: String) =
-            version("$minecraft-$loader", minecraft).buildscript("build.$loader.gradle.kts")
-
-        target("1.21.1", "neoforge")
-        target("1.20.1", "forge")
+        for (mod in listOf("core", "particle")) branch(mod) {
+            // Inside the branch, so these are the branch's versions (the tree has none of its own).
+            version("1.21.1-neoforge", "1.21.1").buildscript("../build.neoforge.gradle.kts")
+            version("1.20.1-forge", "1.20.1").buildscript("../build.forge.gradle.kts")
+        }
         vcsVersion = "1.21.1-neoforge"
     }
 }

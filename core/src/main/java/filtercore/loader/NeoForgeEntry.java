@@ -1,4 +1,4 @@
-package particlefilter.loader;
+package filtercore.loader;
 
 //? if neoforge {
 import filtercore.FilterCore;
@@ -17,16 +17,18 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
-import particlefilter.ParticleFilter;
 
-/** NeoForge entry point; only loaded on the client. */
-@Mod(value = ParticleFilter.MOD_ID, dist = Dist.CLIENT)
+/**
+ * NeoForge entry point of Filter Core; only loaded on the client. Filter modules declare their dependency on the core
+ * with ordering AFTER, so NeoForge builds them after this has run.
+ */
+@Mod(value = FilterCore.MOD_ID, dist = Dist.CLIENT)
 public final class NeoForgeEntry {
 
     public NeoForgeEntry(IEventBus modBus, ModContainer container) {
         ModNames.install(namespace -> ModList.get().getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()));
         FilterCore.init(FMLPaths.CONFIGDIR.get());
-        ParticleFilter.init();
+        // The registries are read when the game asks, so every module's entries are there by then.
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> ModuleRegistries.KEYS.all().forEach(event::register));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ModuleRegistries.tick());
         NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> ModuleRegistries.registerCommands(event.getDispatcher()));

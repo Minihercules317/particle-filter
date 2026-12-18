@@ -28,10 +28,12 @@ import java.util.function.Supplier;
 
 /**
  * The core's own client setup: config, the world-change wiring, and the core's keybinds, tick work, menu pages,
- * settings switches and guide sections, added to {@link ModuleRegistries} at the core's fixed orders. Runs before any
- * filter module adds its own (the loader entry points call it first).
+ * settings switches and guide sections, added to {@link ModuleRegistries} at the core's fixed orders. Filter modules add
+ * theirs from their own setup, which may run before or after this one (Forge builds every mod at once).
  */
 public final class FilterCore {
+
+    public static final String MOD_ID = "filtercore";
 
     /**
      * Shared with Particle Filter's keys. The core's keys keep their {@code key.particlefilter.*} names, so binds saved

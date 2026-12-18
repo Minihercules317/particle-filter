@@ -22,8 +22,13 @@ AI disclosure: this mod's code was written by an AI (Claude, by Anthropic). Mini
 [[mixins]]
 config = "particlefilter.mixins.json"
 
-[[mixins]]
-config = "filtercore.mixins.json"
+# Filter Core: the menu, zones and rules. NeoForge builds Particle Filter after it.
+[[dependencies.particlefilter]]
+modId = "filtercore"
+${required}
+versionRange = "[${core_version},)"
+ordering = "AFTER"
+side = "CLIENT"
 
 [[dependencies.particlefilter]]
 modId = "${loader}"

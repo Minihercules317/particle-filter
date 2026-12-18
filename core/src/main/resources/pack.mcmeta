@@ -1,0 +1,6 @@
+{
+  "pack": {
+    "description": "Filter Core resources",
+    "pack_format": ${pack_format}
+  }
+}

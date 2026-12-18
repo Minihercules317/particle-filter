@@ -1,11 +1,11 @@
-package particlefilter.loader;
+package filtercore.loader;
 
 //? if forge {
-/*import net.minecraftforge.api.distmarker.Dist;
-import filtercore.FilterCore;
+/*import filtercore.FilterCore;
 import filtercore.api.ModuleRegistries;
 import filtercore.gui.ModNames;
 import filtercore.render.ZoneRenderer;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -22,10 +22,13 @@ import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.network.NetworkConstants;
-import particlefilter.ParticleFilter;
 
-/^* Forge entry point. Forge loads it on servers too, where it only declares that servers don't need the mod. ^/
-@Mod(ParticleFilter.MOD_ID)
+/^*
+ * Forge entry point of Filter Core. Forge loads it on servers too, where it only declares that servers don't need the
+ * mod. Forge builds every mod at once, so filter modules may add their entries before or after this runs: the
+ * registries are read only when the game asks.
+ ^/
+@Mod(FilterCore.MOD_ID)
 public final class ForgeEntry {
 
     public ForgeEntry() {
@@ -39,7 +42,6 @@ public final class ForgeEntry {
         static void init(IEventBus modBus) {
             ModNames.install(namespace -> ModList.get().getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()));
             FilterCore.init(FMLPaths.CONFIGDIR.get());
-            ParticleFilter.init();
             modBus.addListener(EventPriority.NORMAL, false, RegisterKeyMappingsEvent.class,
                 event -> ModuleRegistries.KEYS.all().forEach(event::register));
             MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, event -> {

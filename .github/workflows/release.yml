@@ -24,7 +24,7 @@ jobs:
 
       - name: Check the tag matches the mod version
         run: |
-          version=$(sed -n 's/^mod\.version = "\(.*\)"/\1/p' stonecutter.properties.toml)
+          version=$(sed -n '/^\[particle\]/,/^\[/ s/^mod\.version = "\(.*\)"/\1/p' stonecutter.properties.toml)
           if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
             echo "Tag $GITHUB_REF_NAME doesn't match mod.version $version in stonecutter.properties.toml" >&2
             exit 1

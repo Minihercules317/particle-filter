@@ -1,6 +1,6 @@
 # Particle Filter
 
-<img src="src/main/resources/particlefilter.png" alt="Particle Filter icon" width="128">
+<img src="particle/src/main/resources/particlefilter.png" alt="Particle Filter icon" width="128">
 
 A client-side Minecraft mod (NeoForge 1.21.1 and Forge 1.20.1) for hiding exactly the particles you don't want: everywhere, only inside areas you choose, or only for specific blocks' breaking and mining effects. Everything else keeps its particles.
 
@@ -115,13 +115,13 @@ The features were first prototyped inside a fork of [Particle Core](https://gith
 
 ## Building
 
-Requires JDK 21; Gradle downloads JDK 17 for the Forge 1.20.1 build itself. The build uses [Stonecutter](https://stonecutter.kikugie.dev/) to make a jar for each Minecraft version and loader from the same source.
+Requires JDK 21; Gradle downloads JDK 17 for the Forge 1.20.1 build itself. The repo holds two mods: Filter Core (`core/`), the shared menu, zones and rules, and Particle Filter (`particle/`), which needs it. The build uses [Stonecutter](https://stonecutter.kikugie.dev/) to make a jar of each mod for each Minecraft version and loader from the same source.
 
 ```sh
 ./gradlew build buildAndCollect
 ```
 
-The jars are written to `build/libs/<version>/`. `./gradlew :1.21.1-neoforge:runClient` (or `:1.20.1-forge:runClient`) starts a development client.
+The jars are written to `build/libs/<version>/`, each mod under its own version. `./gradlew :particle:1.21.1-neoforge:runClient` (or `:particle:1.20.1-forge:runClient`) starts a development client with both mods.
 
 ## License
 

@@ -38,8 +38,8 @@ import java.util.Optional;
 
 /**
  * Client-only setup of the particle kind: the keybinds, per-tick work, {@code /particles}, the Scan page, the guide
- * sections and the kind's menu it adds to {@link ModuleRegistries}, after the core's own setup ({@link FilterCore}).
- * The loader entry points in {@code particlefilter.loader} run those registries from each mod loader's events.
+ * sections and the kind's menu it adds to {@link ModuleRegistries}. Filter Core ({@link FilterCore}) runs those
+ * registries from each mod loader's events; on Forge this may run before or after the core's own setup.
  */
 public final class ParticleFilter {
 

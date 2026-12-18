@@ -19,10 +19,10 @@ Argument: the new version, e.g. `1.2.0` (no leading `v`). If it's missing, sugge
 - Show the section to the user and wait for an OK. CI and CurseForge both publish it word for word.
 
 ## 3. Version bump, build, test
-- Set `mod.version = "<version>"` in `stonecutter.properties.toml`.
+- Set `mod.version = "<version>"` under `[particle]` in `stonecutter.properties.toml` (Filter Core has its own under `[core]`; releasing both is step 5 of `design/filter-core.md`, not done yet).
 - Check `stonecutter.gradle.kts` says `stonecutter active "1.21.1-neoforge"` (run `./gradlew "Reset active project"` if not).
 - `mise exec -- ./gradlew build buildAndCollect` must pass; it writes one jar per version and loader to `build/libs/<version>/`.
-- Play the in-game tests on both versions: `mise exec -- ./gradlew :1.21.1-neoforge:runClientTest`, then `:1.20.1-forge:runClientTest`. Every test must pass; look through the screenshots in `run/<mc>-<loader>-test/screenshots/`.
+- Play the in-game tests on both versions: `mise exec -- ./gradlew :particle:1.21.1-neoforge:runClientTest`, then `:particle:1.20.1-forge:runClientTest`. Every test must pass; look through the screenshots in `run/<mc>-<loader>-test/screenshots/`.
 - Then ask the user to play with `particlefilter-neoforge-<version>+1.21.1.jar` in their ATM10 instance (`mc-deploy pf`, with the game closed) and say whether anything feels off, mainly with other mods' particles. Don't tag until they have.
 
 ## 4. Commit, tag, push
