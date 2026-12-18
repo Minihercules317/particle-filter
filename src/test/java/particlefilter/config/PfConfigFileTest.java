@@ -3,6 +3,7 @@ package particlefilter.config;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.world.WorldKey;
 
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -25,9 +27,56 @@ class PfConfigFileTest {
     @TempDir
     Path dir;
 
+    /** Listeners and the tag source a test installed, taken out again after it. */
+    private final List<Runnable> cleanUp = new ArrayList<>();
+
     @AfterEach
     void leaveTheWorld() {
+        cleanUp.forEach(Runnable::run);
+        PfConfig.setTagSource(() -> ParticlePattern.TagCheck.NONE);
         WorldKey.set(null, null, null);
+    }
+
+    @Test
+    void rulesListenersRunOnLoadAndOnEveryRuleChangeButNotForOtherSettings() throws IOException {
+        int[] calls = {0};
+        cleanUp.add(PfConfig.onRulesChanged(() -> calls[0]++));
+
+        PfConfig.load(dir.resolve("particlefilter.json"));
+        assertEquals(1, calls[0], "load");
+        PfConfig.setHiddenEverywhere("minecraft:smoke", true);
+        PfConfig.setMode(FilterMode.ZONES);
+        assertEquals(3, calls[0], "rule and mode changes");
+        PfConfig.setScanSeconds(9);
+        PfConfig.setWalkInMenu(true);
+        assertEquals(3, calls[0], "settings that aren't rules");
+    }
+
+    @Test
+    void compiledRulesFollowTheConfigOnceListening() throws IOException {
+        cleanUp.add(PfConfig.onRulesChanged(FilterRules::rebuild));
+        Path file = dir.resolve("particlefilter.json");
+        Files.writeString(file, "{\"hiddenParticles\": [\"minecraft:smoke\"]}");
+
+        PfConfig.load(file);
+        assertTrue(FilterRules.isParticleHidden("minecraft:smoke", "minecraft:smoke", 0, 0, 0));
+        PfConfig.setMode(FilterMode.ZONES);
+        assertFalse(FilterRules.isParticleHidden("minecraft:smoke", "minecraft:smoke", 0, 0, 0), "Everywhere paused");
+        PfConfig.setMode(FilterMode.ALL);
+        PfConfig.setHiddenEverywhere("minecraft:smoke", false);
+        assertFalse(FilterRules.isParticleHidden("minecraft:smoke", "minecraft:smoke", 0, 0, 0), "deleted");
+    }
+
+    @Test
+    void hidingATagDropsTheEntriesItCoversByTheInstalledTags() throws IOException {
+        PfConfig.setTagSource(() -> (block, tag) -> block.equals("minecraft:iron_ore") && tag.equals("c:ores"));
+        PfConfig.load(dir.resolve("particlefilter.json"));
+        PfConfig.setHiddenEverywhere("*@minecraft:iron_ore", true);
+        PfConfig.setHiddenEverywhere("*@minecraft:stone", true);
+
+        PfConfig.setHiddenEverywhere("*@#c:ores", true);
+
+        assertEquals(List.of("*@minecraft:stone", "*@#c:ores"), PfConfig.hiddenParticles());
     }
 
     private List<Path> files() throws IOException {

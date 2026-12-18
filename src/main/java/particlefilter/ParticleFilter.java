@@ -71,6 +71,8 @@ public final class ParticleFilter {
             if (change.worldChanged()) ParticleFilterScreen.forgetLastPage();
         });
         WorldKey.onChange(change -> ParticleScan.reset());
+        PfConfig.onRulesChanged(FilterRules::rebuild);
+        PfConfig.setTagSource(FilterRules::tags);
         PfConfig.load(configDir.resolve("particlefilter.json"));
     }
 

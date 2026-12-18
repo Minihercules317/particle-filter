@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.world.WorldKey;
 
@@ -33,11 +32,13 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * Persistent settings in config/particlefilter.json. Only used on the client thread; particle spawning reads the
- * compiled {@link FilterRules} snapshot instead.
+ * compiled {@code FilterRules} snapshot instead, which a {@link #onRulesChanged} listener rebuilds.
  *
  * Particle entries are {@link particlefilter.filter.ParticlePattern}s: particle type ids ("ae2:energy_fx") or, for
  * particles a mod creates without a type, class names, optionally with the block they were made from after "@", and
@@ -210,8 +211,29 @@ public final class PfConfig {
     private static boolean savePending;
     /** Goes up with every change, so screens can tell when what they worked out from the settings is out of date. */
     private static int revision;
+    private static final List<Runnable> rulesListeners = new CopyOnWriteArrayList<>();
+    /** Answers "#tag" entries when hiding a group drops the entries it covers; none until the game installs its own. */
+    private static Supplier<ParticlePattern.TagCheck> tagSource = () -> ParticlePattern.TagCheck.NONE;
 
     private PfConfig() {}
+
+    /**
+     * Calls [listener] after the rules, zones or Active rules change: on {@link #load} and on every {@link #changed},
+     * in the order listeners were added. Other settings don't call it. Returns what removes it again.
+     */
+    public static Runnable onRulesChanged(Runnable listener) {
+        rulesListeners.add(listener);
+        return () -> rulesListeners.remove(listener);
+    }
+
+    /** Where block tags come from when hiding a group drops the narrower entries it covers. */
+    public static void setTagSource(Supplier<ParticlePattern.TagCheck> source) {
+        tagSource = source;
+    }
+
+    private static void rulesChanged() {
+        for (Runnable listener : rulesListeners) listener.run();
+    }
 
     /** Increases whenever a setting, rule or zone changes. */
     public static int revision() {
@@ -263,7 +285,7 @@ public final class PfConfig {
         saveBlocked = !loaded.safeToSave();
         assignColors(data.zones);
         save(); // writes defaults on first run and upgrades older formats
-        FilterRules.rebuild();
+        rulesChanged();
     }
 
     /** What [read] found: the settings, and whether the file may be overwritten by later saves. */
@@ -423,11 +445,11 @@ public final class PfConfig {
         return acl;
     }
 
-    /** Saves and recompiles the filter rules. Call after any change, including direct edits to a {@link Zone}. */
+    /** Saves and tells the rules listeners. Call after any change, including direct edits to a {@link Zone}. */
     public static void changed() {
         assignColors(data.zones);
         save();
-        FilterRules.rebuild();
+        rulesChanged();
     }
 
     // ---- which rules apply ----
@@ -562,7 +584,7 @@ public final class PfConfig {
 
     /** Adds [entry] to [on]; narrower entries it covers ("geore:sparkle" under "geore:*") go, as they'd change nothing. */
     private static void hide(List<String> on, List<String> off, String entry) {
-        ParticlePattern.TagCheck tags = FilterRules.tags();
+        ParticlePattern.TagCheck tags = tagSource.get();
         on.removeIf(e -> !e.equals(entry) && ParticlePattern.covers(entry, e, tags));
         off.removeIf(e -> ParticlePattern.covers(entry, e, tags));
         if (!on.contains(entry)) on.add(entry);
