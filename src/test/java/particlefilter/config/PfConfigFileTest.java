@@ -162,6 +162,24 @@ class PfConfigFileTest {
     }
 
     @Test
+    void zoneEditedByHandIsToldBeforeTheRulesAndSaved() throws IOException {
+        // The zone editor tells the scan to stop fitting a zone the player sized by hand.
+        Path file = dir.resolve("particlefilter.json");
+        PfConfig.load(file);
+        WorldKey.set("World", "minecraft:overworld", null);
+        Zone zone = PfConfig.createZone(0, 0, 0, 4, 4, 4);
+        List<String> calls = new ArrayList<>();
+        cleanUp.add(PfConfig.onZoneEditedByHand(z -> calls.add("edited " + z.name)));
+        cleanUp.add(PfConfig.onRulesChanged(() -> calls.add("rules")));
+
+        zone.width = 7;
+        PfConfig.zoneEditedByHand(zone);
+
+        assertEquals(List.of("edited " + zone.name, "rules"), calls);
+        assertTrue(Files.readString(file).contains("\"width\": 7"));
+    }
+
+    @Test
     void unsavedChangeIsWrittenByFlushNotBefore() throws IOException {
         // Typing a zone name or dragging a slider applies at once but writes the file once, when the screen closes.
         Path file = dir.resolve("particlefilter.json");

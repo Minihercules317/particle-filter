@@ -26,6 +26,7 @@ import particlefilter.filter.FilterRules;
 import particlefilter.filter.KindRules;
 import particlefilter.filter.SpawnObservers;
 import particlefilter.gui.ParticleFilterScreen;
+import particlefilter.gui.ParticleKindMenu;
 import particlefilter.gui.PfScreen;
 import particlefilter.gui.SettingsScreen;
 import particlefilter.gui.page.HiddenPage;
@@ -81,6 +82,8 @@ public final class ParticleFilter {
         // first use, which can be on a thread where mods spawn particles.
         KindRules.of(ParticlePattern.KIND);
         SpawnObservers.add(ParticleScan.observer());
+        PfConfig.onZoneEditedByHand(ParticleScan::stopFitting);
+        ModuleRegistries.KINDS.add(ParticleKindMenu.INSTANCE);
         PfScreen.registerMenuState();
         PfConfig.setTagSource(FilterRules::tags);
         ScanSettings.register();

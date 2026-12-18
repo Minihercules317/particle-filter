@@ -2,7 +2,8 @@ package particlefilter.gui.page;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import particlefilter.filter.ParticlePattern;
+import particlefilter.api.ModuleRegistries;
+import particlefilter.gui.KindGroups;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.config.ZoneColors;
@@ -99,7 +100,7 @@ public class ZonesPage extends Page {
                 new Piece(zone.sizeText(), Theme.TEXT_DIM),
                 new Piece(ZoneEditScreen.volumeText(zone), Theme.TEXT_DIM),
                 new Piece(zone.coordsText(), Theme.TEXT_DIM),
-                new Piece(Component.translatable("particlefilter.zones.details_hidden", zone.on(ParticlePattern.KIND).size()).getString(), Theme.TEXT_DIM)),
+                new Piece(Component.translatable("particlefilter.zones.details_hidden", KindGroups.onCount(ModuleRegistries.KINDS.all(), zone::on)).getString(), Theme.TEXT_DIM)),
                 Theme.TEXT_DIM, textWidth);
             int detailsY = TEXT_Y + name.size() * LINE + 2;
             int color = ZoneColors.of(zone);
@@ -111,7 +112,7 @@ public class ZonesPage extends Page {
                 if (hovered) ZoneRenderer.updateOutline(o -> o.withHighlighted(zone));
             });
             row.tooltip(Component.translatable("particlefilter.zones.row.tooltip", zone.sizeText(), ZoneEditScreen.volumeText(zone),
-                zone.coordsText(), zone.on(ParticlePattern.KIND).size()));
+                zone.coordsText(), KindGroups.onCount(ModuleRegistries.KINDS.all(), zone::on)));
             row.add(screen.rowButton(Style.SECONDARY, Component.translatable("particlefilter.edit"), EDIT_WIDTH,
                 () -> minecraft.setScreen(new ZoneEditScreen(screen, zone))), editX);
             boolean confirming = zone == confirmingDelete;

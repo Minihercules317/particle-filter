@@ -3,10 +3,7 @@ package particlefilter.gui;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import particlefilter.filter.EntryPattern;
 import particlefilter.config.ZoneColors;
-import particlefilter.filter.ParticleKey;
-import particlefilter.filter.ParticlePattern;
 
 import java.util.Locale;
 
@@ -45,16 +42,6 @@ public final class Theme {
     public static final int BLOCK = 0xFFF5D76E;
 
     private Theme() {}
-
-    /**
-     * The dot color of a rule entry in a list: groups of particles made from blocks ("*@minecraft:stone") like the old
-     * block entries, others by whether the particle is typed.
-     */
-    public static int entryColor(String entry) {
-        EntryPattern pattern = ParticlePattern.parse(entry);
-        if (pattern != null && pattern.anyId()) return BLOCK;
-        return ParticleKey.isTyped(entry) ? TYPED : UNTYPED;
-    }
 
     /** Fills a rectangle with corners rounded by [radius] pixels. Rows never overlap, so translucent colors stay even. */
     public static void rect(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {

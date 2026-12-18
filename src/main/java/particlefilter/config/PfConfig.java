@@ -41,6 +41,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -313,6 +314,7 @@ public final class PfConfig {
     /** Goes up with every change, so screens can tell when what they worked out from the settings is out of date. */
     private static int revision;
     private static final List<Runnable> rulesListeners = new CopyOnWriteArrayList<>();
+    private static final List<Consumer<Zone>> handEditListeners = new CopyOnWriteArrayList<>();
     /** Answers "#tag" entries when hiding a group drops the entries it covers; none until the game installs its own. */
     private static Supplier<EntryPattern.TagCheck> tagSource = () -> EntryPattern.TagCheck.NONE;
 
@@ -330,6 +332,21 @@ public final class PfConfig {
     /** Where block tags come from when hiding a group drops the narrower entries it covers. */
     public static void setTagSource(Supplier<EntryPattern.TagCheck> source) {
         tagSource = source;
+    }
+
+    /**
+     * Calls [listener] with each zone moved or resized by hand in the zone editor, before it is saved: a scan stops
+     * fitting such a zone. Returns what removes it again.
+     */
+    public static Runnable onZoneEditedByHand(Consumer<Zone> listener) {
+        handEditListeners.add(listener);
+        return () -> handEditListeners.remove(listener);
+    }
+
+    /** Saves [zone], moved or resized by hand: tells the {@link #onZoneEditedByHand} listeners, then {@link #changed}. */
+    public static void zoneEditedByHand(Zone zone) {
+        for (Consumer<Zone> listener : handEditListeners) listener.accept(zone);
+        changed();
     }
 
     private static void rulesChanged() {

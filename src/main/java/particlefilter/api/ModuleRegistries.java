@@ -8,8 +8,8 @@ import java.util.function.Consumer;
 
 /**
  * What filter modules add to the shared parts: keybinds, work done every client tick, client commands, menu pages,
- * settings switches and guide sections. Each list keeps the order things were added in. The loader reads them when
- * the game asks (keys, commands, ticks), the menu each time it opens.
+ * settings switches, guide sections and the kinds of entries the menu lists. Each list keeps the order things were
+ * added in. The loader reads them when the game asks (keys, commands, ticks), the menu each time it opens.
  */
 public final class ModuleRegistries {
 
@@ -28,6 +28,8 @@ public final class ModuleRegistries {
      * under it.
      */
     public static final Registry<String> GUIDE = new Registry<>();
+    /** The kinds of entries the menu lists, in this order. */
+    public static final Registry<KindMenu> KINDS = new Registry<>();
 
     private ModuleRegistries() {}
 

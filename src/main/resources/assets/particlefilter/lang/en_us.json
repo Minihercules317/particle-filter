@@ -117,6 +117,7 @@
   "particlefilter.grow.tooltip": "Grow \"%s\" from %s to %s so it also covers every spot where they appeared. It never gets smaller. Hover the notice to see the new outline.",
   "particlefilter.grow.capped": "Each side is at most %s blocks, so some spots stay outside.",
 
+  "particlefilter.kind.particles": "Particles",
   "particlefilter.hidden.title": "Hidden",
   "particlefilter.hidden.subtitle": "Everything you've hidden, and where",
   "particlefilter.hidden.input": "Particle, block or group",

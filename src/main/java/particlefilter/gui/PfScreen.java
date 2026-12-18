@@ -12,6 +12,7 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
+import particlefilter.api.KindMenu;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.gui.widget.FlatButton;
@@ -299,6 +300,17 @@ public abstract class PfScreen extends Screen {
     public static final int CARD_TEXT_X = 19;
     /** Padding above an entry row's name (and the same below). */
     private static final int ENTRY_TEXT_Y = 6;
+    /** Padding above a kind's name over its entries (and the same below). */
+    private static final int KIND_TEXT_Y = 4;
+    /** Indent of a kind's name, as for section labels. */
+    private static final int KIND_TEXT_X = 2;
+
+    /** A kind's name above its entries in a list, shown once more than one kind is added ({@link KindGroups}). */
+    public ScrollPanel.Row kindRow(KindMenu kind) {
+        List<FormattedCharSequence> shown = wrap(Component.translatable(kind.nameKey()).getString(), panel.contentWidth() - 2 * KIND_TEXT_X);
+        return new ScrollPanel.Row(textHeight(shown.size()) + 2 * KIND_TEXT_Y,
+            (g, x, y, rw, h, hovered) -> drawLines(g, shown, x + KIND_TEXT_X, y + KIND_TEXT_Y, Theme.TEXT_DIM));
+    }
 
     /**
      * One hidden entry as a card the width of the panel: a dot in [color], [name] wrapped to fit, a switch that turns it

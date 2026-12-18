@@ -3,12 +3,14 @@ package particlefilter.gui.page;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
-import particlefilter.filter.ParticlePattern;
+import particlefilter.api.FilterKind;
+import particlefilter.api.KindMenu;
+import particlefilter.api.ModuleRegistries;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.config.ZoneColors;
-import particlefilter.gui.RuleNames;
+import particlefilter.gui.KindGroups;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen.Piece;
 import particlefilter.gui.Theme;
@@ -20,9 +22,8 @@ import particlefilter.render.ZoneRenderer;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 import static particlefilter.gui.PfScreen.BUTTON_HEIGHT;
 import static particlefilter.gui.PfScreen.DOT_SIZE;
@@ -33,7 +34,7 @@ import static particlefilter.gui.PfScreen.textHeight;
 /** Everything hidden and where, each entry with an on/off switch and Delete, and a box to hide by id. */
 public class HiddenPage extends Page {
 
-    /** Width of the Hide particle and Hide block buttons right of the id box. */
+    /** Width of each button right of the id box (Hide particle, Hide block). */
     private static final int ADD_BUTTON_WIDTH = 80;
     /** Gap between the id box and each of those buttons, and between a zone heading's Edit and Delete zone. */
     private static final int BUTTON_GAP = 4;
@@ -71,11 +72,17 @@ public class HiddenPage extends Page {
         return Component.translatable("particlefilter.hidden.title");
     }
 
-    /** Entries switched on; switched-off ones are listed on the page but don't count as hidden. */
+    /** Entries of every kind switched on; switched-off ones are listed on the page but don't count as hidden. */
     @Override
     public String badge() {
-        return Integer.toString(PfConfig.hiddenEverywhere(ParticlePattern.KIND).size()
-            + PfConfig.zones().stream().mapToInt(z -> z.on(ParticlePattern.KIND).size()).sum());
+        List<KindMenu> kinds = ModuleRegistries.KINDS.all();
+        return Integer.toString(KindGroups.onCount(kinds, PfConfig::hiddenEverywhere)
+            + PfConfig.zones().stream().mapToInt(z -> KindGroups.onCount(kinds, z::on)).sum());
+    }
+
+    /** The kinds' boxes for typing entries; the first gives the box's label and hint. */
+    private static List<KindMenu> kindsWithBoxes() {
+        return ModuleRegistries.KINDS.all().stream().filter(k -> k.addBox() != null).toList();
     }
 
     @Override
@@ -91,56 +98,67 @@ public class HiddenPage extends Page {
     @Override
     public void init() {
         int cx = screen.cx(), cw = screen.cw(), bodyTop = screen.bodyTop(), bodyBottom = screen.bodyBottom();
-        int blockX = cx + cw - ADD_BUTTON_WIDTH;
-        int particleX = blockX - BUTTON_GAP - ADD_BUTTON_WIDTH;
-        idInput = screen.addRenderableWidget(new TextField(screen.font(), cx, bodyTop, particleX - BUTTON_GAP - cx, BUTTON_HEIGHT, Component.translatable("particlefilter.hidden.input")));
-        idInput.setMaxLength(256);
-        idInput.setHint(Component.translatable("particlefilter.hidden.input_hint").withStyle(s -> s.withColor(Theme.TEXT_FAINT & 0xFFFFFF)));
-        idInput.setValue(idInputText);
-        idInput.setResponder(s -> {
-            idInputText = s;
+        List<KindMenu> boxes = kindsWithBoxes();
+        int listTop = bodyTop;
+        idInput = null;
+        if (!boxes.isEmpty()) {
+            // Every kind's buttons in a row at the right, the box filling the rest.
+            List<Map.Entry<KindMenu, KindMenu.AddButton>> buttons = new ArrayList<>();
+            for (KindMenu kind : boxes) for (KindMenu.AddButton button : kind.addBox().buttons()) buttons.add(Map.entry(kind, button));
+            int buttonsX = cx + cw - buttons.size() * (ADD_BUTTON_WIDTH + BUTTON_GAP) + BUTTON_GAP;
+            KindMenu.AddBox first = boxes.get(0).addBox();
+            idInput = screen.addRenderableWidget(new TextField(screen.font(), cx, bodyTop, buttonsX - BUTTON_GAP - cx, BUTTON_HEIGHT, Component.translatable(first.labelKey())));
+            idInput.setMaxLength(256);
+            idInput.setHint(Component.translatable(first.hintKey()).withStyle(s -> s.withColor(Theme.TEXT_FAINT & 0xFFFFFF)));
+            idInput.setValue(idInputText);
+            idInput.setResponder(s -> {
+                idInputText = s;
+                showValidity();
+            });
             showValidity();
-        });
-        showValidity();
-        screen.button(Style.SECONDARY, Component.translatable("particlefilter.hidden.add_particle"), particleX, bodyTop, ADD_BUTTON_WIDTH, BUTTON_HEIGHT,
-            () -> addTyped(ParticlePattern.typedEntry(idInputText, false))).tooltip(Component.translatable("particlefilter.hidden.add_particle.tooltip"));
-        screen.button(Style.SECONDARY, Component.translatable("particlefilter.hidden.add_block"), blockX, bodyTop, ADD_BUTTON_WIDTH, BUTTON_HEIGHT,
-            () -> addTyped(ParticlePattern.typedEntry(idInputText, true))).tooltip(Component.translatable("particlefilter.hidden.add_block.tooltip"));
-
-        int listTop = bodyTop + BUTTON_HEIGHT + LIST_GAP;
+            for (int i = 0; i < buttons.size(); i++) {
+                KindMenu kind = buttons.get(i).getKey();
+                KindMenu.AddButton button = buttons.get(i).getValue();
+                screen.button(Style.SECONDARY, Component.translatable(button.labelKey()), buttonsX + i * (ADD_BUTTON_WIDTH + BUTTON_GAP), bodyTop,
+                    ADD_BUTTON_WIDTH, BUTTON_HEIGHT, () -> addTyped(kind, button.entry().apply(idInputText))).tooltip(Component.translatable(button.tooltipKey()));
+            }
+            listTop = bodyTop + BUTTON_HEIGHT + LIST_GAP;
+        }
         screen.addPanel(cx, listTop, cw, bodyBottom - listTop, 2);
         screen.setRows(hiddenRows());
     }
 
-    /** Text that is neither a valid particle nor a valid block entry turns red. */
+    /** Text that is no kind's valid entry turns red. */
     private void showValidity() {
-        boolean valid = idInputText.isBlank() || ParticlePattern.enterEntry(idInputText) != null;
+        boolean valid = idInputText.isBlank() || kindsWithBoxes().stream().anyMatch(k -> k.addBox().enter().apply(idInputText) != null);
         idInput.setTextColor((valid ? Theme.TEXT : Theme.DANGER) & 0xFFFFFF);
     }
 
-    /** Hides [entry], read from the box, everywhere and empties the box; null (text that isn't valid) does nothing. */
-    private void addTyped(String entry) {
+    /** Hides [entry] of [kind], read from the box, everywhere and empties the box; null (text that isn't valid) does nothing. */
+    private void addTyped(KindMenu kind, String entry) {
         if (entry == null) return;
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, entry, true);
+        PfConfig.setHiddenEverywhere(kind.kind(), entry, true);
         idInputText = "";
         screen.refresh();
     }
 
-    /** Enter in the id box hides that particle, or what is made from that block if the text only reads as a block. */
+    /**
+     * Enter in the id box hides the first kind's entry the text makes: for particles, that particle, or what is made
+     * from that block if the text only reads as a block.
+     */
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (idInput != null && idInput.isFocused() && (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER)) {
-            addTyped(ParticlePattern.enterEntry(idInputText));
+            for (KindMenu kind : kindsWithBoxes()) {
+                String entry = kind.addBox().enter().apply(idInputText);
+                if (entry != null) {
+                    addTyped(kind, entry);
+                    break;
+                }
+            }
             return true;
         }
         return false;
-    }
-
-    /** Switched-on entries first, then switched-off ones, each in the order they were added. */
-    private static List<String> listed(List<String> on, List<String> off) {
-        Set<String> all = new LinkedHashSet<>(on);
-        all.addAll(off);
-        return List.copyOf(all);
     }
 
     private List<Row> hiddenRows() {
@@ -148,13 +166,19 @@ public class HiddenPage extends Page {
         FilterMode mode = PfConfig.mode();
         Component pausedTip = Component.translatable("particlefilter.paused.tooltip", Component.translatable(mode.key()));
 
-        List<String> everywhere = listed(PfConfig.hiddenEverywhere(ParticlePattern.KIND), PfConfig.disabledEverywhere(ParticlePattern.KIND));
+        List<KindMenu> kinds = ModuleRegistries.KINDS.all();
+        boolean names = KindGroups.showNames(kinds);
+        List<KindGroups.Group> everywhere = KindGroups.of(kinds, PfConfig::hiddenEverywhere, PfConfig::disabledEverywhere);
         if (!everywhere.isEmpty()) {
-            rows.add(section(Theme.caps("particlefilter.hidden.section_everywhere", everywhere.size()), !mode.global, pausedTip));
-            for (String p : everywhere) {
-                rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.global,
-                    () -> PfConfig.isHiddenEverywhere(ParticlePattern.KIND, p), on -> PfConfig.setEverywhereOn(ParticlePattern.KIND, p, on),
-                    () -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, p, false), null));
+            rows.add(section(Theme.caps("particlefilter.hidden.section_everywhere", KindGroups.count(everywhere)), !mode.global, pausedTip));
+            for (KindGroups.Group group : everywhere) {
+                FilterKind kind = group.menu().kind();
+                if (names) rows.add(screen.kindRow(group.menu()));
+                for (String p : group.entries()) {
+                    rows.add(screen.entryRow(group.menu().entryName(p), p, group.menu().entryColor(p), !mode.global,
+                        () -> PfConfig.isHiddenEverywhere(kind, p), on -> PfConfig.setEverywhereOn(kind, p, on),
+                        () -> PfConfig.setHiddenEverywhere(kind, p, false), null));
+                }
             }
         }
 
@@ -164,10 +188,14 @@ public class HiddenPage extends Page {
         for (Zone zone : zones) {
             boolean here = PfConfig.isInCurrentWorld(zone);
             rows.add(zoneSection(zone, here, !mode.zones, pausedTip));
-            for (String p : listed(zone.on(ParticlePattern.KIND), zone.off(ParticlePattern.KIND))) {
-                rows.add(screen.entryRow(RuleNames.of(p), p, Theme.entryColor(p), !mode.zones,
-                    () -> zone.on(ParticlePattern.KIND).contains(p), on -> PfConfig.setZoneEntryOn(zone, ParticlePattern.KIND, p, on),
-                    () -> PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, p, false), here ? zone : null));
+            for (KindGroups.Group group : KindGroups.of(kinds, zone::on, zone::off)) {
+                FilterKind kind = group.menu().kind();
+                if (names) rows.add(screen.kindRow(group.menu()));
+                for (String p : group.entries()) {
+                    rows.add(screen.entryRow(group.menu().entryName(p), p, group.menu().entryColor(p), !mode.zones,
+                        () -> zone.on(kind).contains(p), on -> PfConfig.setZoneEntryOn(zone, kind, p, on),
+                        () -> PfConfig.setHiddenInZone(zone, kind, p, false), here ? zone : null));
+                }
             }
         }
         return rows;

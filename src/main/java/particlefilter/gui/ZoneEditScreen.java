@@ -5,7 +5,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import particlefilter.filter.ParticlePattern;
+import particlefilter.api.FilterKind;
+import particlefilter.api.KindMenu;
+import particlefilter.api.ModuleRegistries;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
 import particlefilter.config.ZoneColors;
@@ -14,13 +16,10 @@ import particlefilter.gui.widget.FlatButton.Style;
 import particlefilter.gui.widget.ScrollPanel.Row;
 import particlefilter.gui.widget.TextField;
 import particlefilter.render.ZoneRenderer;
-import particlefilter.scan.ParticleScan;
 import particlefilter.world.GameWorld;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
@@ -133,16 +132,20 @@ public class ZoneEditScreen extends PfScreen {
         rows.add(fieldRow("particlefilter.zone.height", null, zone.height, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.height = v));
         rows.add(fieldRow("particlefilter.zone.side2", () -> direction(false), zone.length, Zone.MIN_SIZE, Zone.MAX_SIZE, v -> zone.length = v));
 
-        rows.add(sectionRow(Theme.caps("particlefilter.zone.hides", zone.on(ParticlePattern.KIND).size() + zone.off(ParticlePattern.KIND).size())));
+        List<KindMenu> kinds = ModuleRegistries.KINDS.all();
+        List<KindGroups.Group> groups = KindGroups.of(kinds, zone::on, zone::off);
+        rows.add(sectionRow(Theme.caps("particlefilter.zone.hides", KindGroups.count(groups))));
         if (!zone.hasEntries()) {
             rows.add(hintRow(Component.translatable("particlefilter.zone.hides_nothing"), w));
         }
-        Set<String> listed = new LinkedHashSet<>(zone.on(ParticlePattern.KIND));
-        listed.addAll(zone.off(ParticlePattern.KIND));
-        for (String particle : listed) {
-            rows.add(entryRow(RuleNames.of(particle), particle, Theme.entryColor(particle), false,
-                () -> zone.on(ParticlePattern.KIND).contains(particle), on -> PfConfig.setZoneEntryOn(zone, ParticlePattern.KIND, particle, on),
-                () -> PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, particle, false), null));
+        for (KindGroups.Group group : groups) {
+            FilterKind kind = group.menu().kind();
+            if (KindGroups.showNames(kinds)) rows.add(kindRow(group.menu()));
+            for (String entry : group.entries()) {
+                rows.add(entryRow(group.menu().entryName(entry), entry, group.menu().entryColor(entry), false,
+                    () -> zone.on(kind).contains(entry), on -> PfConfig.setZoneEntryOn(zone, kind, entry, on),
+                    () -> PfConfig.setHiddenInZone(zone, kind, entry, false), null));
+            }
         }
         setRows(rows);
 
@@ -245,8 +248,7 @@ public class ZoneEditScreen extends PfScreen {
         row.tooltip(tooltip);
         spinner(row, w - SPINNER_WIDTH, value, min, max, tooltip, v -> {
             field.accept(v);
-            ParticleScan.stopFitting(zone); // sized by hand now
-            PfConfig.changed();
+            PfConfig.zoneEditedByHand(zone);
         });
         return row;
     }
@@ -255,8 +257,7 @@ public class ZoneEditScreen extends PfScreen {
         zone.x = x;
         zone.y = y;
         zone.z = z;
-        ParticleScan.stopFitting(zone);
-        PfConfig.changed();
+        PfConfig.zoneEditedByHand(zone);
         refreshNextTick(); // show the new values in the fields
     }
 
