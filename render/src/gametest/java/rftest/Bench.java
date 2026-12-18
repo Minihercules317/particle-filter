@@ -5,6 +5,9 @@ import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import dev.engine_room.flywheel.api.backend.Backend;
 import dev.engine_room.flywheel.api.backend.BackendManager;
+import filtercore.config.FilterMode;
+import filtercore.config.PfConfig;
+import filtercore.config.Zone;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import renderfilter.FlywheelHook;
 import renderfilter.FrameStats;
 import renderfilter.RenderFilter;
+import renderfilter.RenderKinds;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -183,6 +187,50 @@ final class Bench {
         Game.screenshot("5-renderer-filter-off");
         setBackend("DEFAULT");
         lateWrap();
+        savedRules();
+    }
+
+    /**
+     * The player's rules, saved by Filter Core: a zone over the demo area listing both water wheels hides the wheels in
+     * it on both drawing paths, Active rules set to Everywhere only shows them again, and deleting the zone shows them.
+     */
+    private static void savedRules() {
+        RenderFilter.clearZones();
+        RenderFilter.setEnabled(false);
+        Zone zone = Game.get(() -> {
+            Zone z = PfConfig.createZone(DEMO_A.getX(), DEMO_A.getY(), DEMO_A.getZ(),
+                DEMO_B.getX() - DEMO_A.getX() + 1, DEMO_B.getY() - DEMO_A.getY() + 1, DEMO_B.getZ() - DEMO_A.getZ() + 1);
+            for (String type : RenderFilter.DEFAULT_TYPES) PfConfig.setHiddenInZone(z, RenderKinds.BLOCK_ENTITY, type, true);
+            return z;
+        });
+        check("saved rules: Filter Core made the zone (setup)", zone != null);
+        Game.run(RenderFilter::useSavedRules);
+        Game.ticks(60);
+        int inside = Game.get(() -> countLoaded(true));
+        int empty = FlywheelHook.hiddenVisuals();
+        info("Saved zone: wheels with block entities inside: " + inside);
+        check("saved rules: every wheel inside the zone has an empty visual (" + empty + " of " + inside + ")", inside > 0 && empty == inside);
+        check("saved rules: no wheel outside the zone was hidden", Game.get(() -> countHidden(false)) == 0);
+        Game.screenshot("7-saved-zone");
+
+        Game.run(() -> PfConfig.setMode(FilterMode.EVERYWHERE));
+        Game.ticks(40);
+        check("saved rules: Active rules without zones gives every wheel its visual back", FlywheelHook.hiddenVisuals() == 0);
+        Game.run(() -> PfConfig.setMode(FilterMode.ALL));
+        Game.ticks(40);
+        check("saved rules: Active rules with zones hides them again", FlywheelHook.hiddenVisuals() == inside);
+
+        setBackend("off");
+        Game.ticks(60);
+        long before = RenderFilter.rendererSkips;
+        Game.ticks(20);
+        check("saved rules: BlockEntityRenderer path skips the wheels in the zone", RenderFilter.rendererSkips > before);
+        setBackend("DEFAULT");
+
+        Game.run(() -> PfConfig.deleteZone(zone));
+        Game.ticks(40);
+        check("saved rules: deleting the zone gives every wheel its visual back", FlywheelHook.hiddenVisuals() == 0);
+        RenderFilter.setEnabled(false);
     }
 
     /**

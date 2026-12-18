@@ -103,6 +103,28 @@ public final class KindRules {
         public boolean hidesEverythingFrom(String source) {
             return everywhere.hidesEverythingFrom(source, tags);
         }
+
+        /**
+         * These rules looked up against every id a kind has: [byId] maps each id to what it names (a registry entry,
+         * say). Ids no rule matches, and zones that match none of them, are left out. For kinds without a source part.
+         */
+        public <T> ResolvedRules<T> resolve(Map<String, T> byId) {
+            Set<T> hiddenEverywhere = new HashSet<>();
+            for (Map.Entry<String, T> e : byId.entrySet()) {
+                if (everywhere.hides(e.getKey(), e.getKey(), null, tags)) hiddenEverywhere.add(e.getValue());
+            }
+            List<ResolvedRules.Zone<T>> resolvedZones = new ArrayList<>();
+            for (ZoneBox zone : zones) {
+                Set<T> hidden = new HashSet<>();
+                for (Map.Entry<String, T> e : byId.entrySet()) {
+                    if (zone.rules.hides(e.getKey(), e.getKey(), null, tags)) hidden.add(e.getValue());
+                }
+                if (!hidden.isEmpty()) {
+                    resolvedZones.add(new ResolvedRules.Zone<>(zone.minX, zone.minY, zone.minZ, zone.maxX, zone.maxY, zone.maxZ, Set.copyOf(hidden)));
+                }
+            }
+            return new ResolvedRules<>(Set.copyOf(hiddenEverywhere), List.copyOf(resolvedZones));
+        }
     }
 
     /** Every kind's rules, by kind id. */
@@ -192,7 +214,11 @@ public final class KindRules {
         return kind;
     }
 
-    Snapshot snapshot() {
+    /**
+     * The rules as last compiled. Each rebuild replaces it with a new object, so a module that keeps its own form of the
+     * rules (as {@link ResolvedRules}) can tell they changed by comparing it with the one it last saw.
+     */
+    public Snapshot snapshot() {
         return snapshot;
     }
 

@@ -17,12 +17,13 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
@@ -119,17 +120,19 @@ public final class FlywheelHook {
             SEEN.forEach((be, hidden) -> {
                 if (rules.hides(be) != hidden) changed.add(be);
             });
-            // Block entities in a zone whose visual the wrapper never made (it was made before the wrap, or before
-            // their type was listed) still have their normal visual.
-            if (level != null && rules.enabled()) {
-                for (AABB zone : rules.zones()) {
-                    for (int cx = SectionPos.blockToSectionCoord(zone.minX); cx <= SectionPos.blockToSectionCoord(zone.maxX - 1); cx++) {
-                        for (int cz = SectionPos.blockToSectionCoord(zone.minZ); cz <= SectionPos.blockToSectionCoord(zone.maxZ - 1); cz++) {
-                            LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
-                            if (chunk == null) continue;
-                            for (BlockEntity be : chunk.getBlockEntities().values()) {
-                                if (!SEEN.containsKey(be) && visualized(be.getType()) && rules.hides(be) && !changed.contains(be)) changed.add(be);
-                            }
+            // Hidden block entities whose visual the wrapper never made (it was made before the wrap, or before their
+            // type was listed) still have their normal visual. Rules may hide them anywhere, so look through every
+            // loaded chunk within view.
+            if (level != null && !rules.blockTypes().isEmpty()) {
+                Set<BlockEntity> queued = new HashSet<>(changed);
+                SectionPos center = SectionPos.of(mc.gameRenderer.getMainCamera().getBlockPosition());
+                int range = mc.options.getEffectiveRenderDistance() + 1;
+                for (int cx = center.x() - range; cx <= center.x() + range; cx++) {
+                    for (int cz = center.z() - range; cz <= center.z() + range; cz++) {
+                        LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
+                        if (chunk == null) continue;
+                        for (BlockEntity be : chunk.getBlockEntities().values()) {
+                            if (!SEEN.containsKey(be) && visualized(be.getType()) && rules.hides(be) && queued.add(be)) changed.add(be);
                         }
                     }
                 }
@@ -140,7 +143,7 @@ public final class FlywheelHook {
             SEEN_ENTITIES.forEach((entity, hidden) -> {
                 if (rules.hides(entity) != hidden) changedEntities.add(entity);
             });
-            if (level != null && rules.enabled() && !rules.entityTypes().isEmpty()) {
+            if (level != null && !rules.entityTypes().isEmpty()) {
                 for (Entity entity : level.entitiesForRendering()) {
                     if (!SEEN_ENTITIES.containsKey(entity) && visualized(entity.getType()) && rules.hides(entity)) changedEntities.add(entity);
                 }

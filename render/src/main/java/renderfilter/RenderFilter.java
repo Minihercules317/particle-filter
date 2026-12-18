@@ -5,6 +5,8 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import filtercore.api.ModuleRegistries;
+import filtercore.filter.KindRules;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
@@ -19,8 +21,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
@@ -38,18 +38,31 @@ import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
- * Render Filter proof of concept: hides the rendering of chosen block entity and entity types inside zones, on the
- * client only, and profiles what each type costs to render. Rules live in memory and are set with
- * {@code /renderfilter}; nothing is saved.
+ * Render Filter: hides the rendering of chosen block entity and entity types, everywhere or inside zones, on the client
+ * only, and profiles what each type costs to render. The rules are the player's, saved by Filter Core as entries of
+ * the two kinds in {@link RenderKinds}, with the core's zones, Active rules and Show All.
+ *
+ * <p>The bench, {@code /renderfilter test} and the other {@code /renderfilter} commands are dev tools: they set test
+ * rules in memory (patterns hidden in boxes, as in the proof of concept), which replace the saved ones until
+ * {@code /renderfilter saved} or {@link #useSavedRules} and are never written to the config.
  */
 @Mod(value = "renderfilter", dist = Dist.CLIENT)
 public final class RenderFilter {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("Render Filter");
 
-    /** Hardcoded default: Create's small and large water wheels. */
+    /** The test rules' types to start with: Create's small and large water wheels. */
     public static final List<String> DEFAULT_TYPES = List.of("create:water_wheel", "create:large_water_wheel");
 
+    private static final KindRules BLOCK_RULES = KindRules.of(RenderKinds.BLOCK_ENTITY);
+    private static final KindRules ENTITY_RULES = KindRules.of(RenderKinds.ENTITY);
+
+    /** True while test rules replace the saved ones. */
+    private static boolean testing;
+    /** The saved rules' snapshots [rules] was made from, to tell when the core has rebuilt them. */
+    private static KindRules.Snapshot compiledBlocks, compiledEntities;
+
+    // The test rules.
     private static boolean enabled = true;
     private static final Set<String> BLOCK_TYPES = new LinkedHashSet<>(DEFAULT_TYPES);
     private static final Set<String> ENTITY_TYPES = new LinkedHashSet<>();
@@ -64,12 +77,15 @@ public final class RenderFilter {
     private static int ticks;
 
     public RenderFilter() {
+        // Runs after Filter Core's constructor (ordering AFTER in mods.toml), which reads what this adds.
+        ModuleRegistries.KINDS.add(RenderKinds.BLOCK_ENTITY_MENU);
+        ModuleRegistries.KINDS.add(RenderKinds.ENTITY_MENU);
+        ModuleRegistries.TICK.add(RenderFilter::tick);
+        ModuleRegistries.COMMANDS.add(RenderFilter::register);
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> {
             FrameStats.onFrame();
             RenderProfiler.onFrame();
         });
-        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> tick());
-        NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, e -> register(e.getDispatcher()));
     }
 
     public static RenderRules rules() {
@@ -78,7 +94,11 @@ public final class RenderFilter {
 
     private static void tick() {
         ticks++;
-        if (ticks == 1) rules = compile(); // registries are complete by the first tick
+        // Registries are complete by the first tick. After that, the saved rules are compiled again whenever the core
+        // rebuilds them (a config change, a new world or dimension, Active rules, Show All).
+        if (ticks == 1 || !testing && (BLOCK_RULES.snapshot() != compiledBlocks || ENTITY_RULES.snapshot() != compiledEntities)) {
+            recompile();
+        }
         // Mods register their Flywheel visualizers during client setup, which in a big modpack can still be running at
         // the first ticks; so look again (a few registry lookups) and wrap whatever is new, then apply the rules.
         if (FlywheelHook.wrap(rules) > 0) recompile();
@@ -96,48 +116,68 @@ public final class RenderFilter {
         }
     }
 
-    // ------------------------------------------------------------------ Changing the rules (also used by the bench)
+    // ------------------------------------------------------------------ Test rules (the bench and /renderfilter)
+    // Each of these switches to the test rules, starting from the last ones set (at first: on, the water wheels, no
+    // zones), until useSavedRules.
+
+    /** Goes back to the player's saved rules. */
+    public static void useSavedRules() {
+        testing = false;
+        recompile();
+    }
+
+    public static boolean isTesting() {
+        return testing;
+    }
 
     public static void setEnabled(boolean on) {
         enabled = on;
+        testing = true;
         recompile();
     }
 
     public static void addZone(BlockPos a, BlockPos b) {
+        testing = true;
         ZONES.add(new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
             Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1));
         recompile();
     }
 
     public static void clearZones() {
+        testing = true;
         ZONES.clear();
         recompile();
     }
 
     /** Adds a block entity type pattern: an id, {@code namespace:*} or {@code *}. */
     public static void addType(String pattern) {
+        testing = true;
         BLOCK_TYPES.add(pattern);
         recompile();
     }
 
     public static void removeType(String pattern) {
+        testing = true;
         BLOCK_TYPES.remove(pattern);
         recompile();
     }
 
     /** Adds an entity type pattern: an id, {@code namespace:*} or {@code *}. */
     public static void addEntityType(String pattern) {
+        testing = true;
         ENTITY_TYPES.add(pattern);
         recompile();
     }
 
     public static void removeEntityType(String pattern) {
+        testing = true;
         ENTITY_TYPES.remove(pattern);
         recompile();
     }
 
     /** Sets both type lists at once (one rebuild); for the bench. */
     public static void setTypes(List<String> blockPatterns, List<String> entityPatterns) {
+        testing = true;
         BLOCK_TYPES.clear();
         BLOCK_TYPES.addAll(blockPatterns);
         ENTITY_TYPES.clear();
@@ -145,14 +185,15 @@ public final class RenderFilter {
         recompile();
     }
 
-    /** The player's rules, to put back after a test. */
-    public record Snapshot(boolean enabled, List<String> blockPatterns, List<String> entityPatterns, List<AABB> zones) {}
+    /** Which rules apply, and the test rules, to put back after a test. */
+    public record Snapshot(boolean testing, boolean enabled, List<String> blockPatterns, List<String> entityPatterns, List<AABB> zones) {}
 
     public static Snapshot snapshot() {
-        return new Snapshot(enabled, List.copyOf(BLOCK_TYPES), List.copyOf(ENTITY_TYPES), List.copyOf(ZONES));
+        return new Snapshot(testing, enabled, List.copyOf(BLOCK_TYPES), List.copyOf(ENTITY_TYPES), List.copyOf(ZONES));
     }
 
     public static void restore(Snapshot s) {
+        testing = s.testing();
         enabled = s.enabled();
         BLOCK_TYPES.clear();
         BLOCK_TYPES.addAll(s.blockPatterns());
@@ -169,7 +210,13 @@ public final class RenderFilter {
     }
 
     private static RenderRules compile() {
-        return RenderRules.compile(enabled, BLOCK_TYPES, ENTITY_TYPES, ZONES);
+        if (!testing) {
+            compiledBlocks = BLOCK_RULES.snapshot();
+            compiledEntities = ENTITY_RULES.snapshot();
+            return RenderRules.from(compiledBlocks, compiledEntities);
+        }
+        // Switched off, the test zones stay (the bench counts objects in them) but hide nothing.
+        return enabled ? RenderRules.of(BLOCK_TYPES, ENTITY_TYPES, ZONES) : RenderRules.of(List.of(), List.of(), ZONES);
     }
 
     /** Compiles a new snapshot, wraps any newly listed visualized type, and rebuilds the visuals whose answer changed. */
@@ -180,9 +227,12 @@ public final class RenderFilter {
     }
 
     public static String status() {
-        return "Render Filter " + (enabled ? "on" : "off") + "; block entity types " + BLOCK_TYPES + " (" + rules.blockTypes().size()
-            + " matched); entity types " + ENTITY_TYPES + " (" + rules.entityTypes().size() + " matched); zones " + ZONES.size()
-            + "; empty Flywheel visuals " + FlywheelHook.hiddenVisuals() + " block entities, " + FlywheelHook.hiddenEntityVisuals()
+        String which = testing
+            ? "test rules " + (enabled ? "on" : "off") + "; block entity types " + BLOCK_TYPES + " (" + rules.blockTypes().size()
+                + " matched); entity types " + ENTITY_TYPES + " (" + rules.entityTypes().size() + " matched); zones " + ZONES.size()
+            : "saved rules; " + rules.blockTypes().size() + " block entity types and " + rules.entityTypes().size()
+                + " entity types hidden somewhere; " + rules.blocks().zones().size() + " + " + rules.entities().zones().size() + " zones with rules";
+        return "Render Filter: " + which + "; empty Flywheel visuals " + FlywheelHook.hiddenVisuals() + " block entities, " + FlywheelHook.hiddenEntityVisuals()
             + " entities; renderer draws skipped " + rendererSkips + " block entities, " + entitySkips + " entities";
     }
 
@@ -238,6 +288,7 @@ public final class RenderFilter {
             .then(Commands.literal("on").executes(c -> say(c, () -> setEnabled(true))))
             .then(Commands.literal("off").executes(c -> say(c, () -> setEnabled(false))))
             .then(Commands.literal("status").executes(c -> say(c, () -> {})))
+            .then(Commands.literal("saved").executes(c -> say(c, RenderFilter::useSavedRules)))
             .then(Commands.literal("zone")
                 .then(Commands.literal("clear").executes(c -> say(c, RenderFilter::clearZones)))
                 .then(Commands.literal("add").then(Commands.argument("from", BlockPosArgument.blockPos())

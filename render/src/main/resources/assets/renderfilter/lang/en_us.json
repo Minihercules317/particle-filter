@@ -1,0 +1,6 @@
+{
+  "renderfilter.kind.block_entities": "Block entities",
+  "renderfilter.kind.entities": "Entities",
+  "renderfilter.rule.mod_block_entities": "All %s block entities",
+  "renderfilter.rule.mod_entities": "All %s entities"
+}
