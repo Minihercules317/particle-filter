@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import org.lwjgl.glfw.GLFW;
 import particlefilter.config.PfConfig;
+import particlefilter.render.MenuState;
 
 import java.util.List;
 
@@ -21,8 +22,7 @@ public final class MenuWalking {
 
     /** True while movement keys should move the player instead of reaching the screen. */
     public static boolean active() {
-        Minecraft mc = Minecraft.getInstance();
-        return PfConfig.walkInMenu() && mc.screen instanceof PfScreen screen && !screen.isTyping();
+        return PfConfig.walkInMenu() && MenuState.isOpen() && !MenuState.isTyping();
     }
 
     /** Move, jump and sneak: the keys walking takes over. */

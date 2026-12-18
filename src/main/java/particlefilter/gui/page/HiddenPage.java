@@ -6,6 +6,7 @@ import org.lwjgl.glfw.GLFW;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
+import particlefilter.config.ZoneColors;
 import particlefilter.gui.RuleNames;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen.Piece;
@@ -190,7 +191,7 @@ public class HiddenPage extends Page {
         int deleteX = w - ZONE_BUTTONS_RIGHT - ZONE_DELETE_WIDTH;
         int editX = deleteX - BUTTON_GAP - ZONE_EDIT_WIDTH;
         int buttonsX = here ? editX : deleteX;
-        int color = Theme.zoneColor(zone);
+        int color = ZoneColors.of(zone);
         int nameColor = here ? color : Theme.fade(color, 0.6f);
         // "ZONE · name · x, y, z", wrapped left of the buttons; the Paused pill follows the last line.
         int room = buttonsX - ZONE_TEXT_GAP - DOT_TEXT_X - (paused ? pausedRoom(pausedText) : 0);
@@ -206,7 +207,7 @@ public class HiddenPage extends Page {
             Theme.dot(g, x + DOT_X, y + SECTION_TOP + 1, DOT_SIZE, color);
             screen.drawLines(g, shown, x + DOT_TEXT_X, y + SECTION_TOP, Theme.TEXT_FAINT);
             if (paused) Theme.pill(g, font, pausedText, x + DOT_TEXT_X + lastWidth + PILL_GAP, y + lastY - 2, Theme.fade(Theme.WARNING, 0.16f), Theme.WARNING);
-            if (hovered && here) ZoneRenderer.highlighted = zone;
+            if (hovered && here) ZoneRenderer.updateOutline(o -> o.withHighlighted(zone));
         });
         Component where = Component.translatable("particlefilter.hidden.zone_where", zone.coordsText(), zone.sizeText(),
             ZoneEditScreen.volumeText(zone), zone.world, zone.dimension);

@@ -6,6 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
+import particlefilter.config.ZoneColors;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen;
 import particlefilter.gui.Theme;
@@ -15,6 +16,7 @@ import particlefilter.gui.widget.FlatButton.Style;
 import particlefilter.gui.widget.ScrollPanel.Row;
 import particlefilter.gui.widget.Slider;
 import particlefilter.gui.widget.Toggle;
+import particlefilter.render.Outline;
 import particlefilter.render.ZoneRenderer;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticleKey;
@@ -428,15 +430,12 @@ public class ScanPage extends Page {
         if (ParticleScan.hereZone() == null && FittedZones.hasMoreSources(particle) && everywhere.state() != ResultTree.State.ON) {
             int sources = FittedZones.sourcesOf(particle).size();
             rows.add(noticeRow(depth, Component.translatable("particlefilter.scan.many_sources", ParticleScan.displayName(particle), sources, PfConfig.maxZones()),
-                noticeTextRight(), () -> ZoneRenderer.previewMore = ParticleScan.previewFor(List.of(particle))));
+                noticeTextRight(), () -> ZoneRenderer.updateOutline(o -> o.withPreviewMore(ParticleScan.previewFor(List.of(particle))))));
         }
         FittedZones.Growth growth = FittedZones.growthFor(particle);
         if (growth != null) {
             rows.add(growRow(depth, Component.translatable("particlefilter.scan.grow_notice", growth.zone().name, ParticleScan.displayName(particle)),
-                growTooltip(growth.zone(), growth.box()), () -> FittedZones.grow(growth), () -> {
-                    ZoneRenderer.highlighted = growth.zone();
-                    ZoneRenderer.preview = growth.box().aabb();
-                }));
+                growTooltip(growth.zone(), growth.box()), () -> FittedZones.grow(growth), () -> ZoneRenderer.updateOutline(o -> o.withHighlighted(growth.zone()).withPreview(growth.box().aabb()))));
         }
     }
 
@@ -480,7 +479,7 @@ public class ScanPage extends Page {
                 int zones = ParticleScan.hereZoneCount(node.rules);
                 // Cyan like the outlines previewed on hover, until it is switched on.
                 if (zones > 0) Theme.text(g, font, Integer.toString(zones), x + column(1) + (COLUMN + Toggle.WIDTH) / 2 + ZONE_COUNT_GAP,
-                    y + (h - 8) / 2, here.state() == ResultTree.State.ON ? Theme.TEXT_DIM : Theme.NEW_ZONE);
+                    y + (h - 8) / 2, here.state() == ResultTree.State.ON ? Theme.TEXT_DIM : ZoneColors.NEW_ZONE);
             }
             if (hovered) hoveredNode = node;
         }).tooltip(folder ? folderTooltip(node, parent) : rowTooltip(ParticleScan.result(node.name)));
@@ -673,17 +672,17 @@ public class ScanPage extends Page {
             : ParticleScan.hereCoverage(hovered);
         if (hovered != null) {
             // The zones hiding the hovered row's particles, or where Here would put them.
-            ZoneRenderer.highlighted = zone;
-            ZoneRenderer.highlightedMore = ParticleScan.zonesHiding(hovered);
-            if (hoveredHere != null && hoveredHere.state() != ResultTree.State.ON) ZoneRenderer.previewMore = ParticleScan.previewFor(hovered.rules);
+            Outline outline = ZoneRenderer.outline().withHighlighted(zone).withHighlightedMore(ParticleScan.zonesHiding(hovered));
+            if (hoveredHere != null && hoveredHere.state() != ResultTree.State.ON) outline = outline.withPreviewMore(ParticleScan.previewFor(hovered.rules));
+            ZoneRenderer.setOutline(outline);
         } else if (!notice) {
             // Where Here hides particles: its zone, the zones this scan made, or the scanned block where they start.
-            ZoneRenderer.highlighted = zone;
+            Outline outline = ZoneRenderer.outline().withHighlighted(zone);
             if (zone == null) {
                 List<Zone> made = FittedZones.managedZones();
-                if (made.isEmpty()) ZoneRenderer.preview = ParticleScan.newZonePreview();
-                else ZoneRenderer.highlightedMore = made;
+                outline = made.isEmpty() ? outline.withPreview(ParticleScan.newZonePreview()) : outline.withHighlightedMore(made);
             }
+            ZoneRenderer.setOutline(outline);
         }
         renderHereLine(g, mouseX, mouseY, zone, hovered, hoveredHere, cw - FOOTER_BUTTONS_WIDTH - FOOTER_GAP);
     }
@@ -709,15 +708,15 @@ public class ScanPage extends Page {
         if (zone != null) {
             text = Component.translatable("particlefilter.scan.zone_existing", zone.name, zone.sizeText());
             tip = Component.translatable("particlefilter.scan.zone_existing.tooltip", zone.name, zone.sizeText(), ZoneEditScreen.volumeText(zone));
-            color = Theme.zoneColor(zone);
+            color = ZoneColors.of(zone);
         } else {
             int made = FittedZones.managedZones().size();
             boolean capped = FittedZones.anyCapped();
             tip = Component.translatable("particlefilter.scan.zone_fitted.tooltip", Zone.MAX_SIZE);
-            color = capped ? Theme.WARNING : Theme.NEW_ZONE;
+            color = capped ? Theme.WARNING : ZoneColors.NEW_ZONE;
             if (hoveredHere != null && PfConfig.zoneOptionsOpen() && ParticleScan.hereZoneCount(hovered.rules) > 0) {
                 text = zoneCountText(hovered, hoveredHere);
-                color = Theme.NEW_ZONE;
+                color = ZoneColors.NEW_ZONE;
             } else if (capped) {
                 text = Component.translatable("particlefilter.scan.zone_capped");
             } else if (made == 0) {

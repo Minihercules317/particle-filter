@@ -8,6 +8,7 @@ import net.minecraft.util.FormattedCharSequence;
 import particlefilter.ParticleFilter;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
+import particlefilter.config.ZoneColors;
 import particlefilter.gui.widget.FlatButton;
 import particlefilter.gui.widget.FlatButton.Style;
 import particlefilter.gui.widget.ScrollPanel.Row;
@@ -268,11 +269,11 @@ public class ZoneEditScreen extends PfScreen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        ZoneRenderer.highlighted = zone;
+        ZoneRenderer.updateOutline(o -> o.withHighlighted(zone));
         super.render(g, mouseX, mouseY, partialTick);
         if (zone == null) return;
         int y = TITLE_TOP;
-        int color = Theme.zoneColor(zone);
+        int color = ZoneColors.of(zone);
         Theme.dot(g, titleX, y + 1, 6, color);
         List<FormattedCharSequence> name = wrap(zone.name, titleWidth());
         drawLines(g, name, titleX + TITLE_TEXT_X, y, color);

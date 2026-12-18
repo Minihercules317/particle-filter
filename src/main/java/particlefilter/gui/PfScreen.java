@@ -1,5 +1,6 @@
 package particlefilter.gui;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -18,6 +19,7 @@ import particlefilter.gui.widget.ScrollPanel;
 import particlefilter.gui.widget.Slider;
 import particlefilter.gui.widget.TextField;
 import particlefilter.gui.widget.Toggle;
+import particlefilter.render.MenuState;
 import particlefilter.render.ZoneRenderer;
 
 import java.util.ArrayList;
@@ -60,6 +62,12 @@ public abstract class PfScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /** Lets {@link MenuState} see that one of these screens is open, and typed in. Called once at start. */
+    public static void registerMenuState() {
+        MenuState.register(() -> Minecraft.getInstance().screen instanceof PfScreen,
+            () -> Minecraft.getInstance().screen instanceof PfScreen screen && screen.isTyping());
     }
 
     /** True while a text box has focus, so keys type into it. */
@@ -308,7 +316,7 @@ public abstract class PfScreen extends Screen {
             Theme.rect(g, x, y, rw, h, CARD_RADIUS, hovered ? Theme.CARD_HOVER : Theme.CARD);
             Theme.dot(g, x + CARD_DOT_X, y + (h - DOT_SIZE) / 2, DOT_SIZE, dim ? Theme.fade(color, 0.35f) : color);
             drawLines(g, shown, x + CARD_TEXT_X, y + ENTRY_TEXT_Y, dim ? Theme.TEXT_FAINT : Theme.TEXT);
-            if (hovered && highlight != null) ZoneRenderer.highlighted = highlight;
+            if (hovered && highlight != null) ZoneRenderer.updateOutline(o -> o.withHighlighted(highlight));
         });
         if (id != null && !id.equals(name)) row.tooltip(Component.literal(id));
         row.add(new Toggle(0, 0, isOn.getAsBoolean(), Component.literal(name), setOn)

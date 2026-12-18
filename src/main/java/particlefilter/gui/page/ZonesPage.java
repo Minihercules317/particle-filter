@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import particlefilter.config.PfConfig;
 import particlefilter.config.Zone;
+import particlefilter.config.ZoneColors;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen.Piece;
 import particlefilter.gui.Theme;
@@ -91,13 +92,13 @@ public class ZonesPage extends Page {
                 new Piece(Component.translatable("particlefilter.zones.details_hidden", zone.particles.size()).getString(), Theme.TEXT_DIM)),
                 Theme.TEXT_DIM, textWidth);
             int detailsY = TEXT_Y + name.size() * LINE + 2;
-            int color = Theme.zoneColor(zone);
+            int color = ZoneColors.of(zone);
             Row row = new Row(detailsY + textHeight(details.size()) + TEXT_Y, (g, x, y, rw, h, hovered) -> {
                 Theme.rect(g, x, y, rw, h, CARD_RADIUS, hovered ? Theme.CARD_HOVER : Theme.CARD);
                 Theme.rect(g, x, y + 5, 3, h - 10, 1, color);
                 screen.drawLines(g, name, x + TEXT_X, y + TEXT_Y, Theme.TEXT);
                 screen.drawLines(g, details, x + TEXT_X, y + detailsY, Theme.TEXT_DIM);
-                if (hovered) ZoneRenderer.highlighted = zone;
+                if (hovered) ZoneRenderer.updateOutline(o -> o.withHighlighted(zone));
             });
             row.tooltip(Component.translatable("particlefilter.zones.row.tooltip", zone.sizeText(), ZoneEditScreen.volumeText(zone),
                 zone.coordsText(), zone.particles.size()));

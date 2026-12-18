@@ -25,6 +25,7 @@ import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen;
 import particlefilter.gui.ParticleFilterScreen.Tab;
 import particlefilter.gui.SettingsScreen;
+import particlefilter.render.MenuState;
 import particlefilter.render.ZoneRenderer;
 import particlefilter.scan.ParticleScan;
 import particlefilter.world.GameWorld;
@@ -72,6 +73,7 @@ public final class ParticleFilter {
         });
         WorldKey.onChange(change -> ParticleScan.reset());
         PfConfig.onRulesChanged(FilterRules::rebuild);
+        PfScreen.registerMenuState();
         PfConfig.setTagSource(FilterRules::tags);
         PfConfig.load(configDir.resolve("particlefilter.json"));
     }
@@ -116,7 +118,7 @@ public final class ParticleFilter {
         GameWorld.update();
         ParticleScan.tick();
         // Changes kept unsaved while a screen was open (a zone name, a slider drag) are written once it is closed.
-        if (!(mc.screen instanceof PfScreen)) PfConfig.flush();
+        if (!MenuState.isOpen()) PfConfig.flush();
         if (pendingScreen != null) {
             Supplier<Screen> screen = pendingScreen;
             pendingScreen = null;

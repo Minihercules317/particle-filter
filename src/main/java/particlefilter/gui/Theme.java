@@ -3,7 +3,7 @@ package particlefilter.gui;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import particlefilter.config.Zone;
+import particlefilter.config.ZoneColors;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
 
@@ -42,12 +42,6 @@ public final class Theme {
     public static final int TYPED = 0xFF6AD3FF;
     public static final int UNTYPED = 0xFFE38BFF;
     public static final int BLOCK = 0xFFF5D76E;
-    /** Zone outline colors, one per zone, picked so that touching zones differ. The first is the original orange. */
-    public static final int[] ZONE_COLORS = {
-        0xFFFF8C1A, 0xFF4C8DFF, 0xFF5BE06B, 0xFFFF5FB0, 0xFFA77BFF, 0xFFF5D040, 0xFFFF4D4D, 0xFFC8D0DA
-    };
-    /** Outline of a zone that Here would create; not one of {@link #ZONE_COLORS}. */
-    public static final int NEW_ZONE = 0xFF40E6FF;
 
     private Theme() {}
 
@@ -59,11 +53,6 @@ public final class Theme {
         ParticlePattern pattern = ParticlePattern.parse(entry);
         if (pattern != null && pattern.anyParticle()) return BLOCK;
         return ParticleKey.isTyped(entry) ? TYPED : UNTYPED;
-    }
-
-    /** The color of [zone]'s outline in the world, also used for it in the menu. */
-    public static int zoneColor(Zone zone) {
-        return ZONE_COLORS[zone.color == null ? 0 : Math.floorMod(zone.color, ZONE_COLORS.length)];
     }
 
     /** Fills a rectangle with corners rounded by [radius] pixels. Rows never overlap, so translucent colors stay even. */
@@ -126,23 +115,14 @@ public final class Theme {
         return font.plainSubstrByWidth(text, Math.max(0, maxWidth - font.width("…"))) + "…";
     }
 
-    /** Blends two ARGB colors; [t] = 0 gives [from], 1 gives [to]. */
+    /** Blends two ARGB colors; [t] = 0 gives [from], 1 gives [to]. The same blend as the zone outlines' ({@link ZoneColors#mix}). */
     public static int mix(int from, int to, float t) {
-        t = Math.max(0, Math.min(1, t));
-        int a = channel(from >>> 24, to >>> 24, t);
-        int r = channel(from >> 16 & 0xFF, to >> 16 & 0xFF, t);
-        int gr = channel(from >> 8 & 0xFF, to >> 8 & 0xFF, t);
-        int b = channel(from & 0xFF, to & 0xFF, t);
-        return a << 24 | r << 16 | gr << 8 | b;
+        return ZoneColors.mix(from, to, t);
     }
 
     /** [color] with its alpha multiplied by [alpha]. */
     public static int fade(int color, float alpha) {
         int a = Math.round((color >>> 24) * Math.max(0, Math.min(1, alpha)));
         return a << 24 | color & 0xFFFFFF;
-    }
-
-    private static int channel(int from, int to, float t) {
-        return Math.round(from + (to - from) * t);
     }
 }

@@ -18,7 +18,7 @@ public final class Zone {
 
     public static final int MIN_SIZE = 1;
     public static final int MAX_SIZE = 256;
-    /** Number of outline colors; {@code gui.Theme.ZONE_COLORS} holds them. */
+    /** Number of outline colors, saved as an index; {@link ZoneColors#PALETTE} holds them. */
     public static final int COLOR_COUNT = 8;
 
     public String id = UUID.randomUUID().toString();

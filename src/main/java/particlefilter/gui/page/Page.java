@@ -52,7 +52,7 @@ public abstract class Page {
 
     /** Called each frame before the widgets are drawn. */
     public void beforeRender() {
-        ZoneRenderer.highlighted = null; // rows set it again while hovered
+        ZoneRenderer.updateOutline(o -> o.withHighlighted(null)); // rows set it again while hovered
     }
 
     /** Draws what the page needs on top of the widgets, after the window and header. */
