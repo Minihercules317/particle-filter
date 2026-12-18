@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticleKey;
-import particlefilter.scan.ParticleScan;
+import particlefilter.filter.SpawnObservers;
 
 /**
  * All filtering happens at the particle engine, which every particle passes through however a mod spawns it:
@@ -52,14 +52,14 @@ public abstract class ParticleEngineMixin {
     @Inject(method = "createParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("HEAD"), cancellable = true)
     private void particlefilter$filterTyped(ParticleOptions options, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, CallbackInfoReturnable<Particle> cir) {
         boolean rules = FilterRules.hasParticleRules();
-        boolean scanning = ParticleScan.isRunning();
-        if (rules || scanning) {
+        boolean observed = SpawnObservers.anyObserving();
+        if (rules || observed) {
             ResourceLocation id = BuiltInRegistries.PARTICLE_TYPE.getKey(options.getType());
             String particle = id == null ? options.getType().toString() : id.toString();
             String key = options instanceof BlockParticleOption block ? ParticleKey.withBlock(particle, particlefilter$blockId(block.getState())) : particle;
             boolean hidden = rules && FilterRules.isParticleHidden(particle, key, x, y, z);
-            // Recorded even when hidden, so scans can list hidden particles too.
-            if (scanning) ParticleScan.record(key, true, x, y, z, hidden);
+            // Observed even when hidden, so scans can list hidden particles too.
+            if (observed) SpawnObservers.spawned(key, true, x, y, z, hidden);
             if (hidden) {
                 cir.setReturnValue(null);
                 return;
@@ -77,14 +77,14 @@ public abstract class ParticleEngineMixin {
     private void particlefilter$filterUntyped(Particle particle, CallbackInfo ci) {
         if (IN_TYPED_SPAWN.get()) return;
         boolean rules = FilterRules.hasParticleRules();
-        boolean scanning = ParticleScan.isRunning();
-        if (!rules && !scanning) return;
+        boolean observed = SpawnObservers.anyObserving();
+        if (!rules && !observed) return;
         Vec3 pos = particle.getBoundingBox().getCenter();
         String className = particle.getClass().getName();
         String breaking = BREAKING_BLOCK.get();
         String key = breaking == null ? className : ParticleKey.withBlock(className, breaking);
         boolean hidden = rules && FilterRules.isParticleHidden(className, key, pos.x, pos.y, pos.z);
-        if (scanning) ParticleScan.record(key, false, pos.x, pos.y, pos.z, hidden);
+        if (observed) SpawnObservers.spawned(key, false, pos.x, pos.y, pos.z, hidden);
         if (hidden) ci.cancel();
     }
 
@@ -106,12 +106,12 @@ public abstract class ParticleEngineMixin {
 
     /**
      * Skips breaking or mining particles entirely when the rules hide everything made from the block everywhere,
-     * unless a scan is recording them; otherwise names the block for the particles added meanwhile.
+     * unless an observer (a running scan) wants them; otherwise names the block for the particles added meanwhile.
      */
     @Unique
     private static void particlefilter$startBreaking(BlockState state, CallbackInfo ci) {
         String block = particlefilter$blockId(state);
-        if (!ParticleScan.isRunning() && FilterRules.hidesEverythingFrom(block)) ci.cancel();
+        if (!SpawnObservers.anyObserving() && FilterRules.hidesEverythingFrom(block)) ci.cancel();
         else BREAKING_BLOCK.set(block);
     }
 

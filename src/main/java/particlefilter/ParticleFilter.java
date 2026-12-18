@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import particlefilter.config.FilterMode;
 import particlefilter.config.PfConfig;
 import particlefilter.filter.FilterRules;
+import particlefilter.filter.SpawnObservers;
 import particlefilter.gui.ParticleFilterScreen;
 import particlefilter.gui.PfScreen;
 import particlefilter.gui.ParticleFilterScreen.Tab;
@@ -71,6 +72,7 @@ public final class ParticleFilter {
         });
         WorldKey.onChange(change -> ParticleScan.reset());
         PfConfig.onRulesChanged(FilterRules::rebuild);
+        SpawnObservers.add(ParticleScan.observer());
         PfScreen.registerMenuState();
         PfConfig.setTagSource(FilterRules::tags);
         PfConfig.load(configDir.resolve("particlefilter.json"));

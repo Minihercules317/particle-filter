@@ -12,6 +12,7 @@ import particlefilter.config.Zone;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticlePattern;
 import particlefilter.filter.ParticleKey;
+import particlefilter.filter.SpawnObservers;
 import particlefilter.world.GameWorld;
 
 import java.util.ArrayList;
@@ -135,9 +136,22 @@ public final class ParticleScan {
         generation++;
     }
 
-    public static void record(String particle, boolean typed, double x, double y, double z, boolean hidden) {
-        recorder.record(particle, typed, x, y, z, hidden);
+    /** Records spawns while a scan runs; {@code ParticleFilter.init} adds it to {@link SpawnObservers}. */
+    public static SpawnObservers.Observer observer() {
+        return OBSERVER;
     }
+
+    private static final SpawnObservers.Observer OBSERVER = new SpawnObservers.Observer() {
+        @Override
+        public boolean isObserving() {
+            return recorder.isRunning();
+        }
+
+        @Override
+        public void spawned(String key, boolean typed, double x, double y, double z, boolean hidden) {
+            recorder.record(key, typed, x, y, z, hidden);
+        }
+    };
 
     public static void tick() {
         if (!recorder.isRunning() || --ticksLeft > 0) return;
