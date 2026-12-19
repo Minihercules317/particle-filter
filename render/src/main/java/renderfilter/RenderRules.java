@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -33,10 +34,10 @@ public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRule
 
     public static final RenderRules NONE = new RenderRules(ResolvedRules.none(), ResolvedRules.none(), ResolvedRules.none());
 
-    /** The saved rules: Filter Core's compiled snapshots of the two kinds, Active rules and Show All applied. */
-    public static RenderRules from(KindRules.Snapshot blockRules, KindRules.Snapshot entityRules) {
-        return new RenderRules(blockRules.resolve(RenderKinds.blockEntityTypes()), entityRules.resolve(RenderKinds.entityTypes()),
-            ResolvedRules.none());
+    /** The saved rules: Filter Core's compiled snapshots of the three kinds, Active rules and Show All applied. */
+    public static RenderRules from(KindRules.Snapshot blockRules, KindRules.Snapshot entityRules, KindRules.Snapshot frozenRules) {
+        Map<String, BlockEntityType<?>> blockTypes = RenderKinds.blockEntityTypes();
+        return new RenderRules(blockRules.resolve(blockTypes), entityRules.resolve(RenderKinds.entityTypes()), frozenRules.resolve(blockTypes));
     }
 
     /**

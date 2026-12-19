@@ -58,11 +58,12 @@ public final class RenderFilter {
 
     private static final KindRules BLOCK_RULES = KindRules.of(RenderKinds.BLOCK_ENTITY);
     private static final KindRules ENTITY_RULES = KindRules.of(RenderKinds.ENTITY);
+    private static final KindRules FROZEN_RULES = KindRules.of(RenderKinds.FROZEN_BLOCK_ENTITY);
 
     /** True while test rules replace the saved ones. */
     private static boolean testing;
     /** The saved rules' snapshots [rules] was made from, to tell when the core has rebuilt them. */
-    private static KindRules.Snapshot compiledBlocks, compiledEntities;
+    private static KindRules.Snapshot compiledBlocks, compiledEntities, compiledFrozen;
 
     // The test rules.
     private static boolean enabled = true;
@@ -83,6 +84,7 @@ public final class RenderFilter {
     public RenderFilter() {
         // Runs after Filter Core's constructor (ordering AFTER in mods.toml), which reads what this adds.
         ModuleRegistries.KINDS.add(RenderKinds.BLOCK_ENTITY_MENU);
+        ModuleRegistries.KINDS.add(RenderKinds.FROZEN_BLOCK_ENTITY_MENU);
         ModuleRegistries.KINDS.add(RenderKinds.ENTITY_MENU);
         ModuleRegistries.SCANNERS.add(RenderScanner.BLOCK_ENTITIES);
         ModuleRegistries.SCANNERS.add(RenderScanner.ENTITIES);
@@ -109,7 +111,8 @@ public final class RenderFilter {
         ticks++;
         // Registries are complete by the first tick. After that, the saved rules are compiled again whenever the core
         // rebuilds them (a config change, a new world or dimension, Active rules, Show All).
-        if (ticks == 1 || !testing && (BLOCK_RULES.snapshot() != compiledBlocks || ENTITY_RULES.snapshot() != compiledEntities)) {
+        if (ticks == 1 || !testing && (BLOCK_RULES.snapshot() != compiledBlocks
+            || ENTITY_RULES.snapshot() != compiledEntities || FROZEN_RULES.snapshot() != compiledFrozen)) {
             recompile();
         }
         // Mods register their Flywheel visualizers during client setup, which in a big modpack can still be running at
@@ -249,7 +252,8 @@ public final class RenderFilter {
         if (!testing) {
             compiledBlocks = BLOCK_RULES.snapshot();
             compiledEntities = ENTITY_RULES.snapshot();
-            return RenderRules.from(compiledBlocks, compiledEntities);
+            compiledFrozen = FROZEN_RULES.snapshot();
+            return RenderRules.from(compiledBlocks, compiledEntities, compiledFrozen);
         }
         // Switched off, the test zones stay (the bench counts objects in them) but hide nothing.
         return enabled ? RenderRules.of(BLOCK_TYPES, ENTITY_TYPES, FROZEN_TYPES, ZONES) : RenderRules.of(List.of(), List.of(), ZONES);

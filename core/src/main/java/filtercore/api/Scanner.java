@@ -59,4 +59,14 @@ public interface Scanner {
     default List<String> headingRules() {
         return List.of();
     }
+
+    /**
+     * The ways this kind's rows may apply their rules, each adding entries to a kind of its own, the first for a row no
+     * rule covers yet; one of them may be {@link #kind} itself. Empty: rules are entries of {@link #kind} and rows have
+     * no mode button. Each row with switches shows a button cycling through them, which moves the entries the row's
+     * switches added to the next mode's kind ({@code Scan.cycleMode}).
+     */
+    default List<RuleMode> modes() {
+        return List.of();
+    }
 }

@@ -3,6 +3,7 @@ package filtercore.gui.page;
 import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
 import filtercore.api.ModuleRegistries;
+import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
@@ -97,6 +98,8 @@ public class ScanPage extends Page {
     private static final int NAME_GAP = 7;
     /** How far each level of the tree is indented. */
     private static final int INDENT = 10;
+    /** Gap between the mode button and the first column. */
+    private static final int MODE_GAP = 2;
     /** Gap between the Here switch and the number of zones beside it. */
     private static final int ZONE_COUNT_GAP = 3;
     /** Width of a grow notice's Grow to fit button. */
@@ -455,7 +458,8 @@ public class ScanPage extends Page {
     private void addRows(List<Row> rows, ResultTree.Node node, ResultTree.Node parent, ResultTree.Coverage aboveEverywhere,
                          ResultTree.Coverage aboveHere, int depth, Map<FilterKind, Double> most) {
         EntryPattern.TagCheck tags = KindRules.tags();
-        ResultTree.Coverage everywhere = within(ResultTree.coverage(node, key -> PfConfig.hiddenEverywhere(node.kind), tags), parent, aboveEverywhere);
+        FilterKind ruleKind = Scan.ruleKind(node);
+        ResultTree.Coverage everywhere = within(ResultTree.coverage(node, key -> PfConfig.hiddenEverywhere(ruleKind), tags), parent, aboveEverywhere);
         ResultTree.Coverage here = Scan.target() == null ? null
             : within(Scan.hereCoverage(node), parent, aboveHere);
         rows.add(nodeRow(node, parent == null ? null : parent.role, depth, most.getOrDefault(node.kind, 1.0), everywhere, here));
@@ -499,7 +503,10 @@ public class ScanPage extends Page {
         int indent = depth * INDENT;
         int firstX = column(0);
         String countText = scanner.measure(node);
-        int countRight = firstX - COUNT_GAP;
+        // Kinds with modes keep room for the mode button on every row, so counts line up.
+        boolean modeRoom = !scanner.modes().isEmpty();
+        int modeX = firstX - MODE_GAP - PfScreen.MODE_WIDTH;
+        int countRight = (modeRoom ? modeX : firstX) - COUNT_GAP;
         var name = screen.wrap(label(node, parent), countRight - font.width(countText) - NAME_GAP - CARD_TEXT_X - indent);
         int color = folder ? Theme.TEXT_DIM : scanner.color(node.name);
         float share = (float) (node.weight / Math.max(most, Double.MIN_NORMAL));
@@ -530,6 +537,8 @@ public class ScanPage extends Page {
             screen.replaceRows(rows());
         });
         if (node.rules.isEmpty()) return row;
+        RuleMode mode = Scan.mode(node);
+        if (mode != null) row.add(modeButton(node, mode), modeX);
         if (node.role != ResultTree.Role.KIND) {
             row.add(columnToggle(everywhere, text("col_everywhere"), everywhereTooltip(node, everywhere),
                 on -> Scan.setEverywhere(node, on)), column(0) + (COLUMN - Toggle.WIDTH) / 2);
@@ -539,6 +548,24 @@ public class ScanPage extends Page {
                 on -> Scan.setHere(node, on)), column(1) + (COLUMN - Toggle.WIDTH) / 2);
         }
         return row;
+    }
+
+    /**
+     * The button showing how [node]'s switches apply its rules ([mode]: Freeze, Hide...); a press moves its rules to
+     * the next mode. Locked while rules it doesn't own decide its mode.
+     */
+    private FlatButton modeButton(ResultTree.Node node, RuleMode mode) {
+        String name = node.isFolder() ? rulesText(node) : scannerOf(node).name(node.name);
+        boolean locked = Scan.modeLocked(node);
+        Component tip = Component.translatable(mode.tooltipKey(), name);
+        if (locked) tip = Component.empty().append(tip).append("\n").append(Component.translatable("filtercore.scan.mode_locked.tooltip"));
+        else tip = Component.empty().append(tip).append("\n").append(Component.translatable("filtercore.scan.mode_switch.tooltip"));
+        FlatButton button = screen.rowButton(Style.SECONDARY, Component.translatable(mode.labelKey()), PfScreen.MODE_WIDTH, () -> {
+            Scan.cycleMode(node);
+            screen.refreshNextTick();
+        }).tooltip(tip);
+        button.active = !locked;
+        return button;
     }
 
     /** A column's switch: on, partly on or off as [coverage] says, and locked while it can't go off. */

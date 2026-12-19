@@ -88,6 +88,7 @@
   "filtercore.outlines.off": "Zone outlines: only in the menu",
   "filtercore.back_button": "← Back",
 
+  "filtercore.entry.mode_switch.tooltip": "Click to switch this rule to %s.",
   "filtercore.entry.switch.tooltip": "On: hidden. Off: shown again, but kept in the list to switch back on",
   "filtercore.entry.delete.tooltip": "Remove from the list",
 
@@ -100,6 +101,8 @@
   "filtercore.guide.rules.title": "Active rules",
   "filtercore.guide.rules.body": "The switch at the bottom left pauses some or all of your rules at once, to compare with and without them. Nothing is deleted.",
 
+  "filtercore.scan.mode_switch.tooltip": "Click to switch: the rules this row added move over, and its switches use the new way from now on.",
+  "filtercore.scan.mode_locked.tooltip": "Set by a rule above this row (a folder's switch, or a group in the Hidden page). Change it there.",
   "filtercore.scan.title": "Scan",
   "filtercore.scan.button": "Scan",
   "filtercore.scan.button.tooltip": "Records what shows within %s blocks of what you're looking at for %s seconds, including what your rules already hide",

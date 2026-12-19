@@ -96,18 +96,19 @@ public final class FittedZones {
         return blocksCache.computeIfAbsent(entry, e -> {
             Map<BlockPos, Integer> blocks = new HashMap<>();
             for (ScanResult r : Scan.resultsFor(e)) {
-                blocksToHide(r).forEach((pos, n) -> blocks.merge(pos, n, Integer::sum));
+                blocksToHide(r, e.kind()).forEach((pos, n) -> blocks.merge(pos, n, Integer::sum));
             }
             return Map.copyOf(blocks);
         });
     }
 
-    private static Map<BlockPos, Integer> blocksToHide(ScanResult r) {
+    /** The same for one result, whose rules are entries of [kind] (its own, or one of its modes'). */
+    private static Map<BlockPos, Integer> blocksToHide(ScanResult r, FilterKind kind) {
         Map<BlockPos, Integer> blocks = new HashMap<>(r.appeared());
-        KindRules rules = KindRules.of(r.kind());
-        if (PfConfig.hiddenEverywhere(r.kind()).stream().noneMatch(e -> rules.entryMatches(e, r.key()))) {
+        KindRules rules = KindRules.of(kind);
+        if (PfConfig.hiddenEverywhere(kind).stream().noneMatch(e -> rules.entryMatches(e, r.key()))) {
             List<Zone> hiding = PfConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id)
-                && z.on(r.kind()).stream().anyMatch(e -> rules.entryMatches(e, r.key()))).toList();
+                && z.on(kind).stream().anyMatch(e -> rules.entryMatches(e, r.key()))).toList();
             r.spawnBlocks().forEach((pos, n) -> {
                 if (hiding.stream().noneMatch(z -> z.contains(pos))) blocks.putIfAbsent(pos, n);
             });
@@ -321,6 +322,25 @@ public final class FittedZones {
         });
     }
 
+    /**
+     * Entries of [from] that [which] accepts were moved to [to] (a row's mode changed): what the latest scan fitted
+     * them to and where it placed them follow, so its zones keep regrouping them as before.
+     */
+    static void changeKind(FilterKind from, FilterKind to, Predicate<String> which) {
+        Map<KindEntry, Map<BlockPos, Integer>> moved = new HashMap<>();
+        fittedTo.entrySet().removeIf(e -> {
+            if (!e.getKey().kind().equals(from) || !which.test(e.getKey().entry())) return false;
+            moved.put(new KindEntry(to, e.getKey().entry()), e.getValue());
+            return true;
+        });
+        fittedTo.putAll(moved);
+        placed = placed.stream().map(p -> p.entry().kind().equals(from) && which.test(p.entry().entry())
+            ? new Regroup.Placed(p.zoneId(), new KindEntry(to, p.entry().entry()), p.box()) : p).toList();
+        grouped.clear();
+        blocksCache.clear();
+        hereBoxesCache.clear();
+    }
+
     /** Regroups the zones the latest scan made after a setting changed. */
     static void settingsChanged() {
         if (!managedZones().isEmpty()) regroup(List.of());
@@ -381,7 +401,7 @@ public final class FittedZones {
             Map<BlockPos, Integer> blocks = added.contains(entry) ? null : fittedTo.get(entry);
             List<ZoneFit.Source> all = blocks == null ? sourcesOf(entry) : sources(entry, blocks);
             return busiest(uncovered(entry, all)).stream().map(ZoneFit.Source::box).toList();
-        }, ScanSettings.mergePercent(), Scan.kinds());
+        }, ScanSettings.mergePercent(), Scan.ruleKinds());
     }
 
     /** Makes the managed zones match [plan]: reuses, resizes, creates and deletes zones. */
@@ -404,7 +424,7 @@ public final class FittedZones {
             unused.remove(zone);
             box.applyTo(zone);
             zoneIds.add(zone.id);
-            for (FilterKind kind : Scan.kinds()) {
+            for (FilterKind kind : Scan.ruleKinds()) {
                 Set<String> on = new LinkedHashSet<>();
                 Set<String> off = new LinkedHashSet<>();
                 for (Regroup.Member m : group) if (m.entry().kind().equals(kind)) (m.on() ? on : off).add(m.entry().entry());

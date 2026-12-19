@@ -6,11 +6,12 @@ import filtercore.api.ModuleRegistries;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
-import filtercore.gui.widget.FlatButton;
 import filtercore.gui.widget.FlatButton.Style;
+import filtercore.gui.widget.FlatButton;
 import filtercore.gui.widget.ScrollPanel.Row;
 import filtercore.gui.widget.TextField;
 import filtercore.render.ZoneRenderer;
+import filtercore.scan.Scan;
 import filtercore.world.GameWorld;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -142,9 +143,11 @@ public class ZoneEditScreen extends PfScreen {
             FilterKind kind = group.menu().kind();
             if (KindGroups.showNames(kinds)) rows.add(kindRow(group.menu()));
             for (String entry : group.entries()) {
-                rows.add(entryRow(group.menu().entryName(entry), entry, group.menu().entryColor(entry), false,
+                String entryName = group.menu().entryName(entry);
+                rows.add(entryRow(entryName, entry, group.menu().entryColor(entry), false,
                     () -> zone.on(kind).contains(entry), on -> PfConfig.setZoneEntryOn(zone, kind, entry, on),
-                    () -> PfConfig.setHiddenInZone(zone, kind, entry, false), null));
+                    () -> PfConfig.setHiddenInZone(zone, kind, entry, false), null,
+                    modeButton(kind, entryName, to -> Scan.moveInZone(zone, kind, entry, to))));
             }
         }
         setRows(rows);

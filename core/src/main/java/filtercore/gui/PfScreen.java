@@ -1,6 +1,9 @@
 package filtercore.gui;
 
+import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
+import filtercore.api.RuleMode;
+import filtercore.api.Scanner;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
 import filtercore.gui.widget.FlatButton;
@@ -10,6 +13,7 @@ import filtercore.gui.widget.TextField;
 import filtercore.gui.widget.Toggle;
 import filtercore.render.MenuState;
 import filtercore.render.ZoneRenderer;
+import filtercore.scan.Scan;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -290,6 +294,8 @@ public abstract class PfScreen extends Screen {
 
     /** Width of an entry row's Delete button. */
     protected static final int DELETE_WIDTH = 44;
+    /** Width of a rule's mode button (Freeze, Hide...), in entry rows and scan rows. */
+    public static final int MODE_WIDTH = 42;
     /** Gap between an entry row's right edge and its Delete button. */
     private static final int ENTRY_RIGHT = 2;
     /** Gap between an entry row's switch and its Delete button, and between its name and the switch. */
@@ -320,9 +326,19 @@ public abstract class PfScreen extends Screen {
      */
     public ScrollPanel.Row entryRow(String name, String id, int color, boolean paused, BooleanSupplier isOn,
                                        Consumer<Boolean> setOn, Runnable delete, Zone highlight) {
+        return entryRow(name, id, color, paused, isOn, setOn, delete, highlight, null);
+    }
+
+    /**
+     * The same, with [mode] (null for none) left of the switch: the button showing how the rule applies (Freeze,
+     * Hide...), {@link #modeButton}.
+     */
+    public ScrollPanel.Row entryRow(String name, String id, int color, boolean paused, BooleanSupplier isOn,
+                                       Consumer<Boolean> setOn, Runnable delete, Zone highlight, FlatButton mode) {
         int w = panel.contentWidth();
         int switchX = w - DELETE_WIDTH - ENTRY_RIGHT - ENTRY_GAP - Toggle.WIDTH;
-        List<FormattedCharSequence> shown = wrap(name, switchX - CARD_TEXT_X - ENTRY_GAP);
+        int modeX = switchX - ENTRY_GAP - MODE_WIDTH;
+        List<FormattedCharSequence> shown = wrap(name, (mode == null ? switchX : modeX) - CARD_TEXT_X - ENTRY_GAP);
         ScrollPanel.Row row = new ScrollPanel.Row(textHeight(shown.size()) + 2 * ENTRY_TEXT_Y, (g, x, y, rw, h, hovered) -> {
             boolean dim = paused || !isOn.getAsBoolean();
             Theme.rect(g, x, y, rw, h, CARD_RADIUS, hovered ? Theme.CARD_HOVER : Theme.CARD);
@@ -331,6 +347,7 @@ public abstract class PfScreen extends Screen {
             if (hovered && highlight != null) ZoneRenderer.updateOutline(o -> o.withHighlighted(highlight));
         });
         if (id != null && !id.equals(name)) row.tooltip(Component.literal(id));
+        if (mode != null) row.add(mode, modeX);
         row.add(new Toggle(0, 0, isOn.getAsBoolean(), Component.literal(name), setOn)
             .tooltip(Component.translatable("filtercore.entry.switch.tooltip")), switchX);
         row.add(rowButton(FlatButton.Style.GHOST, Component.translatable("filtercore.delete"), DELETE_WIDTH, () -> {
@@ -338,6 +355,25 @@ public abstract class PfScreen extends Screen {
             refreshNextTick();
         }).tooltip(Component.translatable("filtercore.entry.delete.tooltip")), w - DELETE_WIDTH - ENTRY_RIGHT);
         return row;
+    }
+
+    /**
+     * The mode button of the entry [entry] of [kind], or null if [kind] isn't one of a scanner's modes
+     * ({@link Scanner#modes}): it reads the entry's mode and moves it to the next mode's kind with [move], which gets
+     * that kind.
+     */
+    public FlatButton modeButton(FilterKind kind, String name, Consumer<FilterKind> move) {
+        List<RuleMode> modes = Scan.modesOf(kind);
+        if (modes.size() < 2) return null;
+        int at = 0;
+        for (int i = 0; i < modes.size(); i++) if (modes.get(i).kind().equals(kind)) at = i;
+        RuleMode mode = modes.get(at), next = modes.get((at + 1) % modes.size());
+        Component tip = Component.empty().append(Component.translatable(mode.tooltipKey(), name)).append("\n")
+            .append(Component.translatable("filtercore.entry.mode_switch.tooltip", Component.translatable(next.labelKey())));
+        return rowButton(FlatButton.Style.SECONDARY, Component.translatable(mode.labelKey()), MODE_WIDTH, () -> {
+            move.accept(next.kind());
+            refreshNextTick();
+        }).tooltip(tip);
     }
 
     /** Pixels from one line of wrapped text to the next. */

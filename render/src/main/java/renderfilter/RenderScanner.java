@@ -2,6 +2,7 @@ package renderfilter;
 
 import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
+import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
 import filtercore.scan.ResultTree;
 import filtercore.scan.Scan;
@@ -20,17 +21,22 @@ import java.util.Locale;
  */
 final class RenderScanner implements Scanner {
 
-    static final RenderScanner BLOCK_ENTITIES = new RenderScanner(RenderKinds.BLOCK_ENTITY, RenderKinds.BLOCK_ENTITY_MENU, List.of("*"));
-    static final RenderScanner ENTITIES = new RenderScanner(RenderKinds.ENTITY, RenderKinds.ENTITY_MENU, List.of());
+    /** Block entities are frozen (the default, so nothing vanishes by surprise) or hidden; entities only hidden. */
+    static final RenderScanner BLOCK_ENTITIES = new RenderScanner(RenderKinds.BLOCK_ENTITY, RenderKinds.BLOCK_ENTITY_MENU, List.of("*"),
+        List.of(new RuleMode(RenderKinds.FROZEN_BLOCK_ENTITY, "renderfilter.mode.freeze", "renderfilter.mode.freeze.tooltip"),
+            new RuleMode(RenderKinds.BLOCK_ENTITY, "renderfilter.mode.hide", "renderfilter.mode.hide.tooltip")));
+    static final RenderScanner ENTITIES = new RenderScanner(RenderKinds.ENTITY, RenderKinds.ENTITY_MENU, List.of(), List.of());
 
     private final FilterKind kind;
     private final KindMenu menu;
     private final List<String> headingRules;
+    private final List<RuleMode> modes;
 
-    private RenderScanner(FilterKind kind, KindMenu menu, List<String> headingRules) {
+    private RenderScanner(FilterKind kind, KindMenu menu, List<String> headingRules, List<RuleMode> modes) {
         this.kind = kind;
         this.menu = menu;
         this.headingRules = headingRules;
+        this.modes = modes;
     }
 
     @Override
@@ -87,6 +93,11 @@ final class RenderScanner implements Scanner {
     @Override
     public List<String> headingRules() {
         return headingRules;
+    }
+
+    @Override
+    public List<RuleMode> modes() {
+        return modes;
     }
 
     /** The type's id, how many were drawn or hidden and what that cost at least, and which rules hid them. */

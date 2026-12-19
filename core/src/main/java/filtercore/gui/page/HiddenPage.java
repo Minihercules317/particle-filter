@@ -16,6 +16,7 @@ import filtercore.gui.widget.FlatButton.Style;
 import filtercore.gui.widget.ScrollPanel.Row;
 import filtercore.gui.widget.TextField;
 import filtercore.render.ZoneRenderer;
+import filtercore.scan.Scan;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -175,9 +176,11 @@ public class HiddenPage extends Page {
                 FilterKind kind = group.menu().kind();
                 if (names) rows.add(screen.kindRow(group.menu()));
                 for (String p : group.entries()) {
-                    rows.add(screen.entryRow(group.menu().entryName(p), p, group.menu().entryColor(p), !mode.global,
+                    String name = group.menu().entryName(p);
+                    rows.add(screen.entryRow(name, p, group.menu().entryColor(p), !mode.global,
                         () -> PfConfig.isHiddenEverywhere(kind, p), on -> PfConfig.setEverywhereOn(kind, p, on),
-                        () -> PfConfig.setHiddenEverywhere(kind, p, false), null));
+                        () -> PfConfig.setHiddenEverywhere(kind, p, false), null,
+                        screen.modeButton(kind, name, to -> Scan.moveEverywhere(kind, p, to))));
                 }
             }
         }
@@ -192,9 +195,11 @@ public class HiddenPage extends Page {
                 FilterKind kind = group.menu().kind();
                 if (names) rows.add(screen.kindRow(group.menu()));
                 for (String p : group.entries()) {
-                    rows.add(screen.entryRow(group.menu().entryName(p), p, group.menu().entryColor(p), !mode.zones,
+                    String name = group.menu().entryName(p);
+                    rows.add(screen.entryRow(name, p, group.menu().entryColor(p), !mode.zones,
                         () -> zone.on(kind).contains(p), on -> PfConfig.setZoneEntryOn(zone, kind, p, on),
-                        () -> PfConfig.setHiddenInZone(zone, kind, p, false), here ? zone : null));
+                        () -> PfConfig.setHiddenInZone(zone, kind, p, false), here ? zone : null,
+                        screen.modeButton(kind, name, to -> Scan.moveInZone(zone, kind, p, to))));
                 }
             }
         }

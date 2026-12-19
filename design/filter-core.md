@@ -206,8 +206,15 @@ Next in step 4:
     render type and drawn once per pass, and a fast path for unchanged objects. Cables now save as much frozen as
     hidden at one of the owner's two spots; at the other (near the furnaces) still clearly less, likely objects whose
     recording was empty and so are left to their renderer (open, see the private findings).
-  - Next: freezing in the saved rules and the menu (how is the owner's choice; it may change the core's entries, so
-    before 4.5).
+  - Freezing in the saved rules and the menu: done 2026-12-19, owner's option A (Hide or Freeze per rule). Frozen
+    rules are a kind of their own, `frozen_block_entity`, saved, listed and compiled like any kind's, so the config
+    format and zones needed no change. The core's new API: `Scanner.modes()` lists `RuleMode`s (a kind, a button
+    label and tooltip); the Scan page's rows get a button cycling them (`Scan.ruleKind`: the mode whose rules cover
+    the row, else the one picked for it, else the first; `Scan.cycleMode` moves the row's own entries, everywhere and
+    in the zones around it, and the latest scan's fitted zones follow), and the Hidden page and zone editor one per
+    entry (`Scan.moveEverywhere`, `moveInZone`). Block entities freeze by default (owner: a chest must not vanish
+    unless Hide is picked); entities only hide. With Flywheel on, freezing changes nothing for the types Flywheel
+    draws (they are drawn without their renderer, and cheaply).
   - Found on the way: re-record only on real changes (light patched in place at most every 2 s, since a light source
     switching in the owner's base made cables re-record thousands of times; server data only if it changed, as Create
     resends unchanged data). Limits: block entities only; Flywheel-drawn types keep animating; no breaking cracks

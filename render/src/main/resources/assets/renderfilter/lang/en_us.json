@@ -1,6 +1,11 @@
 {
   "renderfilter.kind.block_entities": "Block entities",
   "renderfilter.kind.entities": "Entities",
+  "renderfilter.kind.frozen_block_entities": "Frozen block entities",
+  "renderfilter.mode.freeze": "Freeze",
+  "renderfilter.mode.freeze.tooltip": "Freeze: %s stay visible but stop moving. They are drawn from a still copy, which costs much less than their animation. A copy is redrawn when the block changes.",
+  "renderfilter.mode.hide": "Hide",
+  "renderfilter.mode.hide.tooltip": "Hide: %s are not drawn at all. Saves the most, but they vanish from view.",
   "renderfilter.rule.mod_block_entities": "All %s block entities",
   "renderfilter.rule.mod_entities": "All %s entities",
   "renderfilter.rule.all_block_entities": "All block entities",
@@ -34,5 +39,5 @@
   "renderfilter.scan.grow.tooltip": "Grow \"%s\" from %s to %s so it also covers every spot where they were drawn. It never gets smaller. Hover the notice to see the new outline.",
   "renderfilter.scan.grow.capped": "Each side is at most %s blocks, so some spots stay outside.",
   "renderfilter.guide.scan.title": "Block entities and entities",
-  "renderfilter.guide.scan.body": "Press Scan while looking at a spot: it lists the block entities (machines, chests, signs…) and entities within its radius by type, beside anything else it scans, with the time their renderer took per frame. That time is a floor: hiding a type usually saves more, often about twice as much. Types Flywheel draws show a count instead, since their cost can't be timed per type; hide them and watch your frame rate. Switch on Everywhere or Here to stop drawing a type; it keeps working, only its look is gone. The Block entities heading's Here switch hides every block entity in the zones here, even types the scan didn't see; there is no such switch for entities, so mobs never all vanish."
+  "renderfilter.guide.scan.body": "Press Scan while looking at a spot: it lists the block entities (machines, chests, signs…) and entities within its radius by type, beside anything else it scans, with the time their renderer took per frame. That time is a floor: hiding a type usually saves more, often about twice as much. Types Flywheel draws show a count instead, since their cost can't be timed per type; hide them and watch your frame rate. Block entities have a Freeze or Hide button beside their switches; click it to change. Freeze, the default, keeps a type visible but still: it is drawn from a copy of how it looked, with no animation (a chest no longer opens and closes on screen), and the copy is redrawn when the block changes. Hide stops drawing it. Entities can only be hidden. Either way the thing keeps working; only its look changes. Switch on Everywhere or Here to apply it to a type. The Block entities heading's Here switch does it for every block entity in the zones here, even types the scan didn't see; there is no such switch for entities, so mobs never all vanish. Freezing saves less than hiding, and nothing for types Flywheel draws (it already draws them cheaply)."
 }

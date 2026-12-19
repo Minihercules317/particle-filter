@@ -2,6 +2,7 @@ package filtercore.scan;
 
 import filtercore.api.FilterKind;
 import filtercore.api.ModuleRegistries;
+import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
@@ -17,10 +18,14 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The Scan page's scan: for a few seconds, every added {@link Scanner} records what is near the block under the
@@ -48,6 +53,8 @@ public final class Scan {
     private static String hereZoneId;
     /** Zone Here used before switching to new zones, offered to switch back to. */
     private static String previousZoneId;
+    /** The mode picked for each row (by {@link ResultTree.Node#id}) while no rule covers it; kept for the session. */
+    private static final Map<String, FilterKind> chosenModes = new HashMap<>();
 
     private Scan() {}
 
@@ -59,6 +66,25 @@ public final class Scan {
     /** The kinds of the scanners added. */
     public static List<FilterKind> kinds() {
         return scanners().stream().map(Scanner::kind).toList();
+    }
+
+    /** Every kind a scan's rules may be entries of: each scanner's, and the kinds of its modes ({@link Scanner#modes}). */
+    public static List<FilterKind> ruleKinds() {
+        Set<FilterKind> kinds = new LinkedHashSet<>();
+        for (Scanner scanner : scanners()) {
+            kinds.add(scanner.kind());
+            for (RuleMode mode : scanner.modes()) kinds.add(mode.kind());
+        }
+        return List.copyOf(kinds);
+    }
+
+    /** The kind whose results entries of [kind] cover: [kind] itself, or the kind of the scanner that has it as a mode. */
+    public static FilterKind scannedKind(FilterKind kind) {
+        for (Scanner scanner : scanners()) {
+            if (scanner.kind().equals(kind)) return kind;
+            for (RuleMode mode : scanner.modes()) if (mode.kind().equals(kind)) return scanner.kind();
+        }
+        return kind;
     }
 
     /** The scanner of [kind], or null if none is added. */
@@ -227,7 +253,132 @@ public final class Scan {
     }
 
     private static List<KindEntry> entries(ResultTree.Node node) {
-        return node.rules.stream().map(rule -> new KindEntry(node.kind, rule)).toList();
+        FilterKind kind = ruleKind(node);
+        return node.rules.stream().map(rule -> new KindEntry(kind, rule)).toList();
+    }
+
+    // ---------------------------------------------------------------- Modes
+
+    /** The ways [node]'s rules may apply ({@link Scanner#modes}); empty if its kind has one way only. */
+    public static List<RuleMode> modes(ResultTree.Node node) {
+        Scanner scanner = scanner(node.kind);
+        return scanner == null || node.rules.isEmpty() ? List.of() : scanner.modes();
+    }
+
+    /** The modes [kind] is one of (a scanner's {@link Scanner#modes}), or empty. */
+    public static List<RuleMode> modesOf(FilterKind kind) {
+        for (Scanner scanner : scanners()) {
+            if (scanner.modes().stream().anyMatch(m -> m.kind().equals(kind))) return scanner.modes();
+        }
+        return List.of();
+    }
+
+    /** Moves the Everywhere entry [entry] of [from] to [to] (another mode), switched on or off as it was. */
+    public static void moveEverywhere(FilterKind from, String entry, FilterKind to) {
+        boolean on = PfConfig.isHiddenEverywhere(from, entry);
+        PfConfig.batch(() -> {
+            PfConfig.setHiddenEverywhere(from, entry, false);
+            PfConfig.setHiddenEverywhere(to, entry, true);
+            if (!on) PfConfig.setEverywhereOn(to, entry, false);
+            FittedZones.changeKind(from, to, entry::equals);
+        });
+    }
+
+    /** Moves [zone]'s entry [entry] of [from] to [to] (another mode), switched on or off as it was. */
+    public static void moveInZone(Zone zone, FilterKind from, String entry, FilterKind to) {
+        boolean on = zone.on(from).contains(entry);
+        PfConfig.batch(() -> {
+            PfConfig.setHiddenInZone(zone, from, entry, false);
+            PfConfig.setHiddenInZone(zone, to, entry, true);
+            if (!on) PfConfig.setZoneEntryOn(zone, to, entry, false);
+            FittedZones.changeKind(from, to, entry::equals);
+        });
+    }
+
+    /** [node]'s current mode, or null if its kind has none. */
+    public static RuleMode mode(ResultTree.Node node) {
+        FilterKind kind = ruleKind(node);
+        for (RuleMode mode : modes(node)) if (mode.kind().equals(kind)) return mode;
+        return null;
+    }
+
+    /**
+     * The kind [node]'s switches read and add entries to: its own without modes; else the first mode whose rules cover
+     * one of its keys, everywhere or in a zone around where they were seen; else the mode picked for it, or the first.
+     */
+    public static FilterKind ruleKind(ResultTree.Node node) {
+        List<RuleMode> modes = modes(node);
+        if (modes.isEmpty()) return node.kind;
+        for (RuleMode mode : modes) if (!covering(node, mode.kind()).isEmpty()) return mode.kind();
+        FilterKind chosen = chosenModes.get(node.id);
+        return chosen != null ? chosen : modes.get(0).kind();
+    }
+
+    /**
+     * True while [node]'s mode can't change: rules it doesn't own (a folder above it, a group listed by hand) cover its
+     * keys in its mode, so moving its own wouldn't change how they are filtered.
+     */
+    public static boolean modeLocked(ResultTree.Node node) {
+        EntryPattern.TagCheck tags = KindRules.tags();
+        return covering(node, ruleKind(node)).stream().anyMatch(e -> !ResultTree.owns(node, e, tags));
+    }
+
+    /**
+     * Switches [node] to its next mode: the entries it owns of its current mode's kind, everywhere and in the zones
+     * around it, move to the next mode's kind, switched on or off as they were. Remembered for the row while no rule
+     * covers it. Nothing happens while locked ({@link #modeLocked}).
+     */
+    public static void cycleMode(ResultTree.Node node) {
+        List<RuleMode> modes = modes(node);
+        if (modes.size() < 2 || modeLocked(node)) return;
+        FilterKind from = ruleKind(node);
+        int at = 0;
+        for (int i = 0; i < modes.size(); i++) if (modes.get(i).kind().equals(from)) at = i;
+        FilterKind to = modes.get((at + 1) % modes.size()).kind();
+        chosenModes.put(node.id, to);
+        EntryPattern.TagCheck tags = KindRules.tags();
+        Predicate<String> owned = e -> ResultTree.owns(node, e, tags);
+        PfConfig.batch(() -> {
+            for (String e : PfConfig.hiddenEverywhere(from)) if (owned.test(e)) {
+                PfConfig.setHiddenEverywhere(from, e, false);
+                PfConfig.setHiddenEverywhere(to, e, true);
+            }
+            for (String e : PfConfig.disabledEverywhere(from)) if (owned.test(e)) {
+                PfConfig.setHiddenEverywhere(from, e, false);
+                PfConfig.setHiddenEverywhere(to, e, true);
+                PfConfig.setEverywhereOn(to, e, false);
+            }
+            for (Zone zone : zonesAround(node)) {
+                for (String e : List.copyOf(zone.on(from))) if (owned.test(e)) {
+                    PfConfig.setHiddenInZone(zone, from, e, false);
+                    PfConfig.setHiddenInZone(zone, to, e, true);
+                }
+                for (String e : List.copyOf(zone.off(from))) if (owned.test(e)) {
+                    PfConfig.setHiddenInZone(zone, from, e, false);
+                    PfConfig.setHiddenInZone(zone, to, e, true);
+                    PfConfig.setZoneEntryOn(zone, to, e, false);
+                }
+            }
+            FittedZones.changeKind(from, to, owned);
+        });
+    }
+
+    /** The switched-on entries of [kind] matching one of [node]'s keys, everywhere and in the zones around it. */
+    private static List<String> covering(ResultTree.Node node, FilterKind kind) {
+        KindRules rules = KindRules.of(kind);
+        Predicate<String> matches = e -> node.leaves.stream().anyMatch(key -> rules.entryMatches(e, key));
+        List<String> found = new ArrayList<>(PfConfig.hiddenEverywhere(kind).stream().filter(matches).toList());
+        for (Zone zone : zonesAround(node)) zone.on(kind).stream().filter(matches).forEach(found::add);
+        return found;
+    }
+
+    /** The zones Here reads for [node]: Here's zone, the latest scan's, and those around where its keys were seen. */
+    private static List<Zone> zonesAround(ResultTree.Node node) {
+        Set<Zone> zones = new LinkedHashSet<>();
+        Zone here = hereZone();
+        if (here != null) zones.add(here);
+        zones.addAll(FittedZones.zonesAround(node.leaves.stream().map(l -> new KindEntry(node.kind, l)).toList()));
+        return List.copyOf(zones);
     }
 
     /**
@@ -237,7 +388,8 @@ public final class Scan {
     public static ResultTree.Coverage hereCoverage(ResultTree.Node node) {
         Zone zone = hereZone();
         EntryPattern.TagCheck tags = KindRules.tags();
-        return zone != null ? ResultTree.coverage(node, key -> zone.on(node.kind), tags) : ResultTree.coverage(node, FittedZones.hiding(node.kind), tags);
+        FilterKind kind = ruleKind(node);
+        return zone != null ? ResultTree.coverage(node, key -> zone.on(kind), tags) : ResultTree.coverage(node, FittedZones.hiding(kind), tags);
     }
 
     /**
@@ -249,11 +401,12 @@ public final class Scan {
         Zone zone = hereZone();
         EntryPattern.TagCheck tags = KindRules.tags();
         List<KindEntry> entries = entries(node);
+        FilterKind kind = ruleKind(node);
         PfConfig.batch(() -> {
-            if (zone != null && hidden) node.rules.forEach(rule -> PfConfig.setHiddenInZone(zone, node.kind, rule, true));
-            else if (zone != null) PfConfig.showInZone(zone, node.kind, e -> ResultTree.owns(node, e, tags));
+            if (zone != null && hidden) node.rules.forEach(rule -> PfConfig.setHiddenInZone(zone, kind, rule, true));
+            else if (zone != null) PfConfig.showInZone(zone, kind, e -> ResultTree.owns(node, e, tags));
             else if (hidden && !FittedZones.nothingToAdd(entries)) FittedZones.hide(entries);
-            else FittedZones.show(node.kind, node.leaves, e -> ResultTree.owns(node, e, tags));
+            else FittedZones.show(kind, node.leaves, e -> ResultTree.owns(node, e, tags));
         });
     }
 
@@ -261,18 +414,20 @@ public final class Scan {
     public static void setEverywhere(ResultTree.Node node, boolean hidden) {
         if (node.rules.isEmpty()) return;
         EntryPattern.TagCheck tags = KindRules.tags();
+        FilterKind kind = ruleKind(node);
         PfConfig.batch(() -> {
-            if (hidden) node.rules.forEach(rule -> PfConfig.setHiddenEverywhere(node.kind, rule, true));
-            else PfConfig.showEverywhere(node.kind, e -> ResultTree.owns(node, e, tags));
+            if (hidden) node.rules.forEach(rule -> PfConfig.setHiddenEverywhere(kind, rule, true));
+            else PfConfig.showEverywhere(kind, e -> ResultTree.owns(node, e, tags));
         });
     }
 
     /** The zones Here reads that hide some of [node]'s keys: Here's zone, or zones around where they were seen. */
     public static List<Zone> zonesHiding(ResultTree.Node node) {
         Zone zone = hereZone();
-        KindRules rules = KindRules.of(node.kind);
+        FilterKind kind = ruleKind(node);
+        KindRules rules = KindRules.of(kind);
         List<Zone> around = zone != null ? List.of(zone) : FittedZones.zonesTouching(node.leaves.stream().map(l -> new KindEntry(node.kind, l)).toList());
-        return around.stream().filter(z -> z.on(node.kind).stream().anyMatch(e -> node.leaves.stream().anyMatch(l -> rules.entryMatches(e, l)))).toList();
+        return around.stream().filter(z -> z.on(kind).stream().anyMatch(e -> node.leaves.stream().anyMatch(l -> rules.entryMatches(e, l)))).toList();
     }
 
     /** How many zones Here hides [node]'s rules in, or would if switched on. */
@@ -292,10 +447,11 @@ public final class Scan {
 
     /** What the last scan recorded for what [entry] covers: one key's result, or each in a group. */
     static List<ScanResult> resultsFor(KindEntry entry) {
-        ScanResult exact = result(entry.kind(), entry.entry());
+        FilterKind kind = scannedKind(entry.kind());
+        ScanResult exact = result(kind, entry.entry());
         if (exact != null) return List.of(exact);
         KindRules rules = KindRules.of(entry.kind());
-        return results.stream().filter(r -> r.kind().equals(entry.kind()) && rules.entryMatches(entry.entry(), r.key())).toList();
+        return results.stream().filter(r -> r.kind().equals(kind) && rules.entryMatches(entry.entry(), r.key())).toList();
     }
 
     /** Where the last scan saw what [entry] covers, hidden or not. */

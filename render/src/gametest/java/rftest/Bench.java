@@ -10,6 +10,7 @@ import filtercore.config.PfConfig;
 import filtercore.config.Zone;
 import filtercore.gui.GuideScreen;
 import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ScanPage;
 import filtercore.scan.ResultTree;
 import filtercore.scan.Scan;
@@ -28,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import renderfilter.FlywheelHook;
 import renderfilter.FrameStats;
 import renderfilter.RenderFilter;
+import renderfilter.RenderFreeze;
 import renderfilter.RenderKinds;
 
 import java.nio.file.Files;
@@ -276,7 +278,11 @@ final class Bench {
         check("scan: block entities get a heading whose switch hides \"*\" (" + heading.role + " " + heading.rules + ")",
             heading.role == ResultTree.Role.KIND && heading.kind.equals(RenderKinds.BLOCK_ENTITY) && heading.rules.equals(List.of("*")));
 
-        Game.run(() -> Scan.setHere(heading, true));
+        check("scan: block entity rows freeze by default (" + Game.get(() -> Scan.mode(heading).kind().id()) + ")",
+            Game.get(() -> Scan.ruleKind(heading)).equals(RenderKinds.FROZEN_BLOCK_ENTITY));
+        Game.run(() -> Scan.cycleMode(Scan.tree().get(0)));
+        check("scan: the mode button switches a row to Hide", Game.get(() -> Scan.ruleKind(Scan.tree().get(0))).equals(RenderKinds.BLOCK_ENTITY));
+        Game.run(() -> Scan.setHere(Scan.tree().get(0), true));
         Game.ticks(60);
         List<Zone> made = Game.get(() -> PfConfig.zones().stream().filter(z -> z.on(RenderKinds.BLOCK_ENTITY).contains("*")).toList());
         int inMade = Game.get(() -> (int) allWheels().stream().filter(pos -> Game.MC.level.getBlockEntity(pos) != null
@@ -291,9 +297,34 @@ final class Bench {
         Game.ticks(60);
         check("scan: switching it off shows them again", FlywheelHook.hiddenVisuals() == 0);
 
+        // A type switched on in its default mode is frozen: saved as a frozen rule and nothing hidden. With Flywheel
+        // on, Create's wheels are drawn by Flywheel, not their renderer, so freezing leaves them as they are.
         ResultTree.Node type = Game.get(() -> find(Scan.tree(), "create:water_wheel"));
         Game.run(() -> Scan.setEverywhere(type, true));
         Game.ticks(60);
+        check("scan: Everywhere in Freeze saves a frozen rule (" + Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY)) + ")",
+            Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).equals(List.of("create:water_wheel"))
+                && PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).isEmpty()));
+        check("scan: the saved frozen rule freezes the type and hides nothing (" + FlywheelHook.hiddenVisuals() + " empty visuals)",
+            FlywheelHook.hiddenVisuals() == 0 && Game.get(() -> allWheels().stream().filter(pos -> !LARGE.contains(pos)).map(pos -> Game.MC.level.getBlockEntity(pos))
+                .filter(java.util.Objects::nonNull).allMatch(be -> RenderFilter.rules().freezes(be))));
+        check("scan: the row reads Freeze and its switch is on", Game.get(() -> {
+            ResultTree.Node row = find(Scan.tree(), "create:water_wheel");
+            return Scan.ruleKind(row).equals(RenderKinds.FROZEN_BLOCK_ENTITY) && !Scan.modeLocked(row);
+        }));
+        menuScreenshot("8b-scan-page-frozen");
+        hiddenPageScreenshot("8c-hidden-page-frozen");
+        // The same at the menu's smallest size, where the mode buttons leave names the least room.
+        PfConfig.Window saved = Game.get(PfConfig::window);
+        Game.run(() -> PfConfig.setWindow(new PfConfig.Window(10, 10, 500, 250)));
+        menuScreenshot("8d-scan-page-frozen-small");
+        hiddenPageScreenshot("8e-hidden-page-frozen-small");
+        Game.run(() -> PfConfig.setWindow(saved));
+        Game.run(() -> Scan.cycleMode(find(Scan.tree(), "create:water_wheel")));
+        Game.ticks(60);
+        check("scan: the mode button moves the rule to Hide (" + Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY)) + ")",
+            Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).equals(List.of("create:water_wheel"))
+                && PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
         int loaded = Game.get(() -> (int) allWheels().stream().filter(pos -> !LARGE.contains(pos) && Game.MC.level.getBlockEntity(pos) != null).count());
         check("scan: a type's Everywhere switch hides it in the whole world (" + FlywheelHook.hiddenVisuals() + " of " + loaded + ")",
             FlywheelHook.hiddenVisuals() == loaded);
@@ -310,6 +341,27 @@ final class Bench {
         info("Renderer path: " + describe(timed));
         check("scan: with the renderer path, each wheel's renderer is timed (" + (timed == null ? 0 : timed.weight()) + " ms per frame)",
             timed != null && timed.count() == near && timed.weight() > 0 && timed.hiddenCount() == 0);
+
+        // The row remembers Hide; back to Freeze, then switched on: the renderer path draws the wheels from copies.
+        Game.run(() -> Scan.cycleMode(find(Scan.tree(), "create:water_wheel")));
+        check("scan: with nothing saved, the mode button just picks the mode", Game.get(() ->
+            Scan.ruleKind(find(Scan.tree(), "create:water_wheel")).equals(RenderKinds.FROZEN_BLOCK_ENTITY)
+                && PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
+        Game.run(() -> Scan.setEverywhere(find(Scan.tree(), "create:water_wheel"), true));
+        Game.ticks(40);
+        long replays = Game.get(() -> RenderFreeze.replays);
+        Game.ticks(60);
+        long drawn = Game.get(() -> RenderFreeze.replays) - replays;
+        ScanResult frozen = scan();
+        info("Renderer path, frozen everywhere: copies drawn in 3 s " + drawn + ", " + describe(frozen));
+        check("scan: with the renderer path, a saved frozen rule draws the wheels from copies (" + drawn + " in 3 s)", drawn > 0);
+        check("scan: frozen wheels are listed as shown, not hidden", frozen != null && frozen.count() == near && frozen.hiddenCount() == 0);
+        Game.run(() -> Scan.moveEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY, "create:water_wheel", RenderKinds.BLOCK_ENTITY));
+        check("scan: the Hidden page's mode button moves an entry", Game.get(() ->
+            PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).equals(List.of("create:water_wheel"))
+                && PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
+        Game.run(() -> Scan.setEverywhere(find(Scan.tree(), "create:water_wheel"), false));
+        check("scan: switching it off deletes the rule", Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).isEmpty()));
         setBackend("DEFAULT");
         Game.run(() -> {
             for (Zone zone : PfConfig.zones()) PfConfig.deleteZone(zone);
@@ -334,6 +386,20 @@ final class Bench {
         Game.run(() -> Game.MC.setScreen(new GuideScreen(Game.MC.screen)));
         Game.ticks(10);
         Game.screenshot(name + "-guide");
+        Game.run(() -> {
+            Game.MC.setScreen(null);
+            Game.MC.options.hideGui = true;
+        });
+    }
+
+    /** The menu open on the Hidden page. */
+    private static void hiddenPageScreenshot(String name) {
+        Game.run(() -> {
+            Game.MC.options.hideGui = false;
+            Game.MC.setScreen(new ParticleFilterScreen(null, HiddenPage.ID));
+        });
+        Game.ticks(10);
+        Game.screenshot(name);
         Game.run(() -> {
             Game.MC.setScreen(null);
             Game.MC.options.hideGui = true;
