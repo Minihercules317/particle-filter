@@ -177,6 +177,14 @@ Next in step 4:
     `*` with a Here switch only), Entities, then mod, then type. Costs read as "at least" (the profiler undercounts
     about 2x in the pack). With more than one kind in the results, each kind gets a heading, as `KindGroups` does. A
     bench check for a scan.
+  - Done: a `421764e` (15 scenes pixel-identical, 4 of them new Scan-page scenes; tests and `runClientTest` on both
+    versions), b `14ea8ef`, c (`RenderScanner` per kind, fed by `RenderScan` from the profiler's hooks). As built in c:
+    the scan lists every object within the radius, not only those drawn while it ran (out of view or Flywheel-drawn:
+    counted when it ends, untimed), so Here's zones cover the whole area whichever way the player looked; the Block
+    entities heading shows even when it is the only kind, since its Here switch is the only way to hide `*`; a row with
+    nothing timed has no bar. Bench: `check` gained the scan checks (31 pass), `mixed` 132 pass. Still to reword for
+    two kinds: `filtercore.title` ("Particle Filter" in the sidebar with Render Filter alone) and the rest listed in
+    step 2.
   - d. A guide section for render rows, CLAUDE.md, then 4.4.
 - 4.4 re-run `runBench -Ponly=check,mixed,mixedperf`, with and without shaders, and the world-copy test (the
   driver stays in the private repo; it has to build against this jar).

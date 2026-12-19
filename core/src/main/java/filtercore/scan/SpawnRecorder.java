@@ -19,7 +19,7 @@ import java.util.Map;
 public final class SpawnRecorder {
 
     /** Most distinct blocks remembered per particle and kind; spawns in further blocks still count and widen the box. */
-    static final int MAX_BLOCKS = 1024;
+    public static final int MAX_BLOCKS = 1024;
 
     /**
      * Spawn points of one particle: how many, the box they fill, the closest one to the center, and how many spawned

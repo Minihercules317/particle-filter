@@ -167,7 +167,7 @@ public final class Scan {
 
     /**
      * The last scan's results as one tree: each kind's folders ({@link ResultTree#build}), under a heading per kind when
-     * more than one kind has results.
+     * more than one kind has results, or when the one that has them has a heading switch ({@link Scanner#headingRules}).
      */
     public static List<ResultTree.Node> tree() {
         List<List<ResultTree.Node>> byKind = new ArrayList<>();
@@ -179,7 +179,7 @@ public final class Scan {
             byKind.add(ResultTree.build(scanner.kind(), items));
             listed.add(scanner);
         }
-        if (byKind.size() == 1) return byKind.get(0);
+        if (byKind.size() == 1 && listed.get(0).headingRules().isEmpty()) return byKind.get(0);
         List<ResultTree.Node> tree = new ArrayList<>();
         for (int i = 0; i < byKind.size(); i++) tree.add(ResultTree.heading(listed.get(i).kind(), listed.get(i).headingRules(), byKind.get(i)));
         return tree;

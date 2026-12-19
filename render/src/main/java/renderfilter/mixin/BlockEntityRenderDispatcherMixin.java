@@ -2,6 +2,7 @@ package renderfilter.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.BlockPos;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,12 +23,14 @@ public abstract class BlockEntityRenderDispatcherMixin {
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private <E extends BlockEntity> void renderfilter$skip(E blockEntity, float partialTick, PoseStack poseStack,
                                                            MultiBufferSource bufferSource, CallbackInfo ci) {
+        BlockPos pos = blockEntity.getBlockPos();
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
         if (RenderFilter.rules().hides(blockEntity)) {
             RenderFilter.rendererSkips++;
-            RenderProfiler.skipped(blockEntity.getType());
+            RenderProfiler.skipped(blockEntity.getType(), blockEntity, x, y, z);
             ci.cancel();
         } else {
-            RenderProfiler.enter(blockEntity.getType());
+            RenderProfiler.enter(blockEntity.getType(), blockEntity, x, y, z);
         }
     }
 

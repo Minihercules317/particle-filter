@@ -33,6 +33,8 @@ import java.util.Map;
  * <p>What the timing covers is the CPU time inside each renderer call, mostly building vertices. Not covered: the
  * buffer upload and GPU draw (flushed later for all types together), and work a renderer defers until later in the
  * frame. Flywheel's cost is GPU time and can't be split by type on the CPU; it is measured by hiding.
+ *
+ * <p>The same hooks feed the Scan page's render scan ({@link RenderScan}) with each object's position, while one runs.
  */
 public final class RenderProfiler {
 
@@ -46,6 +48,8 @@ public final class RenderProfiler {
     private static final long[] START = new long[MAX_DEPTH], CHILD = new long[MAX_DEPTH];
     private static final Object[] TYPE = new Object[MAX_DEPTH];
     private static final boolean[] SHADOW = new boolean[MAX_DEPTH];
+    /** Whether the call is within the running scan's radius ({@link RenderScan}). */
+    private static final boolean[] IN_SCAN = new boolean[MAX_DEPTH];
     private static int depth;
 
     private static final MethodHandle IRIS_SHADOW_PASS = irisShadowPass();
@@ -70,7 +74,11 @@ public final class RenderProfiler {
 
     /** At the start of every frame. */
     public static void onFrame() {
-        if (!active) return;
+        RenderScan.onFrame();
+        if (!active) {
+            depth = 0; // a renderer that threw last frame mustn't leave the stack unbalanced
+            return;
+        }
         long now = System.nanoTime();
         if (firstFrame == 0) firstFrame = now;
         else frames++;
@@ -80,12 +88,19 @@ public final class RenderProfiler {
 
     // ------------------------------------------------------------------ Hooks (called from the dispatcher mixins)
 
-    public static void enter(Object type) {
-        if (!active || firstFrame == 0 || !RenderSystem.isOnRenderThread()) return;
+    /**
+     * A renderer call for [object] of [type] at the point starts. While a profile or a scan runs, every call is pushed,
+     * so nested calls balance; only those within the scan's radius count for it.
+     */
+    public static void enter(Object type, Object object, double x, double y, double z) {
+        if (!(active && firstFrame != 0) && !RenderScan.running() || !RenderSystem.isOnRenderThread()) return;
+        boolean inScan = RenderScan.inArea(x, y, z);
+        if (inScan) RenderScan.seen(type, object, x, y, z, false);
         if (depth >= MAX_DEPTH) {
             depth++;
             return;
         }
+        IN_SCAN[depth] = inScan;
         TYPE[depth] = type;
         CHILD[depth] = 0;
         SHADOW[depth] = shadowPass();
@@ -93,14 +108,18 @@ public final class RenderProfiler {
         depth++;
     }
 
+    /** A renderer call ends. */
     public static void exit() {
-        if (!active || depth == 0 || !RenderSystem.isOnRenderThread()) return;
+        if (depth == 0 || !RenderSystem.isOnRenderThread()) return;
         long now = System.nanoTime();
         depth--;
         if (depth >= MAX_DEPTH) return;
         long elapsed = now - START[depth];
-        Stat stat = STATS.computeIfAbsent(TYPE[depth], t -> new Stat());
         long self = Math.max(0, elapsed - CHILD[depth]);
+        if (depth > 0) CHILD[depth - 1] += elapsed;
+        if (IN_SCAN[depth]) RenderScan.timed(TYPE[depth], self);
+        if (!active) return;
+        Stat stat = STATS.computeIfAbsent(TYPE[depth], t -> new Stat());
         if (SHADOW[depth]) {
             stat.shadowNs += self;
             stat.shadowCalls++;
@@ -108,12 +127,13 @@ public final class RenderProfiler {
             stat.mainNs += self;
             stat.mainCalls++;
         }
-        if (depth > 0) CHILD[depth - 1] += elapsed;
     }
 
-    /** A call the filter cancelled. */
-    public static void skipped(Object type) {
-        if (!active || firstFrame == 0 || !RenderSystem.isOnRenderThread()) return;
+    /** A call for [object] of [type] at the point that the filter cancelled. */
+    public static void skipped(Object type, Object object, double x, double y, double z) {
+        if (!RenderSystem.isOnRenderThread()) return;
+        if (RenderScan.inArea(x, y, z)) RenderScan.seen(type, object, x, y, z, true);
+        if (!active || firstFrame == 0) return;
         STATS.computeIfAbsent(type, t -> new Stat()).skipped++;
     }
 

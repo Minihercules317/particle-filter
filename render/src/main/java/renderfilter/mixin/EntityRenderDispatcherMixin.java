@@ -24,10 +24,10 @@ public abstract class EntityRenderDispatcherMixin {
                                                       PoseStack poseStack, MultiBufferSource bufferSource, int light, CallbackInfo ci) {
         if (RenderFilter.rules().hides(entity)) {
             RenderFilter.entitySkips++;
-            RenderProfiler.skipped(entity.getType());
+            RenderProfiler.skipped(entity.getType(), entity, entity.getX(), entity.getY(), entity.getZ());
             ci.cancel();
         } else {
-            RenderProfiler.enter(entity.getType());
+            RenderProfiler.enter(entity.getType(), entity, entity.getX(), entity.getY(), entity.getZ());
         }
     }
 

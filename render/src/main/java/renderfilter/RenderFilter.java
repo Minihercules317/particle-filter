@@ -80,6 +80,8 @@ public final class RenderFilter {
         // Runs after Filter Core's constructor (ordering AFTER in mods.toml), which reads what this adds.
         ModuleRegistries.KINDS.add(RenderKinds.BLOCK_ENTITY_MENU);
         ModuleRegistries.KINDS.add(RenderKinds.ENTITY_MENU);
+        ModuleRegistries.SCANNERS.add(RenderScanner.BLOCK_ENTITIES);
+        ModuleRegistries.SCANNERS.add(RenderScanner.ENTITIES);
         ModuleRegistries.TICK.add(RenderFilter::tick);
         ModuleRegistries.COMMANDS.add(RenderFilter::register);
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> {

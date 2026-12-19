@@ -510,8 +510,8 @@ public class ScanPage extends Page {
             if (folder) {
                 Theme.text(g, font, isOpen(node) ? "▾" : "▸", x + indent + CARD_DOT_X - 1, y + (h - 8) / 2, Theme.TEXT_DIM);
             } else {
-                // How much it weighs compared to the heaviest of its kind.
-                g.fill(x + indent + CARD_TEXT_X, y + h - 3, x + indent + CARD_TEXT_X + Math.max(2, Math.round((countRight - indent - CARD_TEXT_X) * share)), y + h - 2,
+                // How much it weighs compared to the heaviest of its kind; none for a key with no weight (nothing timed).
+                if (node.weight > 0) g.fill(x + indent + CARD_TEXT_X, y + h - 3, x + indent + CARD_TEXT_X + Math.max(2, Math.round((countRight - indent - CARD_TEXT_X) * share)), y + h - 2,
                     Theme.fade(color, dim ? 0.25f : 0.55f));
                 Theme.dot(g, x + indent + CARD_DOT_X, y + (h - DOT_SIZE) / 2, DOT_SIZE, dim ? Theme.fade(color, 0.45f) : color);
             }

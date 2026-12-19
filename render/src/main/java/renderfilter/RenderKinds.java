@@ -18,17 +18,19 @@ import java.util.function.Function;
 
 /**
  * Render Filter's two kinds: block entity types and entity types, whose rendering it hides. Entries are a type id
- * ("create:water_wheel") or "mod:*"; no source part. They are saved in Filter Core's config beside every other kind's.
+ * ("create:water_wheel") or "mod:*"; no source part. A zone may also hide "*", every block entity in it (owner's
+ * choice: never every entity, which would make mobs invisible, and never everywhere). They are saved in Filter Core's
+ * config beside every other kind's.
  */
 public final class RenderKinds {
 
-    public static final FilterKind BLOCK_ENTITY = new FilterKind("block_entity", false, false);
+    public static final FilterKind BLOCK_ENTITY = new FilterKind("block_entity", false, false, true);
     public static final FilterKind ENTITY = new FilterKind("entity", false, false);
 
     public static final KindMenu BLOCK_ENTITY_MENU = new Menu(BLOCK_ENTITY, "renderfilter.kind.block_entities",
-        "renderfilter.rule.mod_block_entities", RenderKinds::blockEntityName);
+        "renderfilter.rule.mod_block_entities", "renderfilter.rule.all_block_entities", RenderKinds::blockEntityName);
     public static final KindMenu ENTITY_MENU = new Menu(ENTITY, "renderfilter.kind.entities",
-        "renderfilter.rule.mod_entities", RenderKinds::entityName);
+        "renderfilter.rule.mod_entities", "renderfilter.rule.all_entities", RenderKinds::entityName);
 
     private RenderKinds() {}
 
@@ -60,13 +62,17 @@ public final class RenderKinds {
         return EntityType.byString(id).map(type -> type.getDescription().getString()).orElse(id);
     }
 
-    /** One render kind in the menu: entries by the type's name, or "All Create block entities" for a mod's. */
-    private record Menu(FilterKind kind, String nameKey, String modGroupKey, Function<String, String> typeName) implements KindMenu {
+    /**
+     * One render kind in the menu: entries by the type's name, "All Create block entities" for a mod's, "All block
+     * entities" for "*".
+     */
+    private record Menu(FilterKind kind, String nameKey, String modGroupKey, String allKey, Function<String, String> typeName) implements KindMenu {
 
         @Override
         public String entryName(String entry) {
             EntryPattern pattern = EntryPattern.parse(kind, entry);
             if (pattern == null) return entry;
+            if (pattern.isZoneOnly()) return Component.translatable(allKey).getString();
             String namespace = pattern.idNamespace();
             if (namespace != null) return Component.translatable(modGroupKey, ModNames.of(namespace)).getString();
             return typeName.apply(pattern.id());
@@ -75,7 +81,7 @@ public final class RenderKinds {
         @Override
         public int entryColor(String entry) {
             EntryPattern pattern = EntryPattern.parse(kind, entry);
-            return pattern != null && pattern.idNamespace() != null ? Theme.BLOCK : Theme.TYPED;
+            return pattern != null && (pattern.idNamespace() != null || pattern.isZoneOnly()) ? Theme.BLOCK : Theme.TYPED;
         }
     }
 }

@@ -8,6 +8,13 @@ import dev.engine_room.flywheel.api.backend.BackendManager;
 import filtercore.config.FilterMode;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
+import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.page.ScanPage;
+import filtercore.scan.ResultTree;
+import filtercore.scan.Scan;
+import filtercore.scan.ScanResult;
+import filtercore.scan.ScanSettings;
+import filtercore.world.GameWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -188,6 +195,7 @@ final class Bench {
         setBackend("DEFAULT");
         lateWrap();
         savedRules();
+        scanChecks();
     }
 
     /**
@@ -231,6 +239,127 @@ final class Bench {
         Game.ticks(40);
         check("saved rules: deleting the zone gives every wheel its visual back", FlywheelHook.hiddenVisuals() == 0);
         RenderFilter.setEnabled(false);
+    }
+
+    /**
+     * The Scan page's render rows (step 4.3), looking down at the grid's middle: a scan lists the wheels within its
+     * radius (counted with Flywheel on, timed in their renderer with it off), the "All block entities" heading's Here
+     * switch hides every wheel in the zones it fits, and a type's Everywhere switch hides it in the whole world.
+     */
+    private static void scanChecks() {
+        RenderFilter.clearZones();
+        RenderFilter.setEnabled(false);
+        Game.run(RenderFilter::useSavedRules);
+        Game.run(() -> {
+            ScanSettings.setScanSeconds(2);
+            ScanSettings.setScanRadius(SCAN_RADIUS);
+        });
+        BlockPos aim = GRID_MIN.offset(SIDE / 2 * SPACING, 0, SIDE / 2 * SPACING);
+        Game.server(level -> {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayers().get(0);
+            player.teleportTo(level, aim.getX() + 0.5, Y + 2, aim.getZ() + 0.5, 0, 90); // within reach of the wheel below
+        });
+        Game.ticks(60);
+        check("scan: the crosshair is on a block (setup)", Game.get(() -> GameWorld.targetedBlock().isPresent()));
+
+        ScanResult wheel = scan();
+        int near = Game.get(Bench::wheelsNearScan);
+        info("Scan around " + Game.get(Scan::target) + ": water wheels within " + SCAN_RADIUS + " blocks: " + near + ", listed: " + describe(wheel));
+        check("scan: lists every water wheel within the radius (" + (wheel == null ? 0 : wheel.count()) + " of " + near + ")",
+            wheel != null && near > 0 && wheel.count() == near && wheel.hiddenCount() == 0);
+        check("scan: lists nothing outside the radius", wheel != null && Game.get(() -> wheel.spawnBlocks().keySet().stream()
+            .allMatch(pos -> pos.getCenter().distanceTo(Scan.target().getCenter()) <= SCAN_RADIUS + 0.01)));
+        menuScreenshot("8-scan-page");
+        ResultTree.Node heading = Game.get(() -> Scan.tree().get(0));
+        check("scan: block entities get a heading whose switch hides \"*\" (" + heading.role + " " + heading.rules + ")",
+            heading.role == ResultTree.Role.KIND && heading.kind.equals(RenderKinds.BLOCK_ENTITY) && heading.rules.equals(List.of("*")));
+
+        Game.run(() -> Scan.setHere(heading, true));
+        Game.ticks(60);
+        List<Zone> made = Game.get(() -> PfConfig.zones().stream().filter(z -> z.on(RenderKinds.BLOCK_ENTITY).contains("*")).toList());
+        int inMade = Game.get(() -> (int) allWheels().stream().filter(pos -> Game.MC.level.getBlockEntity(pos) != null
+            && made.stream().anyMatch(z -> z.contains(pos))).count());
+        int empty = FlywheelHook.hiddenVisuals();
+        info("Here on \"All block entities\": zones " + made.size() + ", wheels in them " + inMade + ", empty visuals " + empty);
+        check("scan: Here on \"All block entities\" makes zones hiding every block entity in them (" + empty + " of " + inMade + ")",
+            !made.isEmpty() && inMade >= near && empty == inMade);
+        check("scan: the heading's Here switch is on", Game.get(() -> Scan.hereCoverage(Scan.tree().get(0)).state()) == ResultTree.State.ON);
+        Game.screenshot("9-scan-here-all-block-entities");
+        Game.run(() -> Scan.setHere(Scan.tree().get(0), false));
+        Game.ticks(60);
+        check("scan: switching it off shows them again", FlywheelHook.hiddenVisuals() == 0);
+
+        ResultTree.Node type = Game.get(() -> find(Scan.tree(), "create:water_wheel"));
+        Game.run(() -> Scan.setEverywhere(type, true));
+        Game.ticks(60);
+        int loaded = Game.get(() -> (int) allWheels().stream().filter(pos -> !LARGE.contains(pos) && Game.MC.level.getBlockEntity(pos) != null).count());
+        check("scan: a type's Everywhere switch hides it in the whole world (" + FlywheelHook.hiddenVisuals() + " of " + loaded + ")",
+            FlywheelHook.hiddenVisuals() == loaded);
+
+        setBackend("off");
+        Game.ticks(60);
+        ScanResult hidden = scan();
+        info("Renderer path, hidden everywhere: " + describe(hidden));
+        check("scan: with the renderer path, wheels hidden everywhere are listed as hidden", hidden != null && hidden.allHidden() && hidden.count() == near);
+        ResultTree.Node hiddenType = Game.get(() -> find(Scan.tree(), "create:water_wheel"));
+        Game.run(() -> Scan.setEverywhere(hiddenType, false));
+        Game.ticks(40);
+        ScanResult timed = scan();
+        info("Renderer path: " + describe(timed));
+        check("scan: with the renderer path, each wheel's renderer is timed (" + (timed == null ? 0 : timed.weight()) + " ms per frame)",
+            timed != null && timed.count() == near && timed.weight() > 0 && timed.hiddenCount() == 0);
+        setBackend("DEFAULT");
+        Game.run(() -> {
+            for (Zone zone : PfConfig.zones()) PfConfig.deleteZone(zone);
+            Scan.reset();
+            ScanSettings.setScanSeconds(ScanSettings.SECONDS.defaultValue());
+            ScanSettings.setScanRadius(ScanSettings.RADIUS.defaultValue());
+        });
+    }
+
+    private static String describe(ScanResult r) {
+        return r == null ? "none" : String.format(Locale.ROOT, "%d (%d hidden), %.3f ms per frame, %d blocks", r.count(), r.hiddenCount(), r.weight(), r.spawnBlocks().size());
+    }
+
+    /** The menu open on the Scan page, for a look at the render rows. */
+    private static void menuScreenshot(String name) {
+        Game.run(() -> {
+            Game.MC.options.hideGui = false;
+            Game.MC.setScreen(new ParticleFilterScreen(null, ScanPage.ID));
+        });
+        Game.ticks(10);
+        Game.screenshot(name);
+        Game.run(() -> {
+            Game.MC.setScreen(null);
+            Game.MC.options.hideGui = true;
+        });
+    }
+
+    /** How far the scan checks record, in blocks. */
+    private static final int SCAN_RADIUS = 8;
+
+    /** Runs a scan at the crosshair and returns what it saw of the water wheel type, or null. */
+    private static ScanResult scan() {
+        Game.run(Scan::start);
+        Game.waitFor("the scan to end", 20, () -> !Game.get(Scan::isRunning));
+        return Game.get(() -> Scan.result(RenderKinds.BLOCK_ENTITY, "create:water_wheel"));
+    }
+
+    /** Water wheels (not large ones) whose block entity is loaded within the scan's radius of its center. */
+    private static int wheelsNearScan() {
+        var center = Scan.target().getCenter();
+        return (int) allWheels().stream().filter(pos -> !LARGE.contains(pos) && Game.MC.level.getBlockEntity(pos) != null
+            && pos.getCenter().distanceTo(center) <= SCAN_RADIUS).count();
+    }
+
+    /** The row for [key] anywhere in [nodes]. */
+    private static ResultTree.Node find(List<ResultTree.Node> nodes, String key) {
+        for (ResultTree.Node node : nodes) {
+            if (node.role == ResultTree.Role.LEAF && node.name.equals(key)) return node;
+            ResultTree.Node inside = find(node.children, key);
+            if (inside != null) return inside;
+        }
+        return null;
     }
 
     /**
