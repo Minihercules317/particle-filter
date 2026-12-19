@@ -146,28 +146,28 @@ detail. `design/HANDOFF.md` has the summary; read this only when a step's detail
 ## Step 4: Render Filter as a module (2026-12-18, under way)
 - Versions looked up from the publishers' Maven metadata, the Modrinth API and GitHub releases: no change taken
   (details in `design/filter-core.md`, step 4).
-- `fe1b16b` 4.1: the proof of concept moved in unchanged as branch `render`; its metadata became templates (`mods.toml`,
+- `ecee305` 4.1: the proof of concept moved in unchanged as branch `render`; its metadata became templates (`mods.toml`,
   mixin config, `pack.mcmeta`), requiring `filtercore` (AFTER) and Flywheel `[1.0.0,2.0.0)`. `runBench -Ponly=check`
   17 of 17 with the core loaded beside it.
-- `fe7c7be` 4.2: test first `ResolvedRulesTest` (5 tests, both versions), then `ResolvedRules` and
+- `92923ff` 4.2: test first `ResolvedRulesTest` (5 tests, both versions), then `ResolvedRules` and
   `KindRules.Snapshot.resolve`; `KindRules.snapshot()` public. Render Filter compiles its `RenderRules` on its first
   tick and whenever either kind's snapshot object changes. `FlywheelHook.refresh` looks through every loaded chunk
   within render distance (+1) of the camera, not only the zones' chunks. Bench: 8 new saved-rules checks; check 25 of
   25, mixed 132 of 132 (the proof of concept's 146 were these plus the 14 wheel checks; only tick counts differ).
   Unit tests 210 core + 70 Particle Filter per version; runClientTest 30 of 30 on both.
-- `5a2d504`, `c9aa370`, `8b27f98`: the owner's answers recorded (findings stay private; "1B" a bare `*` for block
+- `12d1010`, `b91f463`, `8454585`: the owner's answers recorded (findings stay private; "1B" a bare `*` for block
   entities in zones only; "2C" one Scan page for every kind) and 4.3 planned in stages.
-- `421764e` 4.3a: the Scan page moved to the core (`api/Scanner`, `ModuleRegistries.SCANNERS`, `scan/Scan`,
+- `321321e` 4.3a: the Scan page moved to the core (`api/Scanner`, `ModuleRegistries.SCANNERS`, `scan/Scan`,
   `ScanResult`, `KindEntry`, a kind-generic `ResultTree`, `FittedZones` and `Regroup` keyed by kind and entry,
   `ScanSettings` as the flat section `scan`); Particle Filter keeps `ParticleScanner`. Page texts come from the only
   scanner's keys while there is one, else the core's `filtercore.scan.*`. Pixel compare: 15 scenes identical
   (the 11 earlier ones and 4 new Scan-page scenes: Zone options open, a hovered row, Here on, a folder closed; the
   saved `PixelTests.java` now has them). Two new `RegroupTest`s (kinds kept apart, kinds not given left out). Unit
   tests 247 core + 35 Particle Filter per version (the scan's tests moved to the core); runClientTest 30 of 30 on both.
-- `14ea8ef` 4.3b: `FilterKind.anyInZones`; `EntryPattern` reads a bare `*` only for such a kind (`isZoneOnly`);
+- `3711ec3` 4.3b: `FilterKind.anyInZones`; `EntryPattern` reads a bare `*` only for such a kind (`isZoneOnly`);
   `KindRules` ignores it under Everywhere with a warning; `PfConfig` refuses to hide it everywhere. Five tests, test
   first. 252 core tests per version.
-- `f179017` 4.3c: `RenderScanner` (one per render kind) fed by `RenderScan`, which the profiler's hooks call with each
+- `29cb632` 4.3c: `RenderScanner` (one per render kind) fed by `RenderScan`, which the profiler's hooks call with each
   object and its position. While a scan runs every renderer call is pushed on the profiler's stack, so nested calls
   balance, and only those within the radius are timed for it. When it ends, every loaded block entity and entity
   within the radius that made no renderer call (Flywheel-drawn or out of view) is added untimed: a first bench run
@@ -176,7 +176,7 @@ detail. `design/HANDOFF.md` has the summary; read this only when a step's detail
   `check` 31 of 31 (6 new scan checks: the wheels within 8 blocks listed on both paths, nothing outside, the heading
   hides `*` with Here, a type's Everywhere, hidden ones listed as hidden, renderer time above 0), `mixed` 132 of 132.
   Unit tests 252 + 35 on both versions; runClientTest 30 of 30 on both.
-- `57a9173` 4.3d: `renderfilter.guide.scan`; the bench screenshots the Scan page and the guide.
+- `9cac401` 4.3d: `renderfilter.guide.scan`; the bench screenshots the Scan page and the guide.
 - 4.4 (2026-12-19, nothing to commit but notes): `runBench -Ponly=check,mixed,mixedperf` 163 of 163; with
   `-Pshaders=true -Pside=3` 110 of 110 (the proof of concept's shader run had the same 110). The world-copy test in the
   Prism copy `ATM10SKY-rftest` with Filter Core, the split Particle Filter and Render Filter 0.1.0 in place of the proof

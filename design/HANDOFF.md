@@ -63,14 +63,14 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 - Missing-core check, 2026-12-18 (Claude): Particle Filter without Filter Core refuses to start on both loaders,
   with the loader's error screen "Mod particlefilter requires filtercore 1.0.0 or above / Currently, filtercore is not
   installed". No `mods.toml` change needed. How it was run: `design/filter-core-history.md`.
-- Step 4 so far (2026-12-18): versions re-checked, nothing changed (they match the owner's pack); `fe1b16b` 4.1 branch
-  `render` with the proof of concept moved in; `fe7c7be` 4.2 the render kinds on the core's saved rules
-  (`ResolvedRules`), with the bench's test rules kept apart from the config. Verified at `fe7c7be`: bench check 25 of
+- Step 4 so far (2026-12-18): versions re-checked, nothing changed (they match the owner's pack); `ecee305` 4.1 branch
+  `render` with the proof of concept moved in; `92923ff` 4.2 the render kinds on the core's saved rules
+  (`ResolvedRules`), with the bench's test rules kept apart from the config. Verified at `92923ff`: bench check 25 of
   25 and mixed 132 of 132, unit tests 210 core + 70 Particle Filter per version, runClientTest 30 of 30 on both.
   Details and the decisions taken: `design/filter-core.md`, step 4.
-- Step 4.3, one Scan page for every kind (2026-12-18/19, on the owner's "1B 2C"): `421764e` a. the page in the core
-  with a `Scanner` per kind (pixel-identical with particles alone), `14ea8ef` b. a bare `*` for block entities in
-  zones only, `f179017` c. Render Filter's scanners (block entity and entity rows by renderer time; the Block
+- Step 4.3, one Scan page for every kind (2026-12-18/19, on the owner's "1B 2C"): `321321e` a. the page in the core
+  with a `Scanner` per kind (pixel-identical with particles alone), `3711ec3` b. a bare `*` for block entities in
+  zones only, `29cb632` c. Render Filter's scanners (block entity and entity rows by renderer time; the Block
   entities heading's Here hides `*`), then d. the guide section and notes. Verified: unit tests 252 core + 35
   Particle Filter per version, runClientTest 30 of 30 on both, bench check 31 of 31 and mixed 132 of 132. Details:
   `design/filter-core-history.md`.
@@ -118,7 +118,7 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    Particle Filter 1.4.0 on Filter Core 1.0.0: the Filter Core CurseForge project exists (1887664, slug `filter-core`, made
    2026-12-19, in `scripts/mods.sh`; dry runs pass; was still a preview then, so check it is approved before the first
    Particle Filter upload, which names it as a dependency); the owner OK'd the two changelog drafts (2026-12-19)
-   and the project text (`~/Work/notes/filtercore-curseforge.md`); bump Particle Filter to 1.4.0 (done 2026-12-19, `717de65`: build, 249 + 38 unit tests per version, runClientTest 31 of 31 on both, bench check passed; jars in ATM10SKY for the owner to play); merge into main and
+   and the project text (`~/Work/notes/filtercore-curseforge.md`); bump Particle Filter to 1.4.0 (done 2026-12-19, `f3ab46d`: build, 249 + 38 unit tests per version, runClientTest 31 of 31 on both, bench check passed; jars in ATM10SKY for the owner to play); merge into main and
    push (owner's OK: public repo); then the `release` skill, Filter Core first. Owner chose
    (2026-12-19) to release Filter Core by pushing `feature/filter-core` and the `filtercore-v1.0.0` tag without merging
    into main (CI makes its GitHub release and CurseForge upload, which starts CurseForge's review of the new project;
@@ -126,6 +126,9 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    (merge into main, push, `particlefilter-v1.4.0`) only after Filter Core is approved on CurseForge.
 
 ## Gotchas
+- Never push the local branch `filter-core-prescrub`: it is `feature/filter-core` before 2026-12-19's history rewrite,
+  which took three measured frame times (Render Filter numbers stay in the private repo) out of every commit before the
+  branch was first pushed. Commit hashes in these notes are the rewritten ones.
 - Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
   private), or every later parse in that JVM reads it and writes its defaults (that broke the golden tests once). Keep
   section tests in `PfConfigSectionTest`, apart from the golden files.
@@ -181,7 +184,7 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
   badges, the zone editor with entries and empty, the last page reopened, a hovered and a clicked sidebar button, a
   running scan, the guide, the settings); its header says how to drop it in. Its imports and keys are as of step 4.3a
   (`filtercore.scan.Scan`); for an older "before" run, put the old names back (`particlefilter.scan.ParticleScan`
-  before `421764e`, every `particlefilter.*` name before `605548b`).
+  before `321321e`, every `particlefilter.*` name before `605548b`).
 - Pixel compare caveats (step 1.6): run "before" in this checkout, not a git worktree (stash the work with
   `git stash push -u -- src CLAUDE.md`, back up `src/` first, pop it after): a worktree's fresh run folder gave
   different world shading. Turn clouds off in the test (`MC.options.cloudStatus().set(CloudStatus.OFF)`). Even then the
