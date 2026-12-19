@@ -32,5 +32,7 @@
   "renderfilter.scan.grow_notice": "\"%s\" hides %s, but some were drawn outside that zone",
   "renderfilter.scan.grow": "Grow to fit",
   "renderfilter.scan.grow.tooltip": "Grow \"%s\" from %s to %s so it also covers every spot where they were drawn. It never gets smaller. Hover the notice to see the new outline.",
-  "renderfilter.scan.grow.capped": "Each side is at most %s blocks, so some spots stay outside."
+  "renderfilter.scan.grow.capped": "Each side is at most %s blocks, so some spots stay outside.",
+  "renderfilter.guide.scan.title": "Block entities and entities",
+  "renderfilter.guide.scan.body": "Press Scan while looking at a spot: it lists the block entities (machines, chests, signs…) and entities within its radius by type, beside anything else it scans, with the time their renderer took per frame. That time is a floor: hiding a type usually saves more, often about twice as much. Types Flywheel draws show a count instead, since their cost can't be timed per type; hide them and watch your frame rate. Switch on Everywhere or Here to stop drawing a type; it keeps working, only its look is gone. The Block entities heading's Here switch hides every block entity in the zones here, even types the scan didn't see; there is no such switch for entities, so mobs never all vanish."
 }

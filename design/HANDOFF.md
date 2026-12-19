@@ -1,6 +1,7 @@
 # Filter Core: handoff
 
-Written by Claude (Claude Code), 2026-12-18 (updated the same day after step 3, and again after steps 4.1–4.2). Read the repo's `CLAUDE.md` first, then `design/filter-core.md` (the
+Written by Claude (Claude Code), 2026-12-18 (updated the same day after step 3, after steps 4.1–4.2, and on
+2026-12-19 after step 4.3). Read the repo's `CLAUDE.md` first, then `design/filter-core.md` (the
 design, the order of work and the build/release facts), then this.
 
 ## Goal
@@ -59,6 +60,12 @@ Details of every commit and its verification: `design/filter-core-history.md`.
   (`ResolvedRules`), with the bench's test rules kept apart from the config. Verified at `fe7c7be`: bench check 25 of
   25 and mixed 132 of 132, unit tests 210 core + 70 Particle Filter per version, runClientTest 30 of 30 on both.
   Details and the decisions taken: `design/filter-core.md`, step 4.
+- Step 4.3, one Scan page for every kind (2026-12-18/19, on the owner's "1B 2C"): `421764e` a. the page in the core
+  with a `Scanner` per kind (pixel-identical with particles alone), `14ea8ef` b. a bare `*` for block entities in
+  zones only, `f179017` c. Render Filter's scanners (block entity and entity rows by renderer time; the Block
+  entities heading's Here hides `*`), then d. the guide section and notes. Verified: unit tests 252 core + 35
+  Particle Filter per version, runClientTest 30 of 30 on both, bench check 31 of 31 and mixed 132 of 132. Details:
+  `design/filter-core-history.md`.
 - Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
@@ -74,9 +81,13 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
-1. Step 4.3, the Render page with Here (plan in `design/filter-core.md`, "Next in step 4"); waits on the owner's
-   answers above for its shape. Then 4.4 (bench perf and shader runs, world-copy test) and 4.5 (freeze the API).
-2. Step 5, release tooling per mod; until then don't tag a release from this branch.
+1. Step 4.4: bench `mixedperf` and the shader runs (`-Pshaders=true`), and the world-copy test (its driver is in the
+   private repo and must build against this jar), only while the owner's game is closed. Then 4.5 (freeze the API).
+   Not yet looked at by the owner: the Scan page with render rows (bench screenshot `8-scan-page.png` in
+   `run/render-1.21.1-neoforge-bench/screenshots/`); worth showing them, or a dev run with Create, before 4.5.
+2. Core texts still say "particles" or "Particle Filter" (`filtercore.title` in the sidebar even with Render Filter
+   alone, `hidden.empty.body`, the guide's core sections): reword before a second module ships (step 2's note).
+3. Step 5, release tooling per mod; until then don't tag a release from this branch.
 
 ## Gotchas
 - Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
@@ -110,13 +121,18 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
   complete. `ModuleRegistries` is read only when the game asks (keys, commands, ticks) or a menu opens.
 - Registration order is the order everything shows and runs in: sidebar pages, settings, guide sections, keys in
   Controls, and tick work. Today `TICK` interleaves core work (`GameWorld.update`, the flush, pending screens) with
-  particle work (`ParticleScan.tick`, its keys). When the core and Particle Filter split (step 3), the core's own tick
-  work and pages need a fixed place, and pages from several modules need an order of their own (a sort key), since
-  modules register in no fixed order.
+  particle work (its keys). The core's own tick work and pages have fixed places (`FIRST`, `CORE`); the scan's tick is
+  the core's since 4.3a.
+- A render scan pushes every renderer call on `RenderProfiler`'s stack while it runs (not only those within the
+  radius), so nested renderers balance; `onFrame` clears the stack each frame. Both render scanners share one
+  recording (`RenderScan`): the first `finish` sums up and the second takes its kind's part of the same results.
+- The Scan page lists a render type by everything loaded within the radius, not only what was drawn during the scan;
+  only drawn ones are timed. On the renderer path an object out of view makes no call, so this matters there.
 
 ## How to verify
 - `mise exec -- ./gradlew test`: unit tests of both mods on both versions. Count them from
-  `<core|particle>/versions/<v>/build/test-results/test/*.xml` (205 core + 70 Particle Filter at `577fae7`).
+  `<core|particle>/versions/<v>/build/test-results/test/*.xml` (252 core + 35 Particle Filter since 4.3; the scan's
+  tests moved to the core in 4.3a).
 - `mise exec -- ./gradlew :particle:1.21.1-neoforge:runClientTest`, then `:particle:1.20.1-forge:runClientTest`. The
   log should say "30 of 30 passed".
 - Pixel compare for a GUI step (as in 1.3): a temporary `pftest/PixelTests` (in `particle/src/gametest/` since 3.4) registered in `Runner`, run with
@@ -127,8 +143,9 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
   PIL `ImageChops.difference(...).getbbox()`. Delete the test and the `Runner` line before committing.
 - The pixel test is saved at `/home/mini/Work/notes/particle-filter/PixelTests.java` (scenes: each page with its
   badges, the zone editor with entries and empty, the last page reopened, a hovered and a clicked sidebar button, a
-  running scan, the guide, the settings); its header says how to drop it in. Its imports and keys are as of step 2.7;
-  for a "before" run on a commit older than `605548b`, put the `particlefilter.*` names back.
+  running scan, the guide, the settings); its header says how to drop it in. Its imports and keys are as of step 4.3a
+  (`filtercore.scan.Scan`); for an older "before" run, put the old names back (`particlefilter.scan.ParticleScan`
+  before `421764e`, every `particlefilter.*` name before `605548b`).
 - Pixel compare caveats (step 1.6): run "before" in this checkout, not a git worktree (stash the work with
   `git stash push -u -- src CLAUDE.md`, back up `src/` first, pop it after): a worktree's fresh run folder gave
   different world shading. Turn clouds off in the test (`MC.options.cloudStatus().set(CloudStatus.OFF)`). Even then the

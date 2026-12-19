@@ -82,6 +82,7 @@ public final class RenderFilter {
         ModuleRegistries.KINDS.add(RenderKinds.ENTITY_MENU);
         ModuleRegistries.SCANNERS.add(RenderScanner.BLOCK_ENTITIES);
         ModuleRegistries.SCANNERS.add(RenderScanner.ENTITIES);
+        ModuleRegistries.GUIDE.add("renderfilter.guide.scan");
         ModuleRegistries.TICK.add(RenderFilter::tick);
         ModuleRegistries.COMMANDS.add(RenderFilter::register);
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> {

@@ -185,7 +185,8 @@ Next in step 4:
     nothing timed has no bar. Bench: `check` gained the scan checks (31 pass), `mixed` 132 pass. Still to reword for
     two kinds: `filtercore.title` ("Particle Filter" in the sidebar with Render Filter alone) and the rest listed in
     step 2.
-  - d. A guide section for render rows, CLAUDE.md, then 4.4.
+  - d. A guide section for render rows, CLAUDE.md, then 4.4. Done: `renderfilter.guide.scan`, first in the guide
+    (default order, like Particle Filter's); the bench screenshots the Scan page and the guide after its first scan.
 - 4.4 re-run `runBench -Ponly=check,mixed,mixedperf`, with and without shaders, and the world-copy test (the
   driver stays in the private repo; it has to build against this jar).
 - 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there.

@@ -8,6 +8,7 @@ import dev.engine_room.flywheel.api.backend.BackendManager;
 import filtercore.config.FilterMode;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
+import filtercore.gui.GuideScreen;
 import filtercore.gui.ParticleFilterScreen;
 import filtercore.gui.page.ScanPage;
 import filtercore.scan.ResultTree;
@@ -321,7 +322,7 @@ final class Bench {
         return r == null ? "none" : String.format(Locale.ROOT, "%d (%d hidden), %.3f ms per frame, %d blocks", r.count(), r.hiddenCount(), r.weight(), r.spawnBlocks().size());
     }
 
-    /** The menu open on the Scan page, for a look at the render rows. */
+    /** The menu open on the Scan page, and its guide, for a look at the render rows and their section. */
     private static void menuScreenshot(String name) {
         Game.run(() -> {
             Game.MC.options.hideGui = false;
@@ -329,6 +330,9 @@ final class Bench {
         });
         Game.ticks(10);
         Game.screenshot(name);
+        Game.run(() -> Game.MC.setScreen(new GuideScreen(Game.MC.screen)));
+        Game.ticks(10);
+        Game.screenshot(name + "-guide");
         Game.run(() -> {
             Game.MC.setScreen(null);
             Game.MC.options.hideGui = true;
