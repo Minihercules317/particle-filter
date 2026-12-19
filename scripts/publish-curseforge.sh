@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Uploads the jars in build/libs/<version>/ (one per Minecraft version and loader) to the Particle Filter CurseForge
-# project, each as its own file with its own game versions.
+# Uploads one mod's jars in build/libs/<version>/ (one per Minecraft version and loader) to its CurseForge project,
+# each as its own file with its own game versions, marking the mods it needs (Filter Core) as required dependencies.
 #
-#   scripts/publish-curseforge.sh [--dry-run] [--type release|beta|alpha] [version]
+#   scripts/publish-curseforge.sh [--dry-run] [--type release|beta|alpha] <filtercore|particlefilter|renderfilter> [version]
 #
-# The version defaults to mod.version in stonecutter.properties.toml. The changelog is that version's section of
-# CHANGELOG.md. The API token is read from ~/.config/curseforge/token (or $CURSEFORGE_TOKEN_FILE) and is never printed;
+# Projects, builds and dependencies are in scripts/mods.sh. The version defaults to the mod's mod.version in
+# stonecutter.properties.toml. The changelog is that version's section of the mod's changelog. A mod's dependencies
+# must already be on CurseForge (an unknown one fails the upload), so release Filter Core before the mods needing a
+# newer one. The API token is read from ~/.config/curseforge/token (or $CURSEFORGE_TOKEN_FILE) and is never printed;
 # it's passed to curl through a temporary header file so it doesn't appear in the process list.
 # --dry-run checks the token, resolves the game versions and prints what would be uploaded, without uploading.
 set -euo pipefail
 
-PROJECT_ID=1760372
 API=https://minecraft.curseforge.com/api
 # CurseForge game versions ("type-slug:name") for each build, keyed like the Stonecutter projects: <mc>-<loader>.
 declare -A GAME_VERSIONS=(
@@ -20,36 +21,56 @@ declare -A GAME_VERSIONS=(
 TOKEN_FILE=${CURSEFORGE_TOKEN_FILE:-$HOME/.config/curseforge/token}
 
 cd "$(dirname "$0")/.."
+source scripts/mods.sh
 
 dry_run=false
 release_type=release
+mod=""
 version=""
 while (($#)); do
   case $1 in
     --dry-run) dry_run=true ;;
     --type) release_type=$2; shift ;;
-    -h | --help) sed -n '2,10p' "$0"; exit 0 ;;
-    *) version=$1 ;;
+    -h | --help) sed -n '2,13p' "$0"; exit 0 ;;
+    *) if [[ -z $mod ]]; then mod=$1; else version=$1; fi ;;
   esac
   shift
 done
 [[ $release_type =~ ^(release|beta|alpha)$ ]] || { echo "--type must be release, beta or alpha" >&2; exit 1; }
-[[ -n $version ]] || version=$(sed -n '/^\[particle\]/,/^\[/ s/^mod\.version = "\(.*\)"/\1/p' stonecutter.properties.toml)
+[[ -n $mod ]] || { echo "Name the mod: one of ${MODS[*]}" >&2; exit 1; }
+mod_info "$mod"
+[[ -n $version ]] || version=$(branch_version "$MOD_BRANCH")
+project_id=$MOD_CF_ID
+if [[ -z $project_id ]]; then
+  $dry_run || { echo "$MOD_NAME has no CurseForge project yet: set MOD_CF_ID and MOD_CF_SLUG in scripts/mods.sh" >&2; exit 1; }
+  echo "Note: $MOD_NAME has no CurseForge project yet (scripts/mods.sh); a real upload would stop here." >&2
+fi
 
-# particlefilter-<loader>-<version>+<mc>.jar, as written by ./gradlew buildAndCollect; every build needs its jar.
+# CurseForge slugs of the mods it needs, marked as required dependencies on each file.
+relations=()
+for required in $MOD_REQUIRES; do
+  slug=$(mod_info "$required" && echo "$MOD_CF_SLUG")
+  if [[ -z $slug ]]; then
+    $dry_run || { echo "$required, which $MOD_NAME needs, has no CurseForge project yet (scripts/mods.sh)" >&2; exit 1; }
+    echo "Note: $required, which $MOD_NAME needs, has no CurseForge project yet; a real upload would stop here." >&2
+    slug="<$required: no project yet>"
+  fi
+  relations+=("$slug")
+done
+
+# <mod>-<loader>-<version>+<mc>.jar, as written by ./gradlew buildAndCollect; every build of the mod needs its jar.
 declare -A jars=()
-for target in "${!GAME_VERSIONS[@]}"; do
-  mc=${target%%-*} loader=${target#*-}
-  jar=build/libs/$version/particlefilter-$loader-$version+$mc.jar
+for target in $MOD_TARGETS; do
+  [[ -n ${GAME_VERSIONS[$target]:-} ]] || { echo "No CurseForge game versions for $target in this script" >&2; exit 1; }
+  jar=$(jar_path "$mod" "$version" "$target")
   [[ -f $jar ]] || { echo "Missing $jar; build it first (mise exec -- ./gradlew buildAndCollect)" >&2; exit 1; }
   jars[$target]=$jar
 done
 [[ -s $TOKEN_FILE ]] || { echo "No token in $TOKEN_FILE" >&2; exit 1; }
 
-# The "## <version>" section of CHANGELOG.md, without its heading.
-changelog=$(awk -v v="$version" '$0 == "## " v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md | sed '/./,$!d')
-[[ -n $changelog ]] || { echo "CHANGELOG.md has no '## $version' section" >&2; exit 1; }
-changelog+=$'\n\n'"*This mod's code was written by Claude, an AI model by Anthropic; Minihercules317 did the idea, design, testing and icon. Details are linked on the project page.*"
+changelog=$(changelog_section "$MOD_CHANGELOG" "$version")
+[[ -n $changelog ]] || { echo "$MOD_CHANGELOG has no '## $version' section" >&2; exit 1; }
+changelog+=$'\n\n'"*This mod's code was written by Claude, an AI model by Anthropic; Minihercules317 contributed $MOD_CREDIT. Details are linked on the project page.*"
 
 header=$(mktemp)
 trap 'rm -f "$header"' EXIT
@@ -96,7 +117,9 @@ for target in "${!jars[@]}"; do
   version_ids[$target]=$(resolve_versions ${GAME_VERSIONS[$target]})
 done
 
-echo "Project:  $PROJECT_ID"
+echo "Mod:      $MOD_NAME $version"
+echo "Project:  ${project_id:-<none yet>}${MOD_CF_SLUG:+ ($MOD_CF_SLUG)}"
+echo "Requires: ${relations[*]:-nothing}"
 echo "Type:     $release_type"
 for target in "${!jars[@]}"; do
   jar=${jars[$target]}
@@ -106,25 +129,38 @@ done
 echo "Changelog:"
 sed 's/^/  | /' <<<"$changelog"
 
+# Each file's metadata, made before anything is uploaded (and shown by --dry-run).
+declare -A metadata=()
+for target in "${!jars[@]}"; do
+  jar=${jars[$target]}
+  metadata[$target]=$(python3 -I -c '
+import json, sys
+meta = {"changelog": sys.argv[1], "changelogType": "markdown", "displayName": sys.argv[2],
+        "gameVersions": json.loads(sys.argv[3]), "releaseType": sys.argv[4]}
+required = sys.argv[5:]
+if required:
+    meta["relations"] = {"projects": [{"slug": slug, "type": "requiredDependency"} for slug in required]}
+print(json.dumps(meta))
+' "$changelog" "$(basename "$jar")" "${version_ids[$target]}" "$release_type" "${relations[@]}")
+done
+
 if $dry_run; then
+  for target in "${!jars[@]}"; do
+    echo "Metadata for $target (changelog left out):"
+    python3 -I -c 'import json, sys; m = json.loads(sys.argv[1]); m.pop("changelog"); print("  " + json.dumps(m))' "${metadata[$target]}"
+  done
   echo "Dry run: nothing uploaded."
   exit 0
 fi
 
 for target in "${!jars[@]}"; do
   jar=${jars[$target]}
-  metadata=$(python3 -I -c '
-import json, sys
-print(json.dumps({"changelog": sys.argv[1], "changelogType": "markdown", "displayName": sys.argv[2],
-                  "gameVersions": json.loads(sys.argv[3]), "releaseType": sys.argv[4]}))
-' "$changelog" "$(basename "$jar")" "${version_ids[$target]}" "$release_type")
-
   # Read the metadata from a file: a literal value containing ";" could be misread as curl field options.
   meta_file=$(mktemp)
   response=$(mktemp)
-  printf '%s' "$metadata" >"$meta_file"
+  printf '%s' "${metadata[$target]}" >"$meta_file"
   status=$(curl -sS -o "$response" -w '%{http_code}' -H @"$header" \
-    -F "metadata=<$meta_file" -F "file=@$jar" "$API/projects/$PROJECT_ID/upload-file")
+    -F "metadata=<$meta_file" -F "file=@$jar" "$API/projects/$project_id/upload-file")
   rm -f "$meta_file"
   if [[ $status != 200 ]]; then
     echo "Upload of $jar failed (HTTP $status):" >&2
@@ -134,6 +170,6 @@ print(json.dumps({"changelog": sys.argv[1], "changelogType": "markdown", "displa
   fi
   file_id=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' "$response")
   rm -f "$response"
-  echo "Uploaded $(basename "$jar"): https://www.curseforge.com/minecraft/mc-mods/particle-filter/files/$file_id"
+  echo "Uploaded $(basename "$jar"): https://www.curseforge.com/minecraft/mc-mods/$MOD_CF_SLUG/files/$file_id"
 done
 echo "CurseForge may review the files before they become public."

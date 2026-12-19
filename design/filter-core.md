@@ -240,6 +240,14 @@ Next in step 4:
 - The `release` skill is updated.
 - README, mod metadata and website get the AI disclosure for each mod. Broad wording stays.
 - **Owner:** create the Filter Core CurseForge project and give its id.
+- Tooling done 2026-12-19 (owner: "go ahead with step 5, then fix the CI and CurseForge script"): `scripts/mods.sh`
+  (per mod: changelog, builds, CurseForge project and slug, required mods, credit line), tags `<mod>-v<version>`,
+  `release.yml` releasing one mod per tag (only its jars; Particle Filter alone marked latest), notes from
+  `scripts/release-notes.sh` (with "Requires Filter Core X or newer"), `publish-curseforge.sh <mod>` declaring
+  `requiredDependency` relations, the `release` skill per mod, `core/CHANGELOG.md`. Checked locally: the tag step on
+  good and bad tags, the jar selection on a copy of the build output, notes for both mods, dry runs against the
+  CurseForge API. Not run for real until a tag is pushed. Drafts waiting for the owner's OK: Filter Core 1.0.0 and
+  Particle Filter 1.4.0 changelog sections; `~/Work/notes/filtercore-curseforge.md` (the project's page text).
 
 ## Critical files
 `src/main/java/particlefilter/{ParticleFilter, config/PfConfig, config/Zone, filter/FilterRules, filter/ParticlePattern,

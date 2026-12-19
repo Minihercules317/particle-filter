@@ -2,6 +2,15 @@
 
 All code in this project is written by Claude (Anthropic's AI model); see the README's "Who did what" section.
 
+## 1.4.0
+
+Particle Filter now runs on **Filter Core**, a separate mod holding the menu, zones and rules, so other filter mods can share them: one menu and one set of zones for all of them. Install Filter Core 1.0.0 or newer beside Particle Filter; the CurseForge app does it for you.
+
+- Open the menu with **`/filter`** (and `/filter scan`, `/filter hidden`, `/filter zones`). `/particles` now only answers in chat with a link to `/filter`
+- The menu, its keybind category and its settings screen are named **Filter**, since other filters share them. Your keybinds stay as they were
+- Your rules, zones and settings carry over on their own: Filter Core reads them from `particlefilter.json` the first time it starts and keeps them in `config/filtercore.json` from then on. `particlefilter.json` is left untouched, so going back to 1.3.0 still finds your rules (without anything you changed after updating)
+- The quick start guide's help for typing rules on the Hidden page moved into Particle Filter's own section
+
 ## 1.3.0
 
 Thanks to [muad-yasin](https://github.com/muad-yasin) for an independent review of this version's code, carried out with Claude. More than twenty of the problems it found were fixed before release.

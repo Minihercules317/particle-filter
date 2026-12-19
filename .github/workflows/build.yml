@@ -1,5 +1,5 @@
-# Builds both mods (Filter Core and Particle Filter) for every Minecraft version and loader on each push and pull request to main, so a broken build
-# shows up before a release.
+# Builds every mod (Filter Core, Particle Filter, Render Filter) for each of its Minecraft versions and loaders, with
+# their unit tests and the API check, on each push and pull request to main, so a broken build shows up before a release.
 name: Build
 
 on:
@@ -25,7 +25,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: jars
-          # Filter Core's and Particle Filter's, each under its own version.
+          # Every mod's, each under its own version.
           path: |
             build/libs/*/filtercore-*.jar
             build/libs/*/particlefilter-*.jar
+            build/libs/*/renderfilter-*.jar

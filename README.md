@@ -15,10 +15,10 @@ The usual fix for too many particles is setting Particles to *Minimal*, which re
 
 You don't need to know what a particle is called: a built-in scan finds it for you. It works with vanilla and modded particles.
 
-**Download:** [CurseForge](https://www.curseforge.com/minecraft/mc-mods/particle-filter) (installs with one click in the CurseForge app) or [GitHub Releases](https://github.com/Minihercules317/particle-filter/releases).
+**Download:** [CurseForge](https://www.curseforge.com/minecraft/mc-mods/particle-filter) (installs with one click in the CurseForge app) or [GitHub Releases](https://github.com/Minihercules317/particle-filter/releases). Since 1.4.0 it needs **Filter Core**, a separate mod holding the menu, zones and rules that filter mods share: the CurseForge app installs it for you; from GitHub, download both.
 
 > [!IMPORTANT]
-> **AI disclosure: this mod's code was written by an AI.** All of the source code, build configuration and documentation were written by Claude, an AI model made by Anthropic, working in Claude Code. The project owner, Minihercules317, contributed the idea, the feature requests and the design decisions, tested it in game, and drew the icon. Minihercules317 did not write the code. See [Who did what](#who-did-what) for details.
+> **AI disclosure: this mod's code was written by an AI.** All of the source code, build configuration and documentation were written by Claude, an AI model made by Anthropic, working in Claude Code. The project owner, Minihercules317, contributed the idea, the feature requests and the design decisions, tested it in game, and drew the icon. Minihercules317 did not write the code. The same holds for Filter Core and the other mods in this repository. See [Who did what](#who-did-what) for details.
 
 ## Screenshots
 
@@ -79,6 +79,7 @@ Settings are stored in `config/particlefilter.json`.
 ## Compatibility
 
 - Minecraft 1.21.1 with NeoForge 21.1+, or Minecraft 1.20.1 with Forge 47+. Download the jar for your version and loader. Client-side only: install it on your client; servers don't need it.
+- Needs Filter Core (1.0.0 or newer for Particle Filter 1.4.0), for the same Minecraft version and loader. Without it, the game says so at start-up and doesn't load.
 - Works alongside particle optimization mods such as Particle Core and Sodium (tested on 1.21.1).
 
 ## Limitations
@@ -115,7 +116,7 @@ The features were first prototyped inside a fork of [Particle Core](https://gith
 
 ## Building
 
-Requires JDK 21; Gradle downloads JDK 17 for the Forge 1.20.1 build itself. The repo holds two mods: Filter Core (`core/`), the shared menu, zones and rules, and Particle Filter (`particle/`), which needs it. The build uses [Stonecutter](https://stonecutter.kikugie.dev/) to make a jar of each mod for each Minecraft version and loader from the same source.
+Requires JDK 21; Gradle downloads JDK 17 for the Forge 1.20.1 build itself. The repo holds three mods: Filter Core (`core/`), the shared menu, zones and rules; Particle Filter (`particle/`), which needs it; and Render Filter (`render/`, NeoForge 1.21.1 only, in development and not released), which hides or freezes the rendering of chosen block entities and entities. The build uses [Stonecutter](https://stonecutter.kikugie.dev/) to make a jar of each mod for each Minecraft version and loader from the same source.
 
 ```sh
 ./gradlew build buildAndCollect
