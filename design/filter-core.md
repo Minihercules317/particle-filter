@@ -188,7 +188,10 @@ Next in step 4:
   - d. A guide section for render rows, CLAUDE.md, then 4.4. Done: `renderfilter.guide.scan`, first in the guide
     (default order, like Particle Filter's); the bench screenshots the Scan page and the guide after its first scan.
 - 4.4 re-run `runBench -Ponly=check,mixed,mixedperf`, with and without shaders, and the world-copy test (the
-  driver stays in the private repo; it has to build against this jar).
+  driver stays in the private repo; it has to build against this jar). Done 2026-12-19: bench 163 of 163 without
+  shaders, 110 of 110 with (`-Pshaders=true -Pside=3`); the world-copy test ran with the module's three jars (the
+  driver jar reused: `AutoTest`'s API is unchanged). No regression against the proof of concept: same top types, same
+  savings pattern. Frame-time numbers stay in the private repo with the other findings.
 - 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there.
 
 **5. Release tooling, then release Particle Filter on the core** (Render Filter's own release is a later decision):

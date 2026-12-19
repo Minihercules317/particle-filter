@@ -23,6 +23,8 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   local for now").
 - A bare `*` entry: allowed for block entities, in zones only (owner chose "1B": hides every block entity in a zone;
   entities keep per-type and `mod:*` entries only, so no invisible mobs; never everywhere; particles still refuse it).
+- Don't push `feature/filter-core` for now (owner, 2026-12-19, after 4.3: "we're not gonna push for now"; the repo is
+  public). Asked twice (after step 3 and after 4.3); ask again only when there's a new reason, such as a release.
 - The Render page is part of the Scan page (owner chose "2C"): one Scan button measures particles, block entities and
   entities together, and the results list them with the same Everywhere and Here switches.
 
@@ -66,6 +68,9 @@ Details of every commit and its verification: `design/filter-core-history.md`.
   entities heading's Here hides `*`), then d. the guide section and notes. Verified: unit tests 252 core + 35
   Particle Filter per version, runClientTest 30 of 30 on both, bench check 31 of 31 and mixed 132 of 132. Details:
   `design/filter-core-history.md`.
+- Step 4.4 (2026-12-19, owner's go-ahead): bench `check,mixed,mixedperf` 163 of 163, with shaders 110 of 110; the
+  world-copy test with the module's jars showed no regression (numbers in the private repo). The Prism copy
+  `ATM10SKY-rftest` now runs the module's jars (old ones in its `minecraft/mods-backup-2026-12-19/`).
 - Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
@@ -74,16 +79,14 @@ Details of every commit and its verification: `design/filter-core-history.md`.
   manages. The owner's check still ran the dev jar (the log shows `KeyboardInputMixin` only from
   `filtercore.mixins.json`; 1.3.0's own config also has it), but with both in the folder a later launch may pick
   either. Fix in the CurseForge app (disable or remove Particle Filter in the instance), and maybe teach `mc-deploy`.
-- Push `feature/filter-core` (repo is public)? Not yet: the owner said on 2026-12-18, when starting step 3, "Branch is
-  unpushed: the repo is public; ask me before pushing." Asked when step 3's code was done (2026-12-18).
+
 
 ## In progress
 Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
-1. Step 4.4: bench `mixedperf` and the shader runs (`-Pshaders=true`), and the world-copy test (its driver is in the
-   private repo and must build against this jar), only while the owner's game is closed. Then 4.5 (freeze the API).
-   Not yet looked at by the owner: the Scan page with render rows (bench screenshot `8-scan-page.png` in
+1. Step 4.5: freeze `filtercore.api` (modules import only it; move what Render Filter and Particle Filter use
+   there). Not yet looked at by the owner: the Scan page with render rows (bench screenshot `8-scan-page.png` in
    `run/render-1.21.1-neoforge-bench/screenshots/`); worth showing them, or a dev run with Create, before 4.5.
 2. Core texts still say "particles" or "Particle Filter" (`filtercore.title` in the sidebar even with Render Filter
    alone, `hidden.empty.body`, the guide's core sections): reword before a second module ships (step 2's note).
@@ -155,4 +158,5 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
   menu changes text and cards by far more than 1.
 
 ## Running in the background
-Nothing.
+Nothing. `render/shaderpacks/` (untracked) has Complementary Reimagined r5.9.3 again, copied from the private repo for
+the shader bench.

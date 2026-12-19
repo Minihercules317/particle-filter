@@ -176,4 +176,10 @@ detail. `design/HANDOFF.md` has the summary; read this only when a step's detail
   `check` 31 of 31 (6 new scan checks: the wheels within 8 blocks listed on both paths, nothing outside, the heading
   hides `*` with Here, a type's Everywhere, hidden ones listed as hidden, renderer time above 0), `mixed` 132 of 132.
   Unit tests 252 + 35 on both versions; runClientTest 30 of 30 on both.
-
+- `57a9173` 4.3d: `renderfilter.guide.scan`; the bench screenshots the Scan page and the guide.
+- 4.4 (2026-12-19, nothing to commit but notes): `runBench -Ponly=check,mixed,mixedperf` 163 of 163; with
+  `-Pshaders=true -Pside=3` 110 of 110 (the proof of concept's shader run had the same 110). The world-copy test in the
+  Prism copy `ATM10SKY-rftest` with Filter Core, the split Particle Filter and Render Filter 0.1.0 in place of the proof
+  of concept's jar: 4 runs (2 spots, shaders off and on), the same top types in the same order as on 12-18, the same
+  floor with everything hidden, the profiler still about 2× low. Raw files and the table are in the private repo
+  (`results/2026-12-19/`, `FINDINGS-2.md`).
