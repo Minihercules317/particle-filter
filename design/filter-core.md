@@ -157,10 +157,27 @@ Decisions taken in step 4, open to the owner:
   keep it local for now"). They describe the owner's base and cite raw files that stay private (`results/`).
 
 Next in step 4:
-- 4.3 a Render page: profile for some seconds (`RenderProfiler`), list types by cost, each with Everywhere and Here
-  switches; Here fits zones around the hidden objects' positions. Needs `ZoneFit`, `Regroup`, `FittedZones` and
-  `ResultTree` (particle side today: they read `ParticleKey`, `ParticlePattern`, `ScanSettings`) made kind-generic
-  and moved to the core. Guide sections for it. Pixel compare of the particle pages before and after the move.
+- 4.3 One Scan page for every kind (owner, 2026-12-18, "2C": no separate Render page; one Scan button measures
+  particles, block entities and entities together). Render Filter can be installed without Particle Filter, so the
+  page moves to the core and each module adds what it scans. In stages, each tested and committed:
+  - a. The Scan page moves to the core, still showing particles only. `filtercore.api.Scanner`: one kind's part of a
+    scan (start, record, finish, its results, its folders, row names, dot colors, tooltips, its nouns for the page's
+    texts), added to `ModuleRegistries.SCANNERS`. `filtercore.scan`: `Scan` (timer, target, radius, generation,
+    Here's zone choice: today's `ParticleScan` without the particles), `ScanResult`, `ResultTree` (structure and
+    switch states; each kind builds its own folders), `FittedZones` and `Regroup` keyed by kind and entry,
+    `ScanSettings` (the same flat members in the file, so 1.3.0 still reads them). Particle Filter keeps
+    `ParticleScanner` (recording spawns, its folders and names). The shared texts move to `filtercore.scan.*`, with
+    the kinds' nouns filled in. With Particle Filter alone the page must look the same: pixel compare before and
+    after, unit tests, `runClientTest` on both versions.
+  - b. A bare `*` for block entities, in zones only (owner, "1B"): `FilterKind` says whether a kind takes it; never
+    Everywhere (a hand-edited Everywhere `*` is ignored); particles and entities still refuse it. Unit tests.
+  - c. Render Filter's scanners: while a scan runs, for each block entity and entity type within the radius, the
+    renderer's CPU time, where each object was drawn (per block, for Here's zones) and which the rules hid;
+    Flywheel-drawn types listed by count (their cost can't be timed per type). Folders: Block entities (its row hides
+    `*` with a Here switch only), Entities, then mod, then type. Costs read as "at least" (the profiler undercounts
+    about 2x in the pack). With more than one kind in the results, each kind gets a heading, as `KindGroups` does. A
+    bench check for a scan.
+  - d. A guide section for render rows, CLAUDE.md, then 4.4.
 - 4.4 re-run `runBench -Ponly=check,mixed,mixedperf`, with and without shaders, and the world-copy test (the
   driver stays in the private repo; it has to build against this jar).
 - 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there.
