@@ -85,6 +85,17 @@ public final class RenderFreeze {
     public static long recNew, recState, recBand, recData;
     /** Light changes seen at frozen objects, and how many of them patched and uploaded a copy again. */
     public static long lightChanges, recLight;
+    /** Recordings that came out the same as the copy they replace (kept, nothing merged); work put off to a later frame. */
+    public static long recSame, recDeferred, mergesDeferred;
+    /**
+     * Most time a frame spends recording, and merging sections; the rest waits for later frames, so freezing never
+     * stalls a frame (flying past many objects, owner 2026-12-19). New objects are drawn as usual meanwhile, changed
+     * ones from their old copy.
+     */
+    private static final long RECORD_BUDGET_NS = 1_000_000, MERGE_BUDGET_NS = 1_000_000;
+    private static long recordNs, mergeNs;
+    /** How far apart (blocks, or normal length) two recordings' positions may be and still count as the same picture. */
+    private static final float SAME_TOLERANCE = 1e-3f;
     private static int lightSamples;
     private static final long RELIGHT_NS = 2_000_000_000L;
 
@@ -110,6 +121,7 @@ public final class RenderFreeze {
     public static void onFrame() {
         now = System.nanoTime();
         frameId++;
+        recordNs = mergeNs = 0;
         QUEUE.clear();
         SHADOW_QUEUE.clear();
         if (rulesChanged && RenderSystem.isOnRenderThread()) {
@@ -174,14 +186,7 @@ public final class RenderFreeze {
                 passed++;
                 return false;
             }
-            if (gpu && known.section != null) {
-                BlockPos at = be.getBlockPos();
-                RenderProfiler.enter(be.getType(), be, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
-                known.section.queue(RenderProfiler.shadowPass(), poseStack.last().pose(), at);
-                RenderProfiler.exit();
-                replays++;
-                return true;
-            }
+            if (gpu && known.section != null) return drawFromSection(known, be, poseStack);
         }
         BlockEntityRenderer<BlockEntity> renderer = dispatcher.getRenderer(be);
         if (renderer == null || !be.getType().isValid(be.getBlockState())) return false;
@@ -194,7 +199,9 @@ public final class RenderFreeze {
         double dist = Math.sqrt(camera.distanceToSqr(x, y, z));
         int band = 31 - Integer.numberOfLeadingZeros(Math.max(1, (int) dist));
         Frozen frozen = known;
-        boolean unchanged = frozen != null && !frozen.stale && frozen.state == be.getBlockState() && frozen.band == band;
+        // Distance: recorded again only when the camera comes nearer than it was (a renderer may leave out details far
+        // away); a copy made near still looks right farther away.
+        boolean unchanged = frozen != null && !frozen.stale && frozen.state == be.getBlockState() && band >= frozen.band;
         if (unchanged && frozen.light != light) {
             // The light changed (a lamp or furnace nearby, the light engine catching up): the copy's own light values
             // are patched and uploaded again, without running the renderer, at most every RELIGHT_NS.
@@ -217,21 +224,30 @@ public final class RenderFreeze {
                 passed++;
                 return false;
             }
+            if (gpu && frozen.section != null) return drawFromSection(frozen, be, poseStack);
             RenderProfiler.enter(be.getType(), be, x, y, z);
-            if (gpu && frozen.section != null) {
-                frozen.section.queue(RenderProfiler.shadowPass(), poseStack.last().pose(), pos);
-            } else {
+            {
                 frozen.replay(poseStack.last(), buffers);
             }
             RenderProfiler.exit();
             replays++;
             return true;
         }
+        // Over this frame's budget: a new object is drawn as usual, a changed one from its old copy, until a later frame.
+        if (recordNs >= RECORD_BUDGET_NS) {
+            recDeferred++;
+            if (frozen == null || frozen.ops.length == 0) return false;
+            frozen.lastFrame = now;
+            if (gpu && frozen.section != null) return drawFromSection(frozen, be, poseStack);
+            if (gpu) return false;
+            frozen.replay(poseStack.last(), buffers);
+            return true;
+        }
         if (frozen == null) recNew++;
         else if (frozen.stale) recData++;
         else if (frozen.state != be.getBlockState()) recState++;
         else recBand++;
-        if (frozen != null) leave(frozen);
+        long recordStart = System.nanoTime();
 
         // Record: the dispatcher draws it as usual (timed and scanned there), into buffers that keep a copy.
         Recorder recorder = new Recorder(buffers, poseStack.last());
@@ -243,7 +259,31 @@ public final class RenderFreeze {
         }
         records++;
         Frozen made = recorder.finish(be, be.getBlockState(), light, band);
+        recordNs += System.nanoTime() - recordStart;
         made.lastFrame = now;
+        if (frozen != null && frozen.sameAs(made)) {
+            // The same picture (server data that changes nothing drawn, a nearer band that adds nothing): the copy stays
+            // and its section isn't merged again.
+            recSame++;
+            frozen.state = made.state;
+            frozen.band = Math.min(frozen.band, band);
+            frozen.lastFrame = now;
+            if (frozen.stale) {
+                frozen.hasData = true;
+                frozen.dataHash = frozen.nextDataHash;
+                frozen.stale = false;
+            }
+            return true;
+        }
+        // A changed object keeps showing its old copy from the section until the section is merged with the new one.
+        Section oldSection = frozen == null ? null : frozen.section;
+        boolean covered = oldSection != null && (frozen.merged || frozen.covered);
+        if (frozen != null) {
+            Section old = frozen.section;
+            leave(frozen);
+            // Its old copy is in the section's buffer: if the new one draws nothing, merge now so it doesn't stay.
+            if (old != null && made.ops.length == 0) old.urgent = true;
+        }
         if (frozen != null && (frozen.stale || frozen.hasData)) {
             made.hasData = true;
             made.dataHash = frozen.stale ? frozen.nextDataHash : frozen.dataHash;
@@ -254,7 +294,27 @@ public final class RenderFreeze {
             sec.members.add(made);
             sec.dirty = true;
             made.section = sec;
+            // Its old copy is still in this section's buffer only if the section wasn't emptied and closed.
+            made.covered = covered && sec == oldSection;
         }
+        return true;
+    }
+
+    /**
+     * Draws [f] from its section: queued for this pass. If the section's buffer doesn't hold it yet (a new object whose
+     * merge was put off), it is drawn as usual meanwhile; the section is queued anyway, so it gets merged.
+     */
+    private static boolean drawFromSection(Frozen f, BlockEntity be, PoseStack poseStack) {
+        BlockPos at = be.getBlockPos();
+        f.lastFrame = now;
+        f.section.queue(RenderProfiler.shadowPass(), poseStack.last().pose(), at);
+        if (!f.merged && !f.covered) {
+            passed++;
+            return false;
+        }
+        RenderProfiler.enter(be.getType(), be, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
+        RenderProfiler.exit();
+        replays++;
         return true;
     }
 
@@ -297,6 +357,7 @@ public final class RenderFreeze {
                     f.section = null;
                     FROZEN.remove(f.be);
                     sec.dirty = true;
+                    sec.urgent = true;
                 }
             }
             if (sec.members.isEmpty()) {
@@ -304,7 +365,16 @@ public final class RenderFreeze {
                 SECTIONS.remove(sec.key);
                 continue;
             }
-            if (sec.dirty || sec.relit && now - sec.mergedAt >= RELIGHT_NS) sec.merge();
+            if (sec.dirty || sec.relit && now - sec.mergedAt >= RELIGHT_NS) {
+                // Within this frame's budget, or at once when something removed must leave the screen.
+                if (sec.urgent || mergeNs < MERGE_BUDGET_NS) {
+                    long t0 = System.nanoTime();
+                    sec.merge();
+                    mergeNs += System.nanoTime() - t0;
+                } else {
+                    mergesDeferred++;
+                }
+            }
             Matrix4f pose = shadow ? sec.shadowPose : sec.mainPose;
             for (int i = 0; i < sec.types.length; i++) {
                 if (sec.buffers[i] != null) byType.computeIfAbsent(sec.types[i], t -> new ArrayList<>()).add(new Draw(sec.buffers[i], pose));
@@ -346,8 +416,11 @@ public final class RenderFreeze {
         final java.util.Set<Frozen> members = new java.util.LinkedHashSet<>();
         RenderType[] types = new RenderType[0];
         VertexBuffer[] buffers = new VertexBuffer[0];
-        /** dirty: merge before the next draw; relit: a member's light changed, merge at most every RELIGHT_NS. */
-        boolean dirty, relit;
+        /**
+         * dirty: merge before the next draw; relit: a member's light changed, merge at most every RELIGHT_NS; urgent:
+         * merge this frame whatever the budget (something drawn from the buffer was removed).
+         */
+        boolean dirty, relit, urgent;
         long mergedAt, mainFrame, shadowFrame;
         final Matrix4f mainPose = new Matrix4f(), shadowPose = new Matrix4f();
 
@@ -407,7 +480,11 @@ public final class RenderFreeze {
                 bytes[i].close();
             }
             VertexBuffer.unbind();
-            dirty = relit = false;
+            dirty = relit = urgent = false;
+            for (Frozen f : members) {
+                f.merged = true;
+                f.covered = false;
+            }
             mergedAt = now;
             merges++;
         }
@@ -428,8 +505,11 @@ public final class RenderFreeze {
         final BlockPos pos;
         /** The merged section it is drawn from (uploaded mode, recordings with vertices only). */
         Section section;
-        final BlockState state;
-        final int band, consumers;
+        BlockState state;
+        int band;
+        final int consumers;
+        /** merged: its section's buffer holds this copy; covered: it holds the copy this one replaced, shown meanwhile. */
+        boolean merged, covered;
         int light;
         long relitAt;
         /** Which of 8 frames does the full check (spread so not every object checks in the same frame). */
@@ -451,6 +531,36 @@ public final class RenderFreeze {
             this.ops = ops;
             this.types = types;
             this.consumers = consumers;
+        }
+
+        /** True if [other] draws exactly what this does: the same vertices, of the same render types. */
+        boolean sameAs(Frozen other) {
+            if (types.length != other.types.length || ops.length != other.ops.length) return false;
+            for (int i = 0; i < types.length; i++) if (types[i] != other.types[i]) return false;
+            // Positions and normals are taken back from the camera's frame, so they differ by rounding between two
+            // recordings of the same thing: compared within SAME_TOLERANCE, everything else exactly.
+            int[] a = ops, b = other.ops;
+            for (int i = 0; i < a.length; ) {
+                if (a[i] != b[i]) return false;
+                int len = switch (a[i]) {
+                    case GET -> 2;
+                    case COLOR -> 3;
+                    case UV, UV1, UV2 -> 4;
+                    case VERTEX, NORMAL -> 5;
+                    case BULK -> 13;
+                    default -> throw new IllegalStateException("bad op " + a[i]);
+                };
+                for (int j = i + 1; j < i + len; j++) {
+                    boolean fuzzy = switch (a[i]) {
+                        case VERTEX, NORMAL -> j >= i + 2;
+                        case BULK -> j >= i + 2 && j <= i + 4 || j >= i + 10;
+                        default -> false;
+                    };
+                    if (fuzzy ? Math.abs(f(a[j]) - f(b[j])) > SAME_TOLERANCE : a[j] != b[j]) return false;
+                }
+                i += len;
+            }
+            return true;
         }
 
         /** Replaces the light the recording was made with by [newLight] where a vertex used it; its section merges again. */

@@ -40,8 +40,10 @@ import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import renderfilter.AutoTest;
 import renderfilter.FlywheelHook;
 import renderfilter.FrameStats;
 import renderfilter.RenderFilter;
@@ -589,6 +591,51 @@ final class Mixed {
         RenderFilter.clearZones();
         RenderFilter.setTypes(RenderFilter.DEFAULT_TYPES, List.of());
         RenderFilter.setEnabled(true);
+    }
+
+    /**
+     * Frame times while flying over the scene ({@link AutoTest#flyNow}: an orbit looking at it, and out 160 blocks and
+     * back), nothing listed against every block entity frozen and against everything hidden. Freezing must not make
+     * flying slower than drawing everything as usual: the owner saw it do so in their world (2026-12-19).
+     */
+    static void fly() {
+        Game.server(level -> {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayers().get(0);
+            // Spectators fly through blocks, so the server never pushes the camera back.
+            player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+        });
+        teleport();
+        Game.ticks(100);
+        Vec3 center = new Vec3(X0 + COPIES * SPACING / 2.0, Y, Z0 + STATIONS.size() * ROW / 2.0);
+        AutoTest.FlyOptions o = new AutoTest.FlyOptions(30, 12, 11, 160, 22, Integer.getInteger("rfbench.mixedBlocks", 4), 4);
+        AutoTest.FlyResult result;
+        try {
+            result = AutoTest.flyNow(o, center, 0, "bench, mixed scene");
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        Bench.info(result.summary() + " Report: " + result.file());
+        for (AutoTest.FlyComparison c : result.comparisons()) {
+            Bench.info(String.format(Locale.ROOT, "  fly %-44s %-36s off %.3f ms, on %.3f ms (%+.3f), noise %.3f, p99 %.2f -> %.2f",
+                c.path(), c.what(), c.offMs(), c.onMs(), c.onMs() - c.offMs(), c.noiseMs(), c.offP99(), c.onP99()));
+            for (AutoTest.FlyLap lap : c.laps()) if (lap.on() && c.what().startsWith("frozen")) Bench.info("    lap: " + lap.freezing());
+            if (c.what().startsWith("frozen")) {
+                double change = c.onMs() - c.offMs();
+                String path = c.path().split(",")[0];
+                Bench.check(String.format(Locale.ROOT, "fly: freezing every block entity doesn't slow flying (%s: %+.3f ms/frame, noise %.3f)",
+                    path, change, c.noiseMs()), change <= c.noiseMs() + 0.05);
+                Bench.check(String.format(Locale.ROOT, "fly: freezing doesn't add stutter (%s: p99 %.2f -> %.2f ms)", path, c.offP99(), c.onP99()),
+                    c.onP99() <= c.offP99() * 1.1);
+                if (path.startsWith("orbit")) {
+                    // Circling the same objects, the copies are made by the second lap: nothing new to merge, beside
+                    // server data that changes nothing drawn (383 sections a lap here before 2026-12-19's fix).
+                    long merges = c.laps().stream().filter(AutoTest.FlyLap::on).reduce((a, b) -> b).orElseThrow().merges();
+                    Bench.check("fly: orbiting again merges only what changed (" + merges + " sections in the last lap)", merges <= 40);
+                }
+            }
+        }
+        Game.server(level -> level.getServer().getPlayerList().getPlayers().get(0).setGameMode(net.minecraft.world.level.GameType.CREATIVE));
+        teleport();
     }
 
     record Result(double offMs, double onMs) {

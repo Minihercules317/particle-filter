@@ -95,6 +95,13 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    a fast path, and Freeze/Hide per rule in the saved rules and menu (owner's option A) done 2026-12-19. Open: idle
    cables that record nothing still run their renderer each frame (private findings); the owner hasn't tried Freeze
    in the menu yet (bench screenshots `8b`-`8e` in `run/render-1.21.1-neoforge-bench/screenshots/`).
+   Flying with freezing: the owner saw it lower FPS (2026-12-19; stutter, worst without shaders). Reproduced in the
+   world copy with the new flight test (`/renderfilter test fly`, the bench's `-Ponly=fly`, the driver's `fly =`)
+   and fixed the same day: distance bands re-record only when coming nearer, an unchanged re-recording keeps the old
+   copy, and recording and merging get 1 ms a frame each. Now faster and smoother than nothing frozen while flying,
+   with and without shaders (numbers in the private findings). The owner hasn't flown with the fix yet. Open: water
+   wheels (and other Flywheel-drawn types) don't freeze without shaders, since Flywheel draws them without their
+   renderer: freeze Flywheel's visuals, or say so in the menu.
 0b. Done 2026-12-19 (not yet in a changelog: say it in the next release's notes): `/filter` instead of `/particles` opens the menu (owner, 2026-12-19: "before we freeze particle core, fold in
    switching the command that opens the gui to /filter"): the core registers it, since the menu is the core's and
    Render Filter alone needs it too. With the core texts' rewording (3 below), before 4.5. `/particles` no longer opens

@@ -42,12 +42,51 @@ public final class AutoTest {
             return Math.max(spread(offBlocks), spread(onBlocks)) / 2;
         }
 
-        private static double spread(List<Double> xs) {
+        static double spread(List<Double> xs) {
             return xs.stream().mapToDouble(d -> d).max().orElse(0) - xs.stream().mapToDouble(d -> d).min().orElse(0);
         }
     }
 
     public record Result(Path file, String summary, RenderProfiler.Report profile, List<Comparison> comparisons) {}
+
+    /**
+     * A flight test ({@link #fly}): an orbit of [radius] blocks [height] above the start at [speed] blocks/s, and a
+     * line [lineLength] blocks out and back at [lineSpeed]; [blocks] laps per comparison (alternating off, on, on,
+     * off), each after [settleSeconds] of flying with the new rules.
+     */
+    public record FlyOptions(double radius, double height, double speed, double lineLength, double lineSpeed, int blocks, int settleSeconds) {
+        public static final FlyOptions DEFAULT = new FlyOptions(32, 12, 11, 160, 22, 4, 4);
+    }
+
+    /** One measured lap: with the rules on or off, its frame times, and what freezing did during it (and how many sections it merged). */
+    public record FlyLap(boolean on, FrameStats.Result frames, String freezing, long merges) {}
+
+    /** Laps of one path with nothing listed against [what] (frozen or hidden). */
+    public record FlyComparison(String path, String what, List<FlyLap> laps) {
+        public double offMs() {
+            return mean(laps.stream().filter(l -> !l.on()).map(l -> l.frames().meanMs()).toList());
+        }
+
+        public double onMs() {
+            return mean(laps.stream().filter(FlyLap::on).map(l -> l.frames().meanMs()).toList());
+        }
+
+        public double offP99() {
+            return mean(laps.stream().filter(l -> !l.on()).map(l -> l.frames().p99Ms()).toList());
+        }
+
+        public double onP99() {
+            return mean(laps.stream().filter(FlyLap::on).map(l -> l.frames().p99Ms()).toList());
+        }
+
+        /** Half the largest spread between laps of the same condition. */
+        public double noiseMs() {
+            return Math.max(Comparison.spread(laps.stream().filter(l -> !l.on()).map(l -> l.frames().meanMs()).toList()),
+                Comparison.spread(laps.stream().filter(FlyLap::on).map(l -> l.frames().meanMs()).toList())) / 2;
+        }
+    }
+
+    public record FlyResult(Path file, String summary, List<FlyComparison> comparisons) {}
 
     private static volatile boolean running;
 
@@ -78,6 +117,166 @@ public final class AutoTest {
         thread.setDaemon(true);
         thread.start();
         return true;
+    }
+
+    /**
+     * {@code /renderfilter test fly}: flies the camera ({@link Flight}) around [center] and out towards [yaw] and back,
+     * and compares frame times with nothing listed against every block entity frozen, and against everything hidden,
+     * in a zone around the whole flight. Writes {@code renderfilter/fly-<time>.txt}; [done] gets the result, or null.
+     */
+    public static boolean fly(FlyOptions options, Vec3 center, float yaw, String label, Consumer<FlyResult> done) {
+        if (running) return false;
+        running = true;
+        Thread thread = new Thread(() -> {
+            FlyResult result = null;
+            try {
+                result = flyNow(options, center, yaw, label);
+                tell("Render Filter flight test done. " + result.summary() + " Report: " + result.file().getFileName());
+            } catch (Stopped e) {
+                tell("Render Filter flight test stopped: " + e.getMessage());
+            } catch (Throwable t) {
+                RenderFilter.LOGGER.error("The flight test broke", t);
+                tell("Render Filter flight test broke: " + t);
+            } finally {
+                running = false;
+                if (done != null) done.accept(result);
+            }
+        }, "Render Filter flight test");
+        thread.setDaemon(true);
+        thread.start();
+        return true;
+    }
+
+    /** The same on the calling thread (not the game's), for the bench. */
+    public static FlyResult flyNow(FlyOptions o, Vec3 center, float yaw, String label) throws Exception {
+        Minecraft mc = Minecraft.getInstance();
+        RenderFilter.Snapshot saved = onClient(RenderFilter::snapshot);
+        int savedLimit = onClient(() -> mc.options.framerateLimit().get());
+        boolean savedVsync = onClient(() -> mc.options.enableVsync().get());
+        String startedAt = LocalDateTime.now().toString();
+        List<Flight.Path> paths = List.of(Flight.orbit(center, o.radius(), o.height(), o.speed()),
+            Flight.outAndBack(center, yaw, o.lineLength(), o.height(), o.lineSpeed()));
+        List<FlyComparison> results = new ArrayList<>();
+        try {
+            onClient(() -> {
+                mc.getWindow().setFramerateLimit(260);
+                mc.getWindow().updateVsync(false);
+                BlockPos at = BlockPos.containing(center);
+                int reach = (int) Math.ceil(Math.max(o.radius(), o.lineLength()) + 64);
+                RenderFilter.clearZonesQuietly();
+                RenderFilter.addZone(at.offset(-reach, -128, -reach), at.offset(reach, 128, reach));
+                RenderFilter.setTypes(List.of(), List.of());
+                RenderFilter.setEnabled(true);
+                return null;
+            });
+            for (Flight.Path path : paths) {
+                onClient(() -> {
+                    Flight.start(path);
+                    return null;
+                });
+                flySleep(o.settleSeconds() * 1000L);
+                results.add(flyCompare(path, "frozen: every block entity", List.of(), List.of(), List.of("*"), o));
+                results.add(flyCompare(path, "hidden: everything with a renderer", List.of("*"), List.of("*"), List.of(), o));
+            }
+        } finally {
+            onClient(() -> {
+                Flight.stop();
+                RenderFilter.restore(saved);
+                mc.getWindow().setFramerateLimit(savedLimit);
+                mc.getWindow().updateVsync(savedVsync);
+                return null;
+            });
+        }
+        return flyReport(o, label, startedAt, center, paths, results);
+    }
+
+    private static FlyComparison flyCompare(Flight.Path path, String what, List<String> blocks, List<String> entities, List<String> frozen,
+                                            FlyOptions o) {
+        List<FlyLap> laps = new ArrayList<>();
+        for (int i = 0; i < o.blocks(); i++) {
+            boolean on = i % 4 == 1 || i % 4 == 2;
+            onClient(() -> {
+                RenderFilter.setTypes(on ? blocks : List.of(), on ? entities : List.of(), on ? frozen : List.of());
+                return null;
+            });
+            flySleep(o.settleSeconds() * 1000L);
+            long[] before = freezeCounters();
+            onClient(() -> {
+                FrameStats.start((int) (path.seconds() * 8000)); // room for 8000 FPS
+                return null;
+            });
+            flySleep((long) (path.seconds() * 1000));
+            FrameStats.Result r = onClient(FrameStats::stop);
+            long[] after = freezeCounters();
+            String freezing = String.format(Locale.ROOT, "recorded %d (new %d, distance %d, state %d, data %d; %d came out the same), relit %d, "
+                    + "sections merged %d, left to the renderer %d; put off: recordings %d, merges %d",
+                after[0] - before[0], after[1] - before[1], after[2] - before[2], after[3] - before[3], after[4] - before[4], after[8] - before[8],
+                after[5] - before[5], after[6] - before[6], after[7] - before[7], after[9] - before[9], after[10] - before[10]);
+            laps.add(new FlyLap(on, r, freezing, after[6] - before[6]));
+            RenderFilter.LOGGER.info("Flight test, {}, {} {}: {}; {}", path.describe(), what, on ? "on" : "off", r.line(), freezing);
+        }
+        onClient(() -> {
+            RenderFilter.setTypes(List.of(), List.of());
+            return null;
+        });
+        return new FlyComparison(path.describe(), what, laps);
+    }
+
+    private static long[] freezeCounters() {
+        return onClient(() -> new long[]{RenderFreeze.records, RenderFreeze.recNew, RenderFreeze.recBand, RenderFreeze.recState,
+            RenderFreeze.recData, RenderFreeze.recLight, RenderFreeze.merges, RenderFreeze.passed, RenderFreeze.recSame, RenderFreeze.recDeferred,
+            RenderFreeze.mergesDeferred});
+    }
+
+    private static FlyResult flyReport(FlyOptions o, String label, String startedAt, Vec3 center, List<Flight.Path> paths,
+                                       List<FlyComparison> results) throws Exception {
+        List<String> summary = new ArrayList<>();
+        for (Flight.Path path : paths) {
+            List<FlyComparison> of = results.stream().filter(c -> c.path().equals(path.describe())).toList();
+            summary.add(String.format(Locale.ROOT, "%s: nothing %.2f ms, frozen %.2f ms, hidden %.2f ms per frame",
+                path.describe().split(",")[0], of.get(0).offMs(), of.get(0).onMs(), of.get(1).onMs()));
+        }
+        String line = "Flying: " + String.join("; ", summary) + ".";
+        List<String> lines = new ArrayList<>();
+        lines.add("Render Filter flight test" + (label.isEmpty() ? "" : " (" + label + ")") + ", started " + startedAt);
+        lines.add("");
+        lines.add(line);
+        lines.add("");
+        lines.add("Mean frame time while flying (ms; lower is better; \"change\" = on minus off, negative = faster):");
+        lines.add(String.format(Locale.ROOT, "  %-44s %-36s %8s %8s %8s %8s %8s %8s", "path", "on", "off ms", "on ms", "change", "noise +-", "off p99", "on p99"));
+        for (FlyComparison c : results) {
+            lines.add(String.format(Locale.ROOT, "  %-44s %-36s %8.2f %8.2f %+8.2f %8.2f %8.2f %8.2f", c.path(), c.what(), c.offMs(), c.onMs(),
+                c.onMs() - c.offMs(), c.noiseMs(), c.offP99(), c.onP99()));
+        }
+        lines.add("");
+        lines.add("Each lap:");
+        for (FlyComparison c : results) {
+            for (FlyLap lap : c.laps()) {
+                lines.add("  " + c.path() + " | " + c.what() + " " + (lap.on() ? "on" : "off") + ": " + lap.frames().line()
+                    + (lap.on() && c.what().startsWith("frozen") ? "; " + lap.freezing() : ""));
+            }
+        }
+        lines.add("");
+        lines.add(String.format(Locale.ROOT, "Center %.1f %.1f %.1f; %d laps per comparison, %d s of flying after each switch before a lap is measured.",
+            center.x, center.y, center.z, o.blocks(), o.settleSeconds()));
+        Path dir = Minecraft.getInstance().gameDirectory.toPath().resolve("renderfilter");
+        Files.createDirectories(dir);
+        Path file = dir.resolve("fly-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt");
+        Files.write(file, lines);
+        return new FlyResult(file, line, results);
+    }
+
+    /** Waits while flying, stopping if the player left the world. */
+    private static void flySleep(long millis) {
+        long until = System.currentTimeMillis() + millis;
+        while (System.currentTimeMillis() < until) {
+            try {
+                Thread.sleep(Math.min(250, Math.max(1, until - System.currentTimeMillis())));
+            } catch (InterruptedException e) {
+                throw new Stopped("interrupted");
+            }
+            if (onClient(() -> Minecraft.getInstance().level == null)) throw new Stopped("left the world");
+        }
     }
 
     private static final class Stopped extends RuntimeException {

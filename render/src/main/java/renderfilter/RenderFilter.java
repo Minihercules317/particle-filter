@@ -92,6 +92,7 @@ public final class RenderFilter {
         ModuleRegistries.TICK.add(RenderFilter::tick);
         ModuleRegistries.COMMANDS.add(RenderFilter::register);
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> {
+            Flight.onFrame();
             FrameStats.onFrame();
             RenderProfiler.onFrame();
             RenderFreeze.onFrame();
@@ -267,6 +268,15 @@ public final class RenderFilter {
         return FlywheelHook.refresh(rules);
     }
 
+    /** What freezing did so far: recordings and why, merges, draws. */
+    private static String freezeStatus() {
+        return "freezing: " + RenderFreeze.size() + " recorded, " + RenderFreeze.ints() * 4 / 1024 + " KiB; recorded " + RenderFreeze.records
+            + " times (new " + RenderFreeze.recNew + ", state " + RenderFreeze.recState + ", distance " + RenderFreeze.recBand + ", data "
+            + RenderFreeze.recData + "; " + RenderFreeze.recSame + " the same), copies relit " + RenderFreeze.recLight + ", sections merged " + RenderFreeze.merges
+            + ", put off: recordings " + RenderFreeze.recDeferred + ", merges " + RenderFreeze.mergesDeferred
+            + ", left to the renderer " + RenderFreeze.passed;
+    }
+
     public static String status() {
         String which = testing
             ? "test rules " + (enabled ? "on" : "off") + "; block entity types " + BLOCK_TYPES + " (" + rules.blockTypes().size()
@@ -279,7 +289,8 @@ public final class RenderFilter {
                 + " times, copies relit " + RenderFreeze.recLight + "; sections merged " + RenderFreeze.merges + ", section draws "
                 + RenderFreeze.sectionDraws + "); zones " + ZONES.size()
             : "saved rules; " + rules.blockTypes().size() + " block entity types and " + rules.entityTypes().size()
-                + " entity types hidden somewhere; " + rules.blocks().zones().size() + " + " + rules.entities().zones().size() + " zones with rules";
+                + " entity types hidden somewhere, " + rules.frozen().anywhere().size() + " block entity types frozen somewhere; "
+                + rules.blocks().zones().size() + " + " + rules.entities().zones().size() + " zones with rules; " + freezeStatus();
         return "Render Filter: " + which + "; empty Flywheel visuals " + FlywheelHook.hiddenVisuals() + " block entities, " + FlywheelHook.hiddenEntityVisuals()
             + " entities; renderer draws skipped " + rendererSkips + " block entities, " + entitySkips + " entities";
     }
@@ -363,7 +374,14 @@ public final class RenderFilter {
                     c.getSource().sendSystemMessage(Component.literal("A Render Filter test is already running"));
                 }
                 return 1;
-            }))
+            }).then(Commands.literal("fly").executes(c -> {
+                // Around where the player stands, out towards where they look; needs creative flight.
+                var player = net.minecraft.client.Minecraft.getInstance().player;
+                if (player == null || !AutoTest.fly(AutoTest.FlyOptions.DEFAULT, player.position(), player.getYRot(), "", null)) {
+                    c.getSource().sendSystemMessage(Component.literal("A Render Filter test is already running"));
+                }
+                return 1;
+            })))
             .then(Commands.literal("bench").then(Commands.argument("seconds", IntegerArgumentType.integer(1, 300))
                 .executes(c -> {
                     int seconds = IntegerArgumentType.getInteger(c, "seconds");
