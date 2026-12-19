@@ -709,8 +709,9 @@ public final class PfConfig {
         return null;
     }
 
-    /** Hiding adds [entry] (or switches it back on); showing deletes it. */
+    /** Hiding adds [entry] (or switches it back on); showing deletes it. A zone-only entry is never added. */
     public static void setHiddenEverywhere(FilterKind kind, String entry, boolean hidden) {
+        if (hidden && EntryPattern.isZoneOnly(kind, entry)) return;
         if (hidden) hide(kind, data.on(kind), data.off(kind), entry);
         else remove(data.on(kind), data.off(kind), entry);
     }
@@ -722,8 +723,9 @@ public final class PfConfig {
         changed();
     }
 
-    /** Switches an Everywhere entry on or off, keeping it listed. */
+    /** Switches an Everywhere entry on or off, keeping it listed. A zone-only entry is never added. */
     public static void setEverywhereOn(FilterKind kind, String entry, boolean on) {
+        if (EntryPattern.isZoneOnly(kind, entry)) return;
         setOn(data.on(kind), data.off(kind), entry, on);
     }
 

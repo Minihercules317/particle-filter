@@ -193,6 +193,33 @@ class EntryPatternTest {
         assertEquals("minecraft:chest", EntryPattern.parse(PLAIN, "chest").toString());
     }
 
+    // ---- a kind taking "*" in zones ----
+
+    /** Like Render Filter's block entity kind: "*" hides every block entity, but only in zones. */
+    private static final FilterKind ANY_IN_ZONES = new FilterKind("any_in_zones", false, false, true);
+
+    @Test
+    void kindTakingAnyInZonesReadsABareStar() {
+        EntryPattern any = EntryPattern.parse(ANY_IN_ZONES, "*");
+
+        assertEquals("*", any.toString());
+        assertTrue(any.isZoneOnly());
+        assertFalse(any.isExact());
+        assertTrue(any.matches("create:water_wheel", EntryPattern.TagCheck.NONE));
+        assertTrue(EntryPattern.covers(ANY_IN_ZONES, "*", "create:*", EntryPattern.TagCheck.NONE));
+        assertTrue(EntryPattern.covers(ANY_IN_ZONES, "*", "minecraft:chest", EntryPattern.TagCheck.NONE));
+        assertFalse(EntryPattern.covers(ANY_IN_ZONES, "create:*", "*", EntryPattern.TagCheck.NONE));
+        assertFalse(EntryPattern.parse(ANY_IN_ZONES, "create:*").isZoneOnly());
+        assertNull(EntryPattern.parse(ANY_IN_ZONES, "*@create:*"), "still no source part");
+    }
+
+    @Test
+    void onlyAKindTakingItInZonesReadsABareStar() {
+        assertNull(EntryPattern.parse(PLAIN, "*"));
+        assertNull(EntryPattern.parse(TestKinds.PARTICLE, "*"));
+        assertFalse(EntryPattern.parse(TestKinds.PARTICLE, "*@geore:*").isZoneOnly(), "with a source, \"*\" works everywhere");
+    }
+
     @Test
     void kindWithoutClassNamesReadsDottedNamesAsIds() {
         assertEquals("minecraft:a.b", EntryPattern.parse(PLAIN, "a.b").toString());

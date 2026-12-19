@@ -594,4 +594,17 @@ class PfConfigFileTest {
         assertTrue(Files.exists(core));
         assertFalse(Files.exists(old));
     }
+
+    @Test
+    void zoneOnlyEntryCantBeHiddenEverywhere() {
+        PfConfig.load(dir.resolve("filtercore.json"));
+        FilterKind anyInZones = new FilterKind("any_in_zones", false, false, true);
+        PfConfig.setHiddenEverywhere(anyInZones, "*", true);
+        PfConfig.setEverywhereOn(anyInZones, "*", false);
+
+        assertTrue(PfConfig.hiddenEverywhere(anyInZones).isEmpty());
+        assertTrue(PfConfig.disabledEverywhere(anyInZones).isEmpty());
+        PfConfig.setHiddenEverywhere(anyInZones, "create:*", true);
+        assertEquals(List.of("create:*"), PfConfig.hiddenEverywhere(anyInZones));
+    }
 }

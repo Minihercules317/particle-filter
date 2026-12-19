@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
  * something (for particles, the block one was made from).
  *
  * The id part is an id ("minecraft:smoke"), a class name if the kind takes them, "mod:*" for every id of a mod, or "*"
- * for any id (only with a source part). The source part, when present and the kind takes one, limits the entry to
+ * for any id: with a source part, or alone for a kind taking it in zones ({@link FilterKind#anyInZones}; then it is
+ * zone-only, {@link #isZoneOnly}). The source part, when present and the kind takes one, limits the entry to
  * things from that source: an id ("minecraft:stone"), "mod:*" for every source of a mod, or "#tag" for the sources in a
  * tag. Without a source part, an entry matches the id from any source or none.
  *
@@ -65,7 +66,7 @@ public record EntryPattern(String id, String source) {
         if (at >= 0) {
             source = sourcePart(s.substring(at + 1));
             if (source == null) return null;
-        } else if (id.equals(ANY)) {
+        } else if (id.equals(ANY) && !kind.anyInZones()) {
             return null; // would hide everything of the kind
         }
         return new EntryPattern(id, source);
@@ -112,6 +113,17 @@ public record EntryPattern(String id, String source) {
     /** True if this is a plain key: no wildcard, no tag. Such entries are looked up directly. */
     public boolean isExact() {
         return !id.equals(ANY) && !id.endsWith(WILDCARD) && (source == null || !source.endsWith(WILDCARD) && source.charAt(0) != TAG);
+    }
+
+    /** True for a bare "*": everything of the kind, which only a zone may hide. */
+    public boolean isZoneOnly() {
+        return id.equals(ANY) && source == null;
+    }
+
+    /** True if [entry] reads as a zone-only entry of [kind] ({@link #isZoneOnly}). */
+    public static boolean isZoneOnly(FilterKind kind, String entry) {
+        EntryPattern pattern = parse(kind, entry);
+        return pattern != null && pattern.isZoneOnly();
     }
 
     /** True if this matches everything from a source it matches, whatever the id. */

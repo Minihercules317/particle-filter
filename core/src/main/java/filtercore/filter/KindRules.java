@@ -33,12 +33,15 @@ public final class KindRules {
     record Rules(Set<String> exact, List<EntryPattern> patterns) {
         static final Rules EMPTY = new Rules(Set.of(), List.of());
 
-        static Rules of(FilterKind kind, Collection<String> entries) {
+        /** [entries] compiled; zone-only ones ({@link EntryPattern#isZoneOnly}) are left out unless [inZone]. */
+        static Rules of(FilterKind kind, Collection<String> entries, boolean inZone) {
             Set<String> exact = new HashSet<>();
             List<EntryPattern> patterns = new ArrayList<>();
             for (String entry : entries) {
                 EntryPattern pattern = EntryPattern.parse(kind, entry);
-                if (pattern == null) {
+                if (pattern != null && pattern.isZoneOnly() && !inZone) {
+                    LOGGER.warn("\"{}\" hides every {} and only works in a zone; ignoring it under everywhere", entry, kind.id());
+                } else if (pattern == null) {
                     // Kept as it is, as before patterns existed: it matches a key with exactly that name, if any.
                     LOGGER.warn("Not a valid {} entry, matching it as written: {}", kind.id(), entry);
                     exact.add(entry);
@@ -204,10 +207,10 @@ public final class KindRules {
                 List<String> entries = zone.on(kind);
                 if (entries.isEmpty()) continue;
                 zones.add(new ZoneBox(zone.minX(), zone.minY(), zone.minZ(),
-                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, Rules.of(kind, entries)));
+                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, Rules.of(kind, entries, true)));
             }
         }
-        return new Snapshot(mode.global ? Rules.of(kind, everywhere) : Rules.EMPTY, List.copyOf(zones), tags);
+        return new Snapshot(mode.global ? Rules.of(kind, everywhere, false) : Rules.EMPTY, List.copyOf(zones), tags);
     }
 
     public FilterKind kind() {

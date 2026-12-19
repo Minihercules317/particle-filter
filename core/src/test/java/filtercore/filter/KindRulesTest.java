@@ -80,6 +80,31 @@ class KindRulesTest {
         assertTrue(plain.hasRules());
     }
 
+    /** Like Render Filter's block entity kind: "*" hides every block entity, but only in zones. */
+    private static final FilterKind ANY_IN_ZONES = new FilterKind("any_in_zones", false, false, true);
+
+    @Test
+    void bareStarHidesEverythingOfItsKindInAZone() {
+        Zone zone = new Zone();
+        zone.setBox(0, 0, 0, 4, 4, 4);
+        zone.set(ANY_IN_ZONES, List.of("*"), List.of());
+
+        KindRules.Snapshot rules = KindRules.compile(ANY_IN_ZONES, FilterMode.ALL, List.of(), List.of(zone), EntryPattern.TagCheck.NONE);
+
+        assertTrue(rules.hides("create:water_wheel", 1, 1, 1));
+        assertTrue(rules.hides("minecraft:chest", 3, 3, 3));
+        assertFalse(rules.hides("minecraft:chest", 5, 1, 1), "outside the zone");
+    }
+
+    @Test
+    void bareStarIsIgnoredEverywhere() {
+        // Only a hand-edited file can put it there; it would hide every block entity in every world.
+        KindRules.Snapshot rules = KindRules.compile(ANY_IN_ZONES, FilterMode.ALL, List.of("*", "create:*"), List.of(), EntryPattern.TagCheck.NONE);
+
+        assertFalse(rules.hides("minecraft:chest", 0, 0, 0));
+        assertTrue(rules.hides("create:water_wheel", 0, 0, 0), "the other entries still apply");
+    }
+
     @Test
     void everyKindFollowsTheConfigAndHoldToShowAll() throws IOException {
         cleanUp.add(PfConfig.onRulesChanged(KindRules::rebuildAll));
