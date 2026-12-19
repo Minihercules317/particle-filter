@@ -192,6 +192,10 @@ Next in step 4:
   shaders, 110 of 110 with (`-Pshaders=true -Pside=3`); the world-copy test ran with the module's three jars (the
   driver jar reused: `AutoTest`'s API is unchanged). No regression against the proof of concept: same top types, same
   savings pattern. Frame-time numbers stay in the private repo with the other findings.
+- Freeze but keep visible (owner, 2026-12-19): besides hiding, a type can be frozen, drawn once and the copy reused,
+  so chests and whole machines stay visible without their animations. Stopping the animation alone saves almost
+  nothing (private repo's findings: the cost is redrawing every frame). A prototype answers whether Iris draws the
+  saved copies. Place in the order: to decide with the owner.
 - 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there.
 
 **5. Release tooling, then release Particle Filter on the core** (Render Filter's own release is a later decision):
