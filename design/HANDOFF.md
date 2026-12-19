@@ -119,7 +119,11 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    2026-12-19, in `scripts/mods.sh`; dry runs pass; was still a preview then, so check it is approved before the first
    Particle Filter upload, which names it as a dependency); the owner OK'd the two changelog drafts (2026-12-19)
    and the project text (`~/Work/notes/filtercore-curseforge.md`); bump Particle Filter to 1.4.0 (done 2026-12-19, `717de65`: build, 249 + 38 unit tests per version, runClientTest 31 of 31 on both, bench check passed; jars in ATM10SKY for the owner to play); merge into main and
-   push (owner's OK: public repo); then the `release` skill, Filter Core first.
+   push (owner's OK: public repo); then the `release` skill, Filter Core first. Owner chose
+   (2026-12-19) to release Filter Core by pushing `feature/filter-core` and the `filtercore-v1.0.0` tag without merging
+   into main (CI makes its GitHub release and CurseForge upload, which starts CurseForge's review of the new project;
+   main, website and README stay on 1.3.0), once they have played the 1.4.0 jars in ATM10SKY. Particle Filter 1.4.0
+   (merge into main, push, `particlefilter-v1.4.0`) only after Filter Core is approved on CurseForge.
 
 ## Gotchas
 - Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
