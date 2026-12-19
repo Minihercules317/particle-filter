@@ -1,7 +1,5 @@
 package filtercore.api;
 
-import filtercore.scan.ResultTree;
-import filtercore.scan.ScanResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
@@ -10,7 +8,7 @@ import java.util.List;
 /**
  * One kind's part of the Scan page ({@link ModuleRegistries#SCANNERS}): what it records while a scan runs, and how its
  * results read. The core runs the scan (its length, radius and target), groups each kind's results into folders
- * ({@link ResultTree}) and gives them Everywhere and Here switches.
+ * (by mod, then key) and gives them Everywhere and Here switches.
  *
  * Texts: the page's own texts (status line, empty states, column labels, the Here line, Zone options) are the
  * scanner's {@link #key}s while it is the only one added, so a module alone reads as before; with several, the core's
@@ -46,8 +44,11 @@ public interface Scanner {
     /** The color of a result's dot. */
     int color(String key);
 
-    /** What a row shows beside its name: "×12", "0.42 ms". */
-    String measure(ResultTree.Node node);
+    /**
+     * What a row shows beside its name, "×12" or "0.42 ms", from what its results add up to: [count] seen and their
+     * [weight] ({@link ScanResult#weight}).
+     */
+    String measure(int count, double weight);
 
     /** The tooltip of a result's row: what it is, how often it was seen, where, and what hid it. */
     Component tooltip(ScanResult result);

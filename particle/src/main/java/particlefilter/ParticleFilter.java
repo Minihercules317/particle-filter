@@ -2,11 +2,9 @@ package particlefilter;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.CommandDispatcher;
-import filtercore.FilterCore;
+import filtercore.api.Core;
 import filtercore.api.ModuleRegistries;
-import filtercore.config.PfConfig;
-import filtercore.filter.KindRules;
-import filtercore.world.GameWorld;
+import filtercore.api.Rules;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -53,7 +51,7 @@ public final class ParticleFilter {
     public static void init() {
         // The particle kind's rules exist from here on, compiled with every other kind's; made here rather than on
         // first use, which can be on a thread where mods spawn particles.
-        KindRules.of(ParticlePattern.KIND);
+        Rules.of(ParticlePattern.KIND);
         SpawnObservers.add(ParticleScanner.INSTANCE.observer());
         ModuleRegistries.KINDS.add(ParticleKindMenu.INSTANCE);
         ModuleRegistries.SCANNERS.add(ParticleScanner.INSTANCE);
@@ -70,7 +68,7 @@ public final class ParticleFilter {
     }
 
     private static KeyMapping key(String name) {
-        return new KeyMapping("key.particlefilter." + name, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, FilterCore.KEY_CATEGORY);
+        return new KeyMapping("key.particlefilter." + name, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, Core.KEY_CATEGORY);
     }
 
     /**
@@ -86,7 +84,7 @@ public final class ParticleFilter {
     private static int pointToFilter(String rest) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return 0;
-        String command = "/" + FilterCore.COMMAND + rest;
+        String command = "/" + Core.COMMAND + rest;
         Component link = Component.literal(command).withStyle(style -> style.withColor(ChatFormatting.AQUA).withUnderlined(true)
             .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command)));
         player.displayClientMessage(Component.translatable("particlefilter.command.moved", link, "/" + OLD_COMMAND + rest), false);
@@ -95,14 +93,14 @@ public final class ParticleFilter {
 
     private static void handleKeys() {
         Minecraft mc = Minecraft.getInstance();
-        while (SCAN.consumeClick()) mc.setScreen(FilterCore.scanAndOpen());
+        while (SCAN.consumeClick()) mc.setScreen(Core.scanAndOpen());
         while (TOGGLE_BLOCK.consumeClick()) toggleTargetedBlock(mc);
     }
 
     private static void toggleTargetedBlock(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) return;
-        Optional<BlockPos> target = GameWorld.targetedBlock();
+        Optional<BlockPos> target = Core.targetedBlock();
         if (target.isEmpty()) {
             player.displayClientMessage(Component.translatable("particlefilter.block.no_block").withStyle(ChatFormatting.GRAY), true);
             return;
@@ -111,17 +109,17 @@ public final class ParticleFilter {
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         Component name = state.getBlock().getName();
         String entry = ParticlePattern.blockEntry(id);
-        if (!PfConfig.isHiddenEverywhere(ParticlePattern.KIND, entry) && PfConfig.everywhereRuleCovering(ParticlePattern.KIND, entry, FilterRules.tags()) != null) {
+        if (!Core.isHiddenEverywhere(ParticlePattern.KIND, entry) && Core.everywhereRuleCovering(ParticlePattern.KIND, entry) != null) {
             // Hidden by a wildcard or tag entry (even while Active rules pauses it); toggling the exact id would do nothing.
             player.displayClientMessage(Component.translatable("particlefilter.block.by_rule", name).withStyle(ChatFormatting.YELLOW), true);
             return;
         }
-        boolean hide = !PfConfig.isHiddenEverywhere(ParticlePattern.KIND, entry);
-        PfConfig.setHiddenEverywhere(ParticlePattern.KIND, entry, hide);
+        boolean hide = !Core.isHiddenEverywhere(ParticlePattern.KIND, entry);
+        Core.setHiddenEverywhere(ParticlePattern.KIND, entry, hide);
         Component message = Component.translatable(hide ? "particlefilter.block.hidden" : "particlefilter.block.shown", name);
-        if (hide && !PfConfig.mode().global) {
+        if (hide && !Core.everywhereRulesApply()) {
             // Saved, but not applied until Active rules includes it again.
-            message = Component.translatable("particlefilter.block.hidden_paused", name, Component.translatable(PfConfig.mode().key()));
+            message = Component.translatable("particlefilter.block.hidden_paused", name, Component.translatable(Core.activeRulesKey()));
         }
         player.displayClientMessage(message, true);
     }

@@ -1,9 +1,10 @@
 package filtercore.scan;
 
+import filtercore.api.ScanResult;
 import filtercore.api.FilterKind;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
-import filtercore.filter.EntryPattern;
+import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;

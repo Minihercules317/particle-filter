@@ -2,7 +2,7 @@ package particlefilter.filter;
 
 import filtercore.config.FilterMode;
 import filtercore.config.Zone;
-import filtercore.filter.EntryPattern;
+import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +32,7 @@ class FilterRulesTest {
     private static final EntryPattern.TagCheck ORES = (block, tag) -> tag.equals("c:ores") && block.equals("minecraft:iron_ore");
 
     private static KindRules.Snapshot compile(FilterMode mode, List<String> everywhere, Zone... zones) {
-        return FilterRules.compile(mode, everywhere, List.of(zones), ORES);
+        return KindRules.compile(ParticlePattern.KIND, mode, everywhere, List.of(zones), ORES);
     }
 
     // ---- particles everywhere and in zones ----

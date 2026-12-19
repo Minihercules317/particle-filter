@@ -1,53 +1,13 @@
 package particlefilter.filter;
 
-import filtercore.config.FilterMode;
-import filtercore.config.Zone;
-import filtercore.filter.EntryPattern.TagCheck;
-import filtercore.filter.KindRules;
+import filtercore.api.Rules;
 
-import java.util.List;
-
-/**
- * The particle kind's compiled rules ({@link KindRules} for {@link ParticlePattern#KIND}), checked as particles spawn,
- * and the switches every kind shares (Hold to Show All, rebuilding).
- */
+/** The particle kind's compiled rules ({@link Rules} for {@link ParticlePattern#KIND}), checked as particles spawn. */
 public final class FilterRules {
 
-    private static final KindRules PARTICLES = KindRules.of(ParticlePattern.KIND);
+    private static final Rules PARTICLES = Rules.of(ParticlePattern.KIND);
 
     private FilterRules() {}
-
-    public static boolean isShowingAll() {
-        return KindRules.isShowingAll();
-    }
-
-    /** Pauses or resumes every rule; recompiles only when the state changes. */
-    public static void setShowAll(boolean show) {
-        KindRules.setShowAll(show);
-    }
-
-    /** Recompiles every kind's rules ({@link KindRules#rebuildAll}). */
-    public static void rebuild() {
-        KindRules.rebuildAll();
-    }
-
-    /** The particle rules [mode] keeps ({@link KindRules#compile}). */
-    static KindRules.Snapshot compile(FilterMode mode, List<String> everywhere, List<Zone> zonesHere, TagCheck tags) {
-        return KindRules.compile(ParticlePattern.KIND, mode, everywhere, zonesHere, tags);
-    }
-
-    /**
-     * True if the rule [entry] covers the particle [key], as the compiled rules would (tags answered by the game). An
-     * entry that isn't a valid pattern covers the particle with exactly that name, made from any block or none.
-     */
-    public static boolean entryMatches(String entry, String key) {
-        return PARTICLES.entryMatches(entry, key);
-    }
-
-    /** Block tags as the compiled rules see them: from the game once compiled in a world. */
-    public static TagCheck tags() {
-        return KindRules.tags();
-    }
 
     public static boolean hasParticleRules() {
         return PARTICLES.hasRules();

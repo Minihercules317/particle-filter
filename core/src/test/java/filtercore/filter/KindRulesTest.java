@@ -1,5 +1,6 @@
 package filtercore.filter;
 
+import filtercore.api.EntryPattern;
 import filtercore.TestKinds;
 import filtercore.api.FilterKind;
 import filtercore.config.FilterMode;

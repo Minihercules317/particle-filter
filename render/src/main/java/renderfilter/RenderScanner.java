@@ -1,12 +1,11 @@
 package renderfilter;
 
+import filtercore.api.Core;
 import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
 import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
-import filtercore.scan.ResultTree;
-import filtercore.scan.Scan;
-import filtercore.scan.ScanResult;
+import filtercore.api.ScanResult;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
@@ -84,10 +83,10 @@ final class RenderScanner implements Scanner {
 
     /** Renderer time per frame, or the count for types without any (Flywheel-drawn, or all hidden). */
     @Override
-    public String measure(ResultTree.Node node) {
-        if (node.weight >= 0.01) return String.format(Locale.ROOT, "%.2f ms", node.weight);
-        if (node.weight > 0) return "<0.01 ms";
-        return "×" + node.count;
+    public String measure(int count, double weight) {
+        if (weight >= 0.01) return String.format(Locale.ROOT, "%.2f ms", weight);
+        if (weight > 0) return "<0.01 ms";
+        return "×" + count;
     }
 
     @Override
@@ -116,7 +115,7 @@ final class RenderScanner implements Scanner {
             tip.append(Component.translatable("renderfilter.scan.row_hidden", result.count()));
         }
         if (result.hiddenCount() == 0) return tip;
-        List<String> by = Scan.hiddenBy(kind, result.key(), result.spawnBlocks().keySet(),
+        List<String> by = Core.hiddenBy(kind, result.key(), result.spawnBlocks().keySet(),
             Component.translatable("filtercore.scan.col_everywhere").getString());
         String rules = by.isEmpty() ? Component.translatable("renderfilter.scan.hidden_by_changed").getString() : String.join(", ", by);
         return tip.append("\n").append(Component.translatable("renderfilter.scan.hidden_by", rules));

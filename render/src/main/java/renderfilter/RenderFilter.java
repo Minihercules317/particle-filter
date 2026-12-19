@@ -7,7 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import filtercore.api.ModuleRegistries;
-import filtercore.filter.KindRules;
+import filtercore.api.Rules;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
@@ -56,14 +56,14 @@ public final class RenderFilter {
     /** The test rules' types to start with: Create's small and large water wheels. */
     public static final List<String> DEFAULT_TYPES = List.of("create:water_wheel", "create:large_water_wheel");
 
-    private static final KindRules BLOCK_RULES = KindRules.of(RenderKinds.BLOCK_ENTITY);
-    private static final KindRules ENTITY_RULES = KindRules.of(RenderKinds.ENTITY);
-    private static final KindRules FROZEN_RULES = KindRules.of(RenderKinds.FROZEN_BLOCK_ENTITY);
+    private static final Rules BLOCK_RULES = Rules.of(RenderKinds.BLOCK_ENTITY);
+    private static final Rules ENTITY_RULES = Rules.of(RenderKinds.ENTITY);
+    private static final Rules FROZEN_RULES = Rules.of(RenderKinds.FROZEN_BLOCK_ENTITY);
 
     /** True while test rules replace the saved ones. */
     private static boolean testing;
     /** The saved rules' snapshots [rules] was made from, to tell when the core has rebuilt them. */
-    private static KindRules.Snapshot compiledBlocks, compiledEntities, compiledFrozen;
+    private static Rules.Compiled compiledBlocks, compiledEntities, compiledFrozen;
 
     // The test rules.
     private static boolean enabled = true;

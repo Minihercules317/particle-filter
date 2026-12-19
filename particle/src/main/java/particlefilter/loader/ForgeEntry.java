@@ -1,7 +1,7 @@
 package particlefilter.loader;
 
 //? if forge {
-/*import filtercore.FilterCore;
+/*import filtercore.api.Core;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.fml.IExtensionPoint;
@@ -31,7 +31,7 @@ public final class ForgeEntry {
             ParticleFilter.init();
             // Config in the mod list opens the shared settings, as Filter Core's does.
             ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
-                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> FilterCore.configScreen(parent)));
+                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> Core.configScreen(parent)));
         }
     }
 }

@@ -1,7 +1,7 @@
 package particlefilter.gui;
 
-import filtercore.filter.EntryPattern;
-import filtercore.gui.ModNames;
+import filtercore.api.Core;
+import filtercore.api.EntryPattern;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -20,7 +20,7 @@ public final class RuleNames {
     public static String of(String entry) {
         EntryPattern pattern = ParticlePattern.parse(entry);
         if (pattern == null || pattern.isExact()) return ParticleKey.displayName(pattern == null ? entry : pattern.toString());
-        if (pattern.source() == null) return Component.translatable("particlefilter.rule.mod_particles", ModNames.of(pattern.idNamespace())).getString();
+        if (pattern.source() == null) return Component.translatable("particlefilter.rule.mod_particles", Core.modName(pattern.idNamespace())).getString();
         return Component.translatable("particlefilter.rule.made_from", particlePart(pattern), blockPart(pattern)).getString();
     }
 
@@ -33,7 +33,7 @@ public final class RuleNames {
     private static String particlePart(EntryPattern pattern) {
         if (pattern.anyId()) return Component.translatable("particlefilter.rule.everything").getString();
         String namespace = pattern.idNamespace();
-        if (namespace != null) return Component.translatable("particlefilter.rule.mod_part", ModNames.of(namespace)).getString();
+        if (namespace != null) return Component.translatable("particlefilter.rule.mod_part", Core.modName(namespace)).getString();
         return ParticleKey.displayName(pattern.id());
     }
 
@@ -41,7 +41,7 @@ public final class RuleNames {
         String tag = pattern.sourceTag();
         if (tag != null) return Component.translatable("particlefilter.rule.tag_part", "#" + tag).getString();
         String namespace = pattern.sourceNamespace();
-        if (namespace != null) return Component.translatable("particlefilter.rule.mod_blocks_part", ModNames.of(namespace)).getString();
+        if (namespace != null) return Component.translatable("particlefilter.rule.mod_blocks_part", Core.modName(namespace)).getString();
         return blockName(pattern.source());
     }
 

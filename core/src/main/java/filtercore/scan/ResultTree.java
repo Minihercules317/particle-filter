@@ -1,8 +1,8 @@
 package filtercore.scan;
 
 import filtercore.api.FilterKind;
-import filtercore.filter.EntryPattern;
-import filtercore.filter.EntryPattern.TagCheck;
+import filtercore.api.EntryPattern;
+import filtercore.api.EntryPattern.TagCheck;
 
 import java.util.ArrayList;
 import java.util.Collection;

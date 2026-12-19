@@ -219,7 +219,20 @@ Next in step 4:
     switching in the owner's base made cables re-record thousands of times; server data only if it changed, as Create
     resends unchanged data). Limits: block entities only; Flywheel-drawn types keep animating; no breaking cracks
     on a frozen object; recordings stay in memory after upload.
-- 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there.
+- 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there. Done
+  2026-12-19 (owner: "go ahead with 4.5"). What the modules used outside the API, and where it went:
+  - Moved into the API as they were (contract types, game-free): `EntryPattern` (the entry grammar), `ScanResult`
+    (now also holds `MAX_BLOCKS`), `ResolvedRules`.
+  - Behind API types, so the core's side can change: `Rules` (a kind's compiled rules, `Rules.of(kind)`, its
+    `Compiled` snapshot with `resolve`; `KindRules` and `KindRules.Snapshot` implement them) and `Core` (key category,
+    `/filter`, scan-and-open, the Config screen, the targeted block, Everywhere entries, Active rules, mod names, dot
+    colors, what hid a scan row). `Scanner.measure` takes a count and weight instead of a `ResultTree.Node`.
+  - Moved out of the core: `SpawnRecorder`, Particle Filter's spawn recording (only it used it).
+  - Dropped: `FilterRules`' unused pass-throughs (Show All, rebuild, tags, compile, entryMatches).
+  - Not done: a module can't add its own menu page yet (`MenuPage` makes the core's `Page`, a gui class); the design's
+    `FilterModule` interface became `ModuleRegistries`, which modules add to directly.
+  - Checked: `checkCoreApi` (gradle/core-api-check.gradle.kts, run by `check`) fails the build when a filter mod's own
+    code names a core class outside `filtercore.api`; tests and the test mods are exempt.
 
 **5. Release tooling, then release Particle Filter on the core** (Render Filter's own release is a later decision):
 - Per-mod versions, changelogs and tags (`filtercore-v1.0.0`, `particlefilter-v…`).

@@ -1,12 +1,13 @@
 package filtercore.scan;
 
+import filtercore.api.ScanResult;
 import filtercore.api.FilterKind;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
-import filtercore.filter.EntryPattern;
+import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
 import filtercore.world.GameWorld;
 import net.minecraft.client.Minecraft;

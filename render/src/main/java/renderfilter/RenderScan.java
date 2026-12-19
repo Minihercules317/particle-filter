@@ -2,8 +2,7 @@ package renderfilter;
 
 import dev.engine_room.flywheel.api.visualization.VisualizationManager;
 import filtercore.api.FilterKind;
-import filtercore.scan.ScanResult;
-import filtercore.scan.SpawnRecorder;
+import filtercore.api.ScanResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -87,12 +86,12 @@ final class RenderScan {
     static void seen(Object type, Object object, double x, double y, double z, boolean hidden) {
         TypeStat stat = STATS.computeIfAbsent(type, t -> new TypeStat());
         BlockPos block = BlockPos.containing(x, y, z);
-        if (stat.allBlocks.size() < SpawnRecorder.MAX_BLOCKS || stat.allBlocks.containsKey(block)) stat.allBlocks.merge(block, 1, Integer::sum);
+        if (stat.allBlocks.size() < ScanResult.MAX_BLOCKS || stat.allBlocks.containsKey(block)) stat.allBlocks.merge(block, 1, Integer::sum);
         if (hidden) {
             stat.hidden.add(object);
         } else {
             stat.shown.add(object);
-            if (stat.shownBlocks.size() < SpawnRecorder.MAX_BLOCKS || stat.shownBlocks.containsKey(block)) stat.shownBlocks.merge(block, 1, Integer::sum);
+            if (stat.shownBlocks.size() < ScanResult.MAX_BLOCKS || stat.shownBlocks.containsKey(block)) stat.shownBlocks.merge(block, 1, Integer::sum);
         }
     }
 

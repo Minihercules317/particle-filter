@@ -1,6 +1,6 @@
 package particlefilter.filter;
 
-import filtercore.filter.EntryPattern;
+import filtercore.api.EntryPattern;
 
 /**
  * How particles are named in rules and scan results. A particle is its type id ("minecraft:smoke") or, for a particle

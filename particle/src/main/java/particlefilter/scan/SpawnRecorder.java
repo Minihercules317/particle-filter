@@ -1,5 +1,6 @@
-package filtercore.scan;
+package particlefilter.scan;
 
+import filtercore.api.ScanResult;
 import it.unimi.dsi.fastutil.longs.Long2IntMap;
 import it.unimi.dsi.fastutil.longs.Long2IntMaps;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -19,7 +20,7 @@ import java.util.Map;
 public final class SpawnRecorder {
 
     /** Most distinct blocks remembered per particle and kind; spawns in further blocks still count and widen the box. */
-    public static final int MAX_BLOCKS = 1024;
+    public static final int MAX_BLOCKS = ScanResult.MAX_BLOCKS;
 
     /**
      * Spawn points of one particle: how many, the box they fill, the closest one to the center, and how many spawned

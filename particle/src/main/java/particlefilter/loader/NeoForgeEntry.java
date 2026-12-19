@@ -1,7 +1,7 @@
 package particlefilter.loader;
 
 //? if neoforge {
-import filtercore.FilterCore;
+import filtercore.api.Core;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -19,7 +19,7 @@ public final class NeoForgeEntry {
     public NeoForgeEntry(IEventBus modBus, ModContainer container) {
         ParticleFilter.init();
         // Config in the mod list opens the shared settings, as Filter Core's does.
-        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> FilterCore.configScreen(parent));
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> Core.configScreen(parent));
     }
 }
 //?}

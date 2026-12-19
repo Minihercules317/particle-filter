@@ -1,6 +1,6 @@
 package filtercore.scan;
 
-import filtercore.filter.EntryPattern;
+import filtercore.api.EntryPattern;
 import org.junit.jupiter.api.Test;
 import filtercore.TestKinds;
 import filtercore.scan.ResultTree.Item;

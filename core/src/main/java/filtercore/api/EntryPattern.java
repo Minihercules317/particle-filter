@@ -1,4 +1,4 @@
-package filtercore.filter;
+package filtercore.api;
 
 import filtercore.api.FilterKind;
 

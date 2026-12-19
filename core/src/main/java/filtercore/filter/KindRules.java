@@ -1,10 +1,13 @@
 package filtercore.filter;
 
 import filtercore.api.FilterKind;
+import filtercore.api.Rules;
+import filtercore.api.ResolvedRules;
+import filtercore.api.EntryPattern;
 import filtercore.config.FilterMode;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
-import filtercore.filter.EntryPattern.TagCheck;
+import filtercore.api.EntryPattern.TagCheck;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,17 +27,17 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * Every rule is an {@link EntryPattern}: exact entries are looked up in a set; the rest are checked in turn.
  */
-public final class KindRules {
+public final class KindRules implements Rules {
 
     /** Same name as {@code ParticleFilter.LOGGER}; kept here so compiling runs without the game (unit tests). */
     private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
 
     /** One list of entries, compiled: exact keys, and the patterns with wildcards or tags. */
-    record Rules(Set<String> exact, List<EntryPattern> patterns) {
-        static final Rules EMPTY = new Rules(Set.of(), List.of());
+    record EntrySet(Set<String> exact, List<EntryPattern> patterns) {
+        static final EntrySet EMPTY = new EntrySet(Set.of(), List.of());
 
         /** [entries] compiled; zone-only ones ({@link EntryPattern#isZoneOnly}) are left out unless [inZone]. */
-        static Rules of(FilterKind kind, Collection<String> entries, boolean inZone) {
+        static EntrySet of(FilterKind kind, Collection<String> entries, boolean inZone) {
             Set<String> exact = new HashSet<>();
             List<EntryPattern> patterns = new ArrayList<>();
             for (String entry : entries) {
@@ -51,7 +54,7 @@ public final class KindRules {
                     patterns.add(pattern);
                 }
             }
-            return new Rules(Set.copyOf(exact), List.copyOf(patterns));
+            return new EntrySet(Set.copyOf(exact), List.copyOf(patterns));
         }
 
         boolean isEmpty() {
@@ -76,14 +79,14 @@ public final class KindRules {
         }
     }
 
-    record ZoneBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Rules rules) {
+    record ZoneBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, EntrySet rules) {
         boolean contains(double x, double y, double z) {
             return x >= minX && x < maxX && y >= minY && y < maxY && z >= minZ && z < maxZ;
         }
     }
 
-    public record Snapshot(Rules everywhere, List<ZoneBox> zones, TagCheck tags) {
-        static final Snapshot EMPTY = new Snapshot(Rules.EMPTY, List.of(), TagCheck.NONE);
+    public record Snapshot(EntrySet everywhere, List<ZoneBox> zones, TagCheck tags) implements Rules.Compiled {
+        static final Snapshot EMPTY = new Snapshot(EntrySet.EMPTY, List.of(), TagCheck.NONE);
 
         public boolean hasRules() {
             return !everywhere.isEmpty() || !zones.isEmpty();
@@ -207,10 +210,10 @@ public final class KindRules {
                 List<String> entries = zone.on(kind);
                 if (entries.isEmpty()) continue;
                 zones.add(new ZoneBox(zone.minX(), zone.minY(), zone.minZ(),
-                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, Rules.of(kind, entries, true)));
+                    zone.minX() + zone.width, zone.minY() + zone.height, zone.minZ() + zone.length, EntrySet.of(kind, entries, true)));
             }
         }
-        return new Snapshot(mode.global ? Rules.of(kind, everywhere, false) : Rules.EMPTY, List.copyOf(zones), tags);
+        return new Snapshot(mode.global ? EntrySet.of(kind, everywhere, false) : EntrySet.EMPTY, List.copyOf(zones), tags);
     }
 
     public FilterKind kind() {

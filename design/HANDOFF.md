@@ -108,8 +108,9 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    switching the command that opens the gui to /filter"): the core registers it, since the menu is the core's and
    Render Filter alone needs it too. With the core texts' rewording (3 below), before 4.5. `/particles` no longer opens
    the menu: it answers with a chat message pointing to `/filter` (owner, 2026-12-19).
-1. Step 4.5: freeze `filtercore.api` (modules import only it; move what Render Filter and Particle Filter use
-   there). Not yet looked at by the owner: the Scan page with render rows (bench screenshot `8-scan-page.png` in
+1. Done 2026-12-19: step 4.5, `filtercore.api` frozen (details in `design/filter-core.md`, 4.5); the build's
+   `checkCoreApi` keeps the filter mods on it. Was: freeze `filtercore.api` (modules import only it; move what Render
+   Filter and Particle Filter use there). Not yet looked at by the owner: the Scan page with render rows (bench screenshot `8-scan-page.png` in
    `run/render-1.21.1-neoforge-bench/screenshots/`); worth showing them, or a dev run with Create, before 4.5.
 2. Done 2026-12-19 (owner chose plain "Filter" as the shared menu's name: sidebar title, key category, Open Filter Menu, Filter settings; generic wording elsewhere; Particle Filter's typing help moved to its own guide section). Was: core texts still say "particles" or "Particle Filter" (`filtercore.title` in the sidebar even with Render Filter
    alone, `hidden.empty.body`, the guide's core sections): reword before a second module ships (step 2's note).

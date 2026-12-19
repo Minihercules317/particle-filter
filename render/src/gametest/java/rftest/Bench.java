@@ -14,7 +14,7 @@ import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ScanPage;
 import filtercore.scan.ResultTree;
 import filtercore.scan.Scan;
-import filtercore.scan.ScanResult;
+import filtercore.api.ScanResult;
 import filtercore.scan.ScanSettings;
 import filtercore.world.GameWorld;
 import net.minecraft.core.BlockPos;

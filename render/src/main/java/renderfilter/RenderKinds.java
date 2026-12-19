@@ -1,10 +1,9 @@
 package renderfilter;
 
+import filtercore.api.Core;
 import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
-import filtercore.filter.EntryPattern;
-import filtercore.gui.ModNames;
-import filtercore.gui.Theme;
+import filtercore.api.EntryPattern;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -82,14 +81,14 @@ public final class RenderKinds {
             if (pattern == null) return entry;
             if (pattern.isZoneOnly()) return Component.translatable(allKey).getString();
             String namespace = pattern.idNamespace();
-            if (namespace != null) return Component.translatable(modGroupKey, ModNames.of(namespace)).getString();
+            if (namespace != null) return Component.translatable(modGroupKey, Core.modName(namespace)).getString();
             return typeName.apply(pattern.id());
         }
 
         @Override
         public int entryColor(String entry) {
             EntryPattern pattern = EntryPattern.parse(kind, entry);
-            return pattern != null && (pattern.idNamespace() != null || pattern.isZoneOnly()) ? Theme.BLOCK : Theme.TYPED;
+            return pattern != null && (pattern.idNamespace() != null || pattern.isZoneOnly()) ? Core.COLOR_BLOCK : Core.COLOR_TYPED;
         }
     }
 }

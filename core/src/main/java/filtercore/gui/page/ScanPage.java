@@ -8,7 +8,7 @@ import filtercore.api.Scanner;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
-import filtercore.filter.EntryPattern;
+import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
 import filtercore.gui.ModNames;
 import filtercore.gui.ParticleFilterScreen;
@@ -26,7 +26,7 @@ import filtercore.scan.FittedZones;
 import filtercore.scan.KindEntry;
 import filtercore.scan.ResultTree;
 import filtercore.scan.Scan;
-import filtercore.scan.ScanResult;
+import filtercore.api.ScanResult;
 import filtercore.scan.ScanSettings;
 import filtercore.scan.ZoneFit;
 import net.minecraft.client.gui.GuiGraphics;
@@ -502,7 +502,7 @@ public class ScanPage extends Page {
         boolean dim = node.allHidden;
         int indent = depth * INDENT;
         int firstX = column(0);
-        String countText = scanner.measure(node);
+        String countText = scanner.measure(node.count, node.weight);
         // Kinds with modes keep room for the mode button on every row, so counts line up.
         boolean modeRoom = !scanner.modes().isEmpty();
         int modeX = firstX - MODE_GAP - PfScreen.MODE_WIDTH;

@@ -1,7 +1,7 @@
 package renderfilter;
 
-import filtercore.filter.KindRules;
-import filtercore.filter.ResolvedRules;
+import filtercore.api.Rules;
+import filtercore.api.ResolvedRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -35,7 +35,7 @@ public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRule
     public static final RenderRules NONE = new RenderRules(ResolvedRules.none(), ResolvedRules.none(), ResolvedRules.none());
 
     /** The saved rules: Filter Core's compiled snapshots of the three kinds, Active rules and Show All applied. */
-    public static RenderRules from(KindRules.Snapshot blockRules, KindRules.Snapshot entityRules, KindRules.Snapshot frozenRules) {
+    public static RenderRules from(Rules.Compiled blockRules, Rules.Compiled entityRules, Rules.Compiled frozenRules) {
         Map<String, BlockEntityType<?>> blockTypes = RenderKinds.blockEntityTypes();
         return new RenderRules(blockRules.resolve(blockTypes), entityRules.resolve(RenderKinds.entityTypes()), frozenRules.resolve(blockTypes));
     }

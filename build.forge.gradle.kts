@@ -17,6 +17,11 @@ val packFormat = property("mod.pack_format").toString()
 val core: Project? = if (sc.node.branch.id == "core") null else sc.node.sibling("core")!!.project
 if (core != null) evaluationDependsOn(core.path)
 val coreMain: SourceSet? = core?.the<SourceSetContainer>()?.getByName("main")
+if (core != null) {
+    // The filter mods use the core only through its API (gradle/core-api-check.gradle.kts).
+    extra["moduleSources"] = rootProject.file("${sc.node.branch.id}/src/main/java")
+    apply(from = rootProject.file("gradle/core-api-check.gradle.kts"))
+}
 
 version = "$modVersion+${sc.current.version}"
 group = modId

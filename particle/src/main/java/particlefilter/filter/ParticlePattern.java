@@ -1,8 +1,8 @@
 package particlefilter.filter;
 
 import filtercore.api.FilterKind;
-import filtercore.filter.EntryPattern;
-import filtercore.filter.EntryPattern.TagCheck;
+import filtercore.api.EntryPattern;
+import filtercore.api.EntryPattern.TagCheck;
 
 /**
  * The particle kind and its entries: {@link EntryPattern}s whose id is a particle type id or, for particles created

@@ -1,12 +1,9 @@
 package particlefilter.scan;
 
+import filtercore.api.Core;
 import filtercore.api.FilterKind;
 import filtercore.api.Scanner;
-import filtercore.gui.Theme;
-import filtercore.scan.ResultTree;
-import filtercore.scan.Scan;
-import filtercore.scan.ScanResult;
-import filtercore.scan.SpawnRecorder;
+import filtercore.api.ScanResult;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
@@ -111,12 +108,12 @@ public final class ParticleScanner implements Scanner {
 
     @Override
     public int color(String key) {
-        return ParticleKey.isTyped(key) ? Theme.TYPED : Theme.UNTYPED;
+        return ParticleKey.isTyped(key) ? Core.COLOR_TYPED : Core.COLOR_UNTYPED;
     }
 
     @Override
-    public String measure(ResultTree.Node node) {
-        return "×" + node.count;
+    public String measure(int count, double weight) {
+        return "×" + count;
     }
 
     /** The particle's id and kind, how many appeared and were hidden, where, and which rules hid them. */
@@ -130,7 +127,7 @@ public final class ParticleScanner implements Scanner {
         if (result.hiddenCount() == 0) return tip.append(Component.translatable("particlefilter.scan.row_appeared", appeared, where));
         tip.append(result.allHidden() ? Component.translatable("particlefilter.scan.row_hidden", result.count(), where)
             : Component.translatable("particlefilter.scan.row_mixed", appeared, result.hiddenCount(), where));
-        List<String> by = Scan.hiddenBy(ParticlePattern.KIND, particle, result.spawnBlocks().keySet(),
+        List<String> by = Core.hiddenBy(ParticlePattern.KIND, particle, result.spawnBlocks().keySet(),
             Component.translatable("particlefilter.scan.col_everywhere").getString());
         String rules = by.isEmpty() ? Component.translatable("particlefilter.scan.hidden_by_changed").getString() : String.join(", ", by);
         return tip.append("\n").append(Component.translatable("particlefilter.scan.hidden_by", rules));

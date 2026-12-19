@@ -1,9 +1,9 @@
 package particlefilter.gui;
 
+import filtercore.api.Core;
 import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
-import filtercore.filter.EntryPattern;
-import filtercore.gui.Theme;
+import filtercore.api.EntryPattern;
 import particlefilter.filter.ParticleKey;
 import particlefilter.filter.ParticlePattern;
 
@@ -52,7 +52,7 @@ public final class ParticleKindMenu implements KindMenu {
      */
     static int color(String entry) {
         EntryPattern pattern = ParticlePattern.parse(entry);
-        if (pattern != null && pattern.anyId()) return Theme.BLOCK;
-        return ParticleKey.isTyped(entry) ? Theme.TYPED : Theme.UNTYPED;
+        if (pattern != null && pattern.anyId()) return Core.COLOR_BLOCK;
+        return ParticleKey.isTyped(entry) ? Core.COLOR_TYPED : Core.COLOR_UNTYPED;
     }
 }

@@ -1,4 +1,4 @@
-package filtercore.scan;
+package particlefilter.scan;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;

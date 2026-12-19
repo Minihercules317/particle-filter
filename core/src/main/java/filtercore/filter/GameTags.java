@@ -1,6 +1,7 @@
 package filtercore.filter;
 
-import filtercore.filter.EntryPattern.TagCheck;
+import filtercore.api.EntryPattern;
+import filtercore.api.EntryPattern.TagCheck;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;

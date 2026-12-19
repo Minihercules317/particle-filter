@@ -1,8 +1,9 @@
-package filtercore.filter;
+package filtercore.api;
 
 import filtercore.api.FilterKind;
 import filtercore.config.FilterMode;
 import filtercore.config.Zone;
+import filtercore.filter.KindRules;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;

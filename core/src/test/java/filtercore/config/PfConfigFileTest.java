@@ -2,7 +2,7 @@ package filtercore.config;
 
 import filtercore.TestKinds;
 import filtercore.api.FilterKind;
-import filtercore.filter.EntryPattern;
+import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
 import filtercore.world.WorldKey;
 import org.junit.jupiter.api.AfterEach;
