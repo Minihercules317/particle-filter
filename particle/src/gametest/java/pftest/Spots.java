@@ -2,7 +2,7 @@ package pftest;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
-import particlefilter.scan.ParticleScan;
+import filtercore.scan.Scan;
 
 /** Places in the test world far enough apart to be separate sources, and scans of what spawns there. */
 final class Spots {
@@ -28,9 +28,9 @@ final class Spots {
 
     /** Scans from the block the player stands on while [spawns] appear, and waits for the results. */
     static void scan(Spawn... spawns) {
-        Game.run(ParticleScan::start);
+        Game.run(Scan::start);
         for (Spawn spawn : spawns) Game.spawn(spawn.particle, spawn.at, spawn.count);
-        Game.waitFor("the scan to end", 20, () -> !ParticleScan.isRunning());
+        Game.waitFor("the scan to end", 20, () -> !Scan.isRunning());
         Game.ticks(2);
     }
 }

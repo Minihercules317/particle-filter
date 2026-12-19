@@ -1,12 +1,12 @@
-package particlefilter.scan;
+package filtercore.scan;
 
 import filtercore.filter.EntryPattern;
 import org.junit.jupiter.api.Test;
-import particlefilter.filter.ParticlePattern;
-import particlefilter.scan.ResultTree.Item;
-import particlefilter.scan.ResultTree.Kind;
-import particlefilter.scan.ResultTree.Node;
-import particlefilter.scan.ResultTree.State;
+import filtercore.TestKinds;
+import filtercore.scan.ResultTree.Item;
+import filtercore.scan.ResultTree.Role;
+import filtercore.scan.ResultTree.Node;
+import filtercore.scan.ResultTree.State;
 
 import java.util.Collection;
 import java.util.HashSet;
@@ -42,70 +42,70 @@ class ResultTreeTest {
 
     @Test
     void eachModIsAFolderForItsParticlesAndItsBlocks() {
-        List<Node> tree = ResultTree.build(List.of(item("minecraft:smoke", 5), item("minecraft:flame", 3), item("create:steam", 2)));
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(item("minecraft:smoke", 5), item("minecraft:flame", 3), item("create:steam", 2)));
 
         Node minecraft = top(tree, "minecraft");
-        assertEquals(Kind.MOD, minecraft.kind);
+        assertEquals(Role.MOD, minecraft.role);
         assertEquals(List.of("minecraft:*", "*@minecraft:*"), minecraft.rules);
         assertEquals(List.of("minecraft:smoke", "minecraft:flame"), minecraft.children.stream().map(c -> c.name).toList(), "most frequent first");
         assertEquals(8, minecraft.count);
-        assertEquals(Kind.LEAF, child(minecraft, "minecraft:smoke").kind);
+        assertEquals(Role.LEAF, child(minecraft, "minecraft:smoke").role);
         assertEquals(List.of("minecraft", "create"), tree.stream().map(n -> n.name).toList());
     }
 
     @Test
     void particleFromSeveralModsBlocksSplitsByMod() {
-        List<Node> tree = ResultTree.build(List.of(
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(
             item("minecraft:block@geore:ruby_ore", 4), item("minecraft:block@geore:topaz_ore", 2),
             item("minecraft:block@minecraft:stone", 3), item("minecraft:smoke", 1)));
 
         Node block = child(top(tree, "minecraft"), "minecraft:block");
-        assertEquals(Kind.PARTICLE, block.kind);
+        assertEquals(Role.ID, block.role);
         assertEquals(List.of("minecraft:block"), block.rules);
         Node fromGeore = child(block, "geore");
-        assertEquals(Kind.BLOCK_MOD, fromGeore.kind);
+        assertEquals(Role.SOURCE_MOD, fromGeore.role);
         assertEquals(List.of("minecraft:block@geore:*"), fromGeore.rules);
         assertEquals(List.of("minecraft:block@geore:ruby_ore", "minecraft:block@geore:topaz_ore"), fromGeore.leaves);
         // Only one stone row: the Minecraft-blocks folder is replaced by it.
-        assertEquals(Kind.LEAF, child(block, "minecraft:block@minecraft:stone").kind);
+        assertEquals(Role.LEAF, child(block, "minecraft:block@minecraft:stone").role);
     }
 
     @Test
     void modWhoseBlocksMadeParticlesGetsAFolderEvenWithoutParticlesOfItsOwn() {
-        List<Node> tree = ResultTree.build(List.of(
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(
             item("minecraft:block@geore:ruby_ore", 4), item(TERRAIN + "@geore:ruby_ore", 2), item("minecraft:smoke", 1)));
 
         Node geore = top(tree, "geore");
         assertEquals(List.of("geore:*", "*@geore:*"), geore.rules);
         // Its only folder (Made from GeOre blocks) is merged into it.
         assertEquals(Set.of("minecraft:block@geore:ruby_ore", TERRAIN + "@geore:ruby_ore"), new HashSet<>(geore.leaves));
-        assertTrue(geore.children.stream().allMatch(c -> c.kind == Kind.LEAF));
+        assertTrue(geore.children.stream().allMatch(c -> c.role == Role.LEAF));
     }
 
     @Test
     void modFolderListsWhatItsBlocksMadeAgain() {
-        List<Node> tree = ResultTree.build(List.of(item("minecraft:block@minecraft:stone", 4), item("minecraft:block@minecraft:dirt", 1),
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(item("minecraft:block@minecraft:stone", 4), item("minecraft:block@minecraft:dirt", 1),
             item("minecraft:smoke", 2)));
 
         Node minecraft = top(tree, "minecraft");
         Node madeFrom = child(minecraft, "minecraft");
-        assertEquals(Kind.MOD_BLOCKS, madeFrom.kind);
+        assertEquals(Role.MOD_SOURCES, madeFrom.role);
         assertEquals(List.of("*@minecraft:*"), madeFrom.rules);
         assertEquals(7, minecraft.count, "particles listed twice count once");
     }
 
     @Test
     void particlesWithoutATypeGoUnderOther() {
-        List<Node> tree = ResultTree.build(List.of(item(TERRAIN + "@minecraft:stone", 3), item(TERRAIN + "@minecraft:dirt", 1),
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(item(TERRAIN + "@minecraft:stone", 3), item(TERRAIN + "@minecraft:dirt", 1),
             item("com.example.Spark", 2)));
 
         Node other = top(tree, ResultTree.OTHER);
-        assertEquals(Kind.OTHER, other.kind);
+        assertEquals(Role.OTHER, other.role);
         assertEquals(List.of(), other.rules);
         Node terrain = child(other, TERRAIN);
         assertEquals(List.of(TERRAIN), terrain.rules);
         assertEquals(2, terrain.leaves.size());
-        assertEquals(Kind.LEAF, child(other, "com.example.Spark").kind);
+        assertEquals(Role.LEAF, child(other, "com.example.Spark").role);
         // Their blocks still give Minecraft a folder.
         assertEquals(List.of("minecraft:*", "*@minecraft:*"), top(tree, "minecraft").rules);
     }
@@ -113,7 +113,7 @@ class ResultTreeTest {
     @Test
     void otherKeepsTheFolderOfItsOnlyUntypedParticle() {
         // Other has no switch, so taking its one folder's contents would lose that particle's own row and switch.
-        List<Node> tree = ResultTree.build(List.of(item(TERRAIN + "@minecraft:stone", 3), item(TERRAIN + "@minecraft:dirt", 1)));
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(item(TERRAIN + "@minecraft:stone", 3), item(TERRAIN + "@minecraft:dirt", 1)));
 
         Node other = top(tree, ResultTree.OTHER);
         assertEquals(List.of(TERRAIN), other.children.stream().map(c -> c.name).toList());
@@ -124,7 +124,7 @@ class ResultTreeTest {
 
     @Test
     void allHiddenGroupsComeLast() {
-        List<Node> tree = ResultTree.build(List.of(new Item("minecraft:smoke", 50, true), item("minecraft:flame", 1)));
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(new Item("minecraft:smoke", 50, true), item("minecraft:flame", 1)));
 
         assertEquals(List.of("minecraft:flame", "minecraft:smoke"), top(tree, "minecraft").children.stream().map(c -> c.name).toList());
         assertFalse(top(tree, "minecraft").allHidden);
@@ -135,10 +135,10 @@ class ResultTreeTest {
         List<Item> items = List.of(item("minecraft:block@geore:ruby_ore", 4), item("minecraft:block@minecraft:stone", 3),
             item("minecraft:block@minecraft:dirt", 3));
         Set<String> ids = new HashSet<>();
-        List<Node> tree = ResultTree.build(items);
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, items);
         tree.forEach(n -> collectIds(n, ids));
         Set<String> again = new HashSet<>();
-        ResultTree.build(items).forEach(n -> collectIds(n, again));
+        ResultTree.build(TestKinds.PARTICLE, items).forEach(n -> collectIds(n, again));
 
         assertEquals(ids, again);
         assertEquals(count(tree), ids.size());
@@ -164,7 +164,7 @@ class ResultTreeTest {
 
     @Test
     void folderIsOnWhenEveryParticleInItIsHidden() {
-        Node fromGeore = child(child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:block"), "geore");
+        Node fromGeore = child(child(top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "minecraft"), "minecraft:block"), "geore");
 
         assertEquals(State.OFF, coverage(fromGeore, List.of()).state());
         assertEquals(State.PARTIAL, coverage(fromGeore, List.of("minecraft:block@geore:ruby_ore")).state());
@@ -174,7 +174,7 @@ class ResultTreeTest {
 
     @Test
     void groupAboveLocksTheSwitchesBelowIt() {
-        List<Node> tree = ResultTree.build(ITEMS);
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, ITEMS);
         Node minecraft = top(tree, "minecraft");
         Node smoke = child(minecraft, "minecraft:smoke");
         List<String> entries = List.of("minecraft:*", "*@minecraft:*");
@@ -191,14 +191,14 @@ class ResultTreeTest {
 
     @Test
     void folderWhoseParticlesWereSwitchedOnOneByOneIsNotLocked() {
-        Node fromGeore = child(child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:block"), "geore");
+        Node fromGeore = child(child(top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "minecraft"), "minecraft:block"), "geore");
 
         assertFalse(coverage(fromGeore, List.of("minecraft:block@geore:ruby_ore", "minecraft:block@geore:topaz_ore")).locked());
     }
 
     @Test
     void partlyHiddenFromOutsideIsNotLocked() {
-        Node fromGeore = child(child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:block"), "geore");
+        Node fromGeore = child(child(top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "minecraft"), "minecraft:block"), "geore");
 
         ResultTree.Coverage coverage = coverage(fromGeore, List.of("*@geore:ruby_ore", "minecraft:block@geore:topaz_ore"));
         assertEquals(State.ON, coverage.state());
@@ -208,7 +208,7 @@ class ResultTreeTest {
 
     @Test
     void ownsItsRulesAndWhatTheyCover() {
-        Node geore = top(ResultTree.build(ITEMS), "geore");
+        Node geore = top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "geore");
 
         assertTrue(ResultTree.owns(geore, "*@geore:*", NO_TAGS));
         assertTrue(ResultTree.owns(geore, "minecraft:block@geore:ruby_ore", NO_TAGS));
@@ -218,7 +218,7 @@ class ResultTreeTest {
 
     @Test
     void hereCanDifferPerParticle() {
-        Node fromGeore = child(child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:block"), "geore");
+        Node fromGeore = child(child(top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "minecraft"), "minecraft:block"), "geore");
 
         // Only the zone around ruby ore lists the group.
         ResultTree.Coverage coverage = ResultTree.coverage(fromGeore,
@@ -238,7 +238,7 @@ class ResultTreeTest {
             public boolean everySpot(String key, Predicate<String> which) {
                 Set<String> spots = new HashSet<>();
                 spotsByEntry.forEach((entry, at) -> {
-                    if (which.test(entry) && ParticlePattern.entryMatches(entry, key, NO_TAGS)) spots.addAll(at);
+                    if (which.test(entry) && EntryPattern.entryMatches(TestKinds.PARTICLE, entry, key, NO_TAGS)) spots.addAll(at);
                 });
                 return spots.containsAll(everySpot);
             }
@@ -247,7 +247,7 @@ class ResultTreeTest {
 
     @Test
     void particleHiddenAtSomeSpotsOnlyIsPartlyOnAndNotLocked() {
-        Node smoke = child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:smoke");
+        Node smoke = child(top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "minecraft"), "minecraft:smoke");
         Set<String> both = Set.of("a", "b");
 
         assertEquals(State.PARTIAL, atSpots(smoke, Map.of("minecraft:smoke", Set.of("a")), both).state());
@@ -261,7 +261,7 @@ class ResultTreeTest {
 
     @Test
     void groupAndOwnEntryTogetherHidingEverySpotDontLock() {
-        Node smoke = child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:smoke");
+        Node smoke = child(top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "minecraft"), "minecraft:smoke");
 
         ResultTree.Coverage coverage = atSpots(smoke, Map.of("minecraft:*", Set.of("a"), "minecraft:smoke", Set.of("b")), Set.of("a", "b"));
         assertEquals(State.ON, coverage.state());
@@ -270,7 +270,7 @@ class ResultTreeTest {
 
     @Test
     void folderWhoseRuleMissesSpotsDoesntLockWhatIsInIt() {
-        Node fromGeore = child(child(top(ResultTree.build(ITEMS), "minecraft"), "minecraft:block"), "geore");
+        Node fromGeore = child(child(top(ResultTree.build(TestKinds.PARTICLE, ITEMS), "minecraft"), "minecraft:block"), "geore");
 
         assertTrue(atSpots(fromGeore, Map.of("minecraft:block@geore:*", Set.of("a", "b")), Set.of("a", "b")).asGroup());
         ResultTree.Coverage missing = atSpots(fromGeore, Map.of("minecraft:block@geore:*", Set.of("a")), Set.of("a", "b"));
@@ -282,7 +282,7 @@ class ResultTreeTest {
     void folderSharingARuleWithASwitchedOnParentIsLocked() {
         // "Made from Minecraft blocks" adds *@minecraft:*, one of the Minecraft folder's own two rules.
         // Debris without a particle type: only *@minecraft:* covers it, not minecraft:*.
-        List<Node> tree = ResultTree.build(List.of(item(TERRAIN + "@minecraft:stone", 4), item(TERRAIN + "@minecraft:dirt", 1),
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(item(TERRAIN + "@minecraft:stone", 4), item(TERRAIN + "@minecraft:dirt", 1),
             item("minecraft:smoke", 2)));
         Node minecraft = top(tree, "minecraft");
         Node madeFrom = child(minecraft, "minecraft");
@@ -299,7 +299,7 @@ class ResultTreeTest {
 
     @Test
     void foldersInsideAParentSwitchedOnPieceByPieceStayFree() {
-        List<Node> tree = ResultTree.build(List.of(item(TERRAIN + "@minecraft:stone", 4), item(TERRAIN + "@minecraft:dirt", 1),
+        List<Node> tree = ResultTree.build(TestKinds.PARTICLE, List.of(item(TERRAIN + "@minecraft:stone", 4), item(TERRAIN + "@minecraft:dirt", 1),
             item("minecraft:smoke", 2)));
         Node minecraft = top(tree, "minecraft");
         Node madeFrom = child(minecraft, "minecraft");

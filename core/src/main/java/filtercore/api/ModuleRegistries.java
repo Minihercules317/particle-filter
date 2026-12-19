@@ -8,14 +8,14 @@ import java.util.function.Consumer;
 
 /**
  * What filter modules add to the shared parts: keybinds, work done every client tick, client commands, menu pages,
- * settings switches, guide sections and the kinds of entries the menu lists. Each list is sorted by the order given
+ * settings switches, guide sections, the kinds of entries the menu lists and what the Scan page records. Each list is sorted by the order given
  * when adding ({@link Registry}). The loader reads them when the game asks (keys, commands, ticks), the menu each time
  * it opens.
  *
  * Mods register in no fixed order, so the core puts its own entries at fixed orders: its pages, settings switches and
- * guide sections at {@link #CORE}, its tick work at {@link #FIRST} (the world update, before any module's) and
- * {@link #CORE} (saving, commands' screens, its keys). A module's entries go before the core's with a lower order (the
- * default, 0: Particle Filter's Scan page comes first) or after them with a higher one.
+ * guide sections at {@link #CORE}, its Scan page at {@link #FIRST} (so it comes first), its tick work at {@link #FIRST}
+ * (the world update, then the scan's countdown, before any module's) and {@link #CORE} (saving, commands' screens, its
+ * keys). A module's entries go before the core's with a lower order (the default, 0) or after them with a higher one.
  */
 public final class ModuleRegistries {
 
@@ -41,6 +41,8 @@ public final class ModuleRegistries {
     public static final Registry<String> GUIDE = new Registry<>();
     /** The kinds of entries the menu lists, in this order. */
     public static final Registry<KindMenu> KINDS = new Registry<>();
+    /** What the Scan page records, one scanner per kind, its results listed in this order. */
+    public static final Registry<Scanner> SCANNERS = new Registry<>();
 
     private ModuleRegistries() {}
 

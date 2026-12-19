@@ -19,8 +19,8 @@ import filtercore.gui.ParticleFilterScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ZonesPage;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.gui.page.ScanPage;
-import particlefilter.scan.ParticleScan;
+import filtercore.gui.page.ScanPage;
+import filtercore.scan.Scan;
 
 import java.util.List;
 
@@ -62,8 +62,8 @@ final class BasicTests {
 
         test("a scan lists what spawned, with the block it was made from", () -> {
             scan(spawn(ParticleTypes.SMOKE, A, 5), spawn(STONE, A, 3));
-            Check.equal("smoke", 5, Game.get(() -> ParticleScan.result("minecraft:smoke").count()));
-            Check.equal("stone dust", 3, Game.get(() -> ParticleScan.result("minecraft:block@minecraft:stone").count()));
+            Check.equal("smoke", 5, Game.get(() -> Scan.result(ParticlePattern.KIND, "minecraft:smoke").count()));
+            Check.equal("stone dust", 3, Game.get(() -> Scan.result(ParticlePattern.KIND, "minecraft:block@minecraft:stone").count()));
         });
 
         test("Everywhere hides a particle everywhere, and is saved", () -> {

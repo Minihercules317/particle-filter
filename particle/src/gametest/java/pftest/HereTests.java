@@ -5,9 +5,9 @@ import filtercore.config.Zone;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.gui.page.ScanPage;
-import particlefilter.scan.ParticleScan;
-import particlefilter.scan.ScanSettings;
+import filtercore.gui.page.ScanPage;
+import filtercore.scan.Scan;
+import filtercore.scan.ScanSettings;
 
 import java.util.List;
 
@@ -109,7 +109,7 @@ final class HereTests {
             Menu.click(Menu.here(SMOKE));
             Zone edited = zoneAt(A);
             Game.run(() -> {
-                ParticleScan.stopFitting(edited); // as the zone editor does
+                Scan.stopFitting(edited); // as the zone editor does
                 edited.width = 5;
                 PfConfig.deleteZone(zoneAt(B));
             });
@@ -190,7 +190,7 @@ final class HereTests {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
             Menu.open(ScanPage.ID);
             Check.equal("the folder's switch", "partly on", here(MINECRAFT));
-            int planned = Game.get(() -> ParticleScan.hereZoneCount(List.of("minecraft:*", "*@minecraft:*")));
+            int planned = Game.get(() -> Scan.hereZoneCount(Menu.tree().stream().filter(n -> n.name.equals(MINECRAFT)).findFirst().orElseThrow()));
             Menu.click(Menu.here(MINECRAFT));
             Check.equal("the folder's switch once pressed", "on", here(MINECRAFT));
             Check.that("flame still appears", Game.hides(ParticleTypes.FLAME, B));

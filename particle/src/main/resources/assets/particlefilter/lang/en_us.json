@@ -2,7 +2,6 @@
   "key.particlefilter.scan": "Scan Particles at Crosshair",
   "key.particlefilter.toggle_block": "Hide/Show Breaking Particles of Targeted Block",
 
-  "particlefilter.tab.scan": "Scan",
 
   "particlefilter.particle.typed.tooltip": "%s\nParticle type ID",
   "particlefilter.particle.untyped.tooltip": "%s\nThis particle was created by a mod without a particle type, so it is matched by its class name",
@@ -11,7 +10,6 @@
   "particlefilter.scan.button": "Scan",
   "particlefilter.scan.button.tooltip": "Records every particle that spawns within %s blocks of what you're looking at for %s seconds, including those your rules already hide",
   "particlefilter.scan.running": "Scanning %ss",
-  "particlefilter.scan.target_you": "you",
   "particlefilter.scan.status_idle": "Find out which particles are on screen",
   "particlefilter.scan.status_running": "Recording particles around %s (%s blocks)",
   "particlefilter.scan.status_done": "%s particle types found around %s",
@@ -66,6 +64,7 @@
   "particlefilter.scan.group.other": "Other (no particle type)",
   "particlefilter.scan.group.tooltip": "%s\n%s kinds of particle, %s spawned\nIts switches hide: %s\nClick to open or close",
   "particlefilter.scan.group_other.tooltip": "Particles that mods create without a particle type, matched by class name: %s kinds, %s spawned. No one entry covers them all, so this folder has no switches.\nClick to open or close",
+  "particlefilter.scan.heading.tooltip": "%s\n%s kinds of particle, %s spawned\nClick to open or close",
   "particlefilter.scan.group_everywhere.tooltip": "Hide everywhere: %s. Also covers any this scan didn't see.",
   "particlefilter.scan.group_zone.tooltip": "Hide in zone \"%2$s\": %1$s. Also covers any this scan didn't see.",
   "particlefilter.scan.group_here_fitted.tooltip": "Hide here, in zones fitted to where they appeared: %s. Also covers any this scan didn't see.",

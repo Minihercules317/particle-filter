@@ -11,9 +11,12 @@ import filtercore.gui.ParticleFilterScreen;
 import filtercore.gui.PfScreen;
 import filtercore.gui.SettingsScreen;
 import filtercore.gui.page.HiddenPage;
+import filtercore.gui.page.ScanPage;
 import filtercore.gui.page.ZonesPage;
 import filtercore.render.MenuState;
 import filtercore.render.ZoneRenderer;
+import filtercore.scan.Scan;
+import filtercore.scan.ScanSettings;
 import filtercore.world.GameWorld;
 import filtercore.world.WorldKey;
 import net.minecraft.ChatFormatting;
@@ -58,6 +61,10 @@ public final class FilterCore {
         WorldKey.onChange(change -> {
             if (change.worldChanged()) ParticleFilterScreen.forgetLastPage();
         });
+        // Scan results point at places in one dimension, so a change of world or dimension drops them.
+        WorldKey.onChange(change -> Scan.reset());
+        PfConfig.onZoneEditedByHand(Scan::stopFitting);
+        ScanSettings.register();
         PfConfig.onRulesChanged(KindRules::rebuildAll);
         PfScreen.registerMenuState();
         PfConfig.setTagSource(KindRules::tags);
@@ -70,12 +77,15 @@ public final class FilterCore {
         }
         // The world update comes before every module's tick work, so they see this tick's world and dimension.
         ModuleRegistries.TICK.add(ModuleRegistries.FIRST, GameWorld::update);
+        ModuleRegistries.TICK.add(ModuleRegistries.FIRST, Scan::tick);
         // Changes kept unsaved while a screen was open (a zone name, a slider drag) are written once it is closed.
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, () -> {
             if (!MenuState.isOpen()) PfConfig.flush();
         });
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, FilterCore::openPendingScreen);
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, FilterCore::handleKeys);
+        // First in the sidebar; it lists what the modules' scanners record.
+        ModuleRegistries.PAGES.add(ModuleRegistries.FIRST, new MenuPage(ScanPage.ID, "filtercore.tab.scan", ScanPage::new));
         ModuleRegistries.PAGES.add(ModuleRegistries.CORE, new MenuPage(HiddenPage.ID, "filtercore.tab.hidden", HiddenPage::new));
         ModuleRegistries.PAGES.add(ModuleRegistries.CORE, new MenuPage(ZonesPage.ID, "filtercore.tab.zones", ZonesPage::new));
         ModuleRegistries.SETTINGS.add(ModuleRegistries.CORE,

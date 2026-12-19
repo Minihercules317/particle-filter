@@ -6,8 +6,8 @@ import filtercore.config.Zone;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.scan.ParticleScan;
-import particlefilter.scan.ScanSettings;
+import filtercore.scan.Scan;
+import filtercore.scan.ScanSettings;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -94,7 +94,7 @@ final class Runner {
     private static void reset() {
         Menu.close();
         Game.run(() -> {
-            ParticleScan.reset();
+            Scan.reset();
             PfConfig.batch(() -> {
                 for (Zone zone : List.copyOf(PfConfig.zones())) PfConfig.deleteZone(zone);
                 PfConfig.showEverywhere(ParticlePattern.KIND, entry -> true);

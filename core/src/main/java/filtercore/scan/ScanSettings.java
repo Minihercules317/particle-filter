@@ -1,11 +1,11 @@
-package particlefilter.scan;
+package filtercore.scan;
 
 import filtercore.config.IntSetting;
 import filtercore.config.PfConfig;
 
 /**
- * Particle Filter's own settings: the Scan page's and Here's. A section of the config ({@link PfConfig#section}),
- * saved at the top level of the file, where 1.3.0 reads them.
+ * The Scan page's and Here's settings. A section of the config ({@link PfConfig#section}), saved at the top level of
+ * the file, where Particle Filter 1.3.0 reads them.
  */
 public final class ScanSettings {
 
@@ -44,7 +44,7 @@ public final class ScanSettings {
         }
     }
 
-    private static final PfConfig.Section<Values> SECTION = PfConfig.section("particlefilter", Values.class, true);
+    private static final PfConfig.Section<Values> SECTION = PfConfig.section("scan", Values.class, true);
 
     private ScanSettings() {}
 

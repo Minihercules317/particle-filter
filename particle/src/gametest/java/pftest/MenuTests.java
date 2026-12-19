@@ -14,9 +14,9 @@ import filtercore.gui.widget.TextField;
 import net.minecraft.core.particles.ParticleTypes;
 import org.lwjgl.glfw.GLFW;
 import particlefilter.filter.ParticlePattern;
-import particlefilter.gui.page.ScanPage;
-import particlefilter.scan.ParticleScan;
-import particlefilter.scan.ScanSettings;
+import filtercore.gui.page.ScanPage;
+import filtercore.scan.Scan;
+import filtercore.scan.ScanSettings;
 
 import java.util.List;
 
@@ -99,11 +99,11 @@ final class MenuTests {
 
         test("a slider dragged past the end of a scan keeps following the mouse and is applied", () -> {
             Menu.open(ScanPage.ID);
-            Game.run(ParticleScan::start);
+            Game.run(Scan::start);
             Game.ticks(3);
             Slider slider = radius();
             double x = grab(slider, ScanSettings.RADIUS.max(), 10, ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max());
-            Game.waitFor("the scan to end", 20, () -> !ParticleScan.isRunning());
+            Game.waitFor("the scan to end", 20, () -> !Scan.isRunning());
             Game.ticks(3);
             double end = Menu.knobX(slider, 20, ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max());
             Menu.drag(x, Menu.middleY(slider), end, Menu.middleY(slider));

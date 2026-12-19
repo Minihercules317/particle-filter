@@ -1,8 +1,7 @@
-package particlefilter.scan;
+package filtercore.scan;
 
+import filtercore.api.FilterKind;
 import filtercore.config.Zone;
-import filtercore.scan.ZoneFit;
-import particlefilter.filter.ParticlePattern;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,7 +15,8 @@ import java.util.function.Function;
 
 /**
  * How {@link FittedZones} regroups the zones the latest scan made: which source of which entry goes in which zone. Only
- * plain inputs (zones, source boxes), so it runs without the game and is unit tested.
+ * plain inputs (zones, source boxes), so it runs without the game and is unit tested. Entries carry their kind
+ * ({@link KindEntry}): a zone lists entries of every kind, and a regroup keeps those of the kinds it was given.
  *
  * Each source of an entry keeps what the player left it as in the zone the last regroup put it in: switched on, switched
  * off, or gone, when the player deleted the entry from that zone or the zone itself, or edited the zone by hand (which
@@ -27,10 +27,10 @@ final class Regroup {
     private Regroup() {}
 
     /** One source of an entry in a zone the latest scan made; [on] is false while switched off. */
-    record Member(String entry, boolean on, ZoneFit.Box box) {}
+    record Member(KindEntry entry, boolean on, ZoneFit.Box box) {}
 
     /** A source of [entry], [box], that the last regroup put in the zone [zoneId]. */
-    record Placed(String zoneId, String entry, ZoneFit.Box box) {}
+    record Placed(String zoneId, KindEntry entry, ZoneFit.Box box) {}
 
     /**
      * The [members] and the groups {@link ZoneFit#merge} makes of them, one zone each, for the zones [managed]; [removed]
@@ -60,15 +60,16 @@ final class Regroup {
     private record Known(ZoneFit.Box box, State state) {}
 
     /**
-     * How the zones [managed] would be grouped with [added] switched on: a member per source of each entry, from
-     * [sources], in the state the player left it in ([placed] says which zone each source was put in), and the groups
-     * {@link ZoneFit#merge} makes of them at [mergePercent]. An entry in [added] is on at every source. An entry the
-     * scan has no source for stays in each managed zone listing it, with that zone's box.
+     * How the zones [managed] would be grouped with [added] switched on: a member per source of each entry of the
+     * [kinds], from [sources], in the state the player left it in ([placed] says which zone each source was put in),
+     * and the groups {@link ZoneFit#merge} makes of them at [mergePercent]. An entry in [added] is on at every source.
+     * An entry the scan has no source for stays in each managed zone listing it, with that zone's box.
      */
-    static Plan plan(List<Zone> managed, List<Placed> placed, Collection<String> added, Function<String, List<ZoneFit.Box>> sources, int mergePercent) {
+    static Plan plan(List<Zone> managed, List<Placed> placed, Collection<KindEntry> added, Function<KindEntry, List<ZoneFit.Box>> sources,
+                     int mergePercent, Collection<FilterKind> kinds) {
         Map<String, Zone> byId = new HashMap<>();
         for (Zone zone : managed) byId.put(zone.id, zone);
-        Map<String, List<Known>> known = new HashMap<>();
+        Map<KindEntry, List<Known>> known = new HashMap<>();
         List<Placed> removed = new ArrayList<>();
         for (Placed p : placed) {
             State state = stateIn(p.zoneId() == null ? null : byId.get(p.zoneId()), p.entry());
@@ -77,15 +78,17 @@ final class Regroup {
             if (state == State.GONE && !added.contains(p.entry())) removed.add(new Placed(null, p.entry(), p.box()));
         }
 
-        Set<String> entries = new LinkedHashSet<>();
+        Set<KindEntry> entries = new LinkedHashSet<>();
         for (Zone zone : managed) {
-            entries.addAll(zone.on(ParticlePattern.KIND));
-            entries.addAll(zone.off(ParticlePattern.KIND));
+            for (FilterKind kind : kinds) {
+                for (String entry : zone.on(kind)) entries.add(new KindEntry(kind, entry));
+                for (String entry : zone.off(kind)) entries.add(new KindEntry(kind, entry));
+            }
         }
         entries.addAll(added);
 
         List<Member> members = new ArrayList<>();
-        for (String entry : entries) {
+        for (KindEntry entry : entries) {
             List<ZoneFit.Box> own = sources.apply(entry);
             if (own.isEmpty()) {
                 for (Zone zone : managed) {
@@ -107,10 +110,10 @@ final class Regroup {
     }
 
     /** [entry] in [zone]: on, off, or gone (not listed, or no zone: deleted or no longer managed). */
-    private static State stateIn(Zone zone, String entry) {
+    private static State stateIn(Zone zone, KindEntry entry) {
         if (zone == null) return State.GONE;
-        if (zone.on(ParticlePattern.KIND).contains(entry)) return State.ON;
-        if (zone.off(ParticlePattern.KIND).contains(entry)) return State.OFF;
+        if (zone.on(entry.kind()).contains(entry.entry())) return State.ON;
+        if (zone.off(entry.kind()).contains(entry.entry())) return State.OFF;
         return State.GONE;
     }
 
@@ -119,7 +122,7 @@ final class Regroup {
      * off, else gone). A source none overlaps, new since settings changed, takes the entry's state in the zones: on if
      * on in any, else off.
      */
-    private static State stateAt(ZoneFit.Box box, List<Known> past, String entry, List<Zone> managed) {
+    private static State stateAt(ZoneFit.Box box, List<Known> past, KindEntry entry, List<Zone> managed) {
         boolean overlapped = false;
         boolean off = false;
         for (Known k : past) {

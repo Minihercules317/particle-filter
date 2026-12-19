@@ -1,4 +1,4 @@
-package particlefilter.scan;
+package filtercore.scan;
 
 import filtercore.config.PfConfig;
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Particle Filter's scan settings: their own section of the config, saved where 1.3.0 reads them. */
+/** The Scan page's settings: their own section of the config, saved where Particle Filter 1.3.0 reads them. */
 class ScanSettingsTest {
 
     @TempDir

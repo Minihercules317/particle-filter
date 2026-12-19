@@ -1,13 +1,12 @@
-package particlefilter.scan;
+package filtercore.scan;
 
+import filtercore.api.FilterKind;
 import filtercore.config.PfConfig;
 import filtercore.config.Zone;
 import filtercore.filter.EntryPattern;
-import filtercore.scan.ZoneFit;
+import filtercore.filter.KindRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
-import particlefilter.filter.FilterRules;
-import particlefilter.filter.ParticlePattern;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -20,8 +19,9 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * The zones Here makes when it isn't set to an existing zone: one per source of an entry, a particle or a group of
- * them. A source is a group of spots where the entry's particles need hiding ({@link #blocksToHide}) at most
+ * The zones Here makes when it isn't set to an existing zone: one per source of an entry ({@link KindEntry}: a
+ * particle, a block entity type, a group of them...). A source is a group of spots where what the entry covers needs
+ * hiding ({@link #blocksToHide}) at most
  * {@link PfConfig#sourceDistance()} blocks apart ({@link ZoneFit#sources}); an entry gets zones for its busiest
  * {@link PfConfig#maxZones()} sources, leaving out those another zone listing it already covers. Boxes overlapping by at least {@link PfConfig#mergePercent()}
  * of the smaller one merge into one zone around both ({@link ZoneFit#merge}).
@@ -29,30 +29,31 @@ import java.util.function.Predicate;
  * The zones the latest scan made are regrouped whenever an entry is switched on or off or a setting changes, until the
  * player edits one by hand or starts a new scan. A regroup keeps what the player did to each zone: an entry switched off
  * or deleted in one, or a zone deleted, stays so ({@link Regroup}). Any zone, whichever scan or player made it, counts as
- * hiding a particle here when it lists an entry for it and contains or touches a block where it spawned in this scan;
- * the particle's switch is on once such zones cover each source Here would make a zone for, and partly on before that.
+ * hiding a key here when it lists an entry for it and contains or touches a block where the scan saw it; the key's
+ * switch is on once such zones cover each source Here would make a zone for, and partly on before that. Zones hold
+ * entries of every kind, so one zone may hide a particle and a block entity at the same machine.
  */
 public final class FittedZones {
 
     /** The blocks an entry's sources were last worked out from, and the result, to reuse while neither changes. */
     private record Grouped(Map<BlockPos, Integer> blocks, int distance, List<ZoneFit.Source> sources) {}
 
-    private static final Map<String, Grouped> grouped = new HashMap<>();
+    private static final Map<KindEntry, Grouped> grouped = new HashMap<>();
     /** {@link #blocksToHide} per entry, until a rule or zone changes. */
-    private static final Map<String, Map<BlockPos, Integer>> blocksCache = new HashMap<>();
+    private static final Map<KindEntry, Map<BlockPos, Integer>> blocksCache = new HashMap<>();
     private static int blocksStamp;
     /**
      * The blocks each entry's zones were fitted to when Here was switched on for it. Regroups keep to these: a spot that
      * shows the particle again because the player deleted a rule elsewhere must not get a zone by itself.
      */
-    private static final Map<String, Map<BlockPos, Integer>> fittedTo = new HashMap<>();
+    private static final Map<KindEntry, Map<BlockPos, Integer>> fittedTo = new HashMap<>();
     /** Zones the latest scan made and still resizes and regroups. */
     private static final Set<String> managedIds = new LinkedHashSet<>();
     /** Which zone the last regroup put each source of each entry in, so the next keeps what the player did to it. */
     private static List<Regroup.Placed> placed = List.of();
     private static boolean capped;
 
-    private static final Map<List<String>, List<ZoneFit.Box>> hereBoxesCache = new HashMap<>();
+    private static final Map<List<KindEntry>, List<ZoneFit.Box>> hereBoxesCache = new HashMap<>();
     private static int hereBoxesStamp;
 
     private FittedZones() {}
@@ -81,31 +82,32 @@ public final class FittedZones {
     }
 
     /**
-     * Where [entry]'s particles need hiding, with how many spawned in each block: where they appeared, and where rules
-     * hid them during the scan but none does now, such as a zone their entry was deleted from since. For a particle that
-     * is hidden everywhere it spawned, all of those blocks. The latest scan's zones don't count as hiding anything:
-     * these are the blocks they are fitted to.
+     * Where what [entry] covers needs hiding, with how many were seen in each block: where they showed, and where rules
+     * hid them during the scan but none does now, such as a zone their entry was deleted from since. For a key that is
+     * hidden everywhere it was seen, all of those blocks. The latest scan's zones don't count as hiding anything: these
+     * are the blocks they are fitted to.
      */
-    private static Map<BlockPos, Integer> blocksToHide(String entry) {
-        int stamp = Objects.hash(PfConfig.revision(), ParticleScan.generation(), managedIds);
+    private static Map<BlockPos, Integer> blocksToHide(KindEntry entry) {
+        int stamp = Objects.hash(PfConfig.revision(), Scan.generation(), managedIds);
         if (stamp != blocksStamp) {
             blocksCache.clear();
             blocksStamp = stamp;
         }
         return blocksCache.computeIfAbsent(entry, e -> {
             Map<BlockPos, Integer> blocks = new HashMap<>();
-            for (ParticleScan.Result r : ParticleScan.resultsFor(e)) {
+            for (ScanResult r : Scan.resultsFor(e)) {
                 blocksToHide(r).forEach((pos, n) -> blocks.merge(pos, n, Integer::sum));
             }
             return Map.copyOf(blocks);
         });
     }
 
-    private static Map<BlockPos, Integer> blocksToHide(ParticleScan.Result r) {
+    private static Map<BlockPos, Integer> blocksToHide(ScanResult r) {
         Map<BlockPos, Integer> blocks = new HashMap<>(r.appeared());
-        if (PfConfig.hiddenEverywhere(ParticlePattern.KIND).stream().noneMatch(e -> FilterRules.entryMatches(e, r.particle()))) {
+        KindRules rules = KindRules.of(r.kind());
+        if (PfConfig.hiddenEverywhere(r.kind()).stream().noneMatch(e -> rules.entryMatches(e, r.key()))) {
             List<Zone> hiding = PfConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id)
-                && z.on(ParticlePattern.KIND).stream().anyMatch(e -> FilterRules.entryMatches(e, r.particle()))).toList();
+                && z.on(r.kind()).stream().anyMatch(e -> rules.entryMatches(e, r.key()))).toList();
             r.spawnBlocks().forEach((pos, n) -> {
                 if (hiding.stream().noneMatch(z -> z.contains(pos))) blocks.putIfAbsent(pos, n);
             });
@@ -114,7 +116,7 @@ public final class FittedZones {
     }
 
     /** [blocks], where [entry] needs hiding, as sources at the current distance, busiest first. */
-    private static List<ZoneFit.Source> sources(String entry, Map<BlockPos, Integer> blocks) {
+    private static List<ZoneFit.Source> sources(KindEntry entry, Map<BlockPos, Integer> blocks) {
         if (blocks.isEmpty()) return List.of();
         int distance = ScanSettings.sourceDistance();
         Grouped last = grouped.get(entry);
@@ -125,8 +127,8 @@ public final class FittedZones {
         return last.sources;
     }
 
-    /** Every source of [entry]'s particles at the current distance, busiest first; empty if the scan saw none. */
-    public static List<ZoneFit.Source> sourcesOf(String entry) {
+    /** Every source of what [entry] covers at the current distance, busiest first; empty if the scan saw none. */
+    public static List<ZoneFit.Source> sourcesOf(KindEntry entry) {
         return sources(entry, blocksToHide(entry));
     }
 
@@ -136,7 +138,7 @@ public final class FittedZones {
     }
 
     /** The [sources] no zone listing [entry] covers yet, leaving the latest scan's zones out, as they are fitted to them. */
-    private static List<ZoneFit.Source> uncovered(String entry, List<ZoneFit.Source> sources) {
+    private static List<ZoneFit.Source> uncovered(KindEntry entry, List<ZoneFit.Source> sources) {
         List<Zone> others = PfConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id) && lists(z, entry)).toList();
         return others.isEmpty() ? sources : sources.stream().filter(s -> others.stream().noneMatch(z -> covers(z, s))).toList();
     }
@@ -147,12 +149,12 @@ public final class FittedZones {
     }
 
     /** The sources switching Here on for [entry] makes zones for: the busiest {@link PfConfig#maxZones()} not covered yet. */
-    private static List<ZoneFit.Source> hereSources(String entry) {
+    private static List<ZoneFit.Source> hereSources(KindEntry entry) {
         return busiest(uncovered(entry, sourcesOf(entry)));
     }
 
     /** True if [entry] has more sources than Here makes zones for. */
-    public static boolean hasMoreSources(String entry) {
+    public static boolean hasMoreSources(KindEntry entry) {
         return uncovered(entry, sourcesOf(entry)).size() > ScanSettings.maxZones();
     }
 
@@ -166,55 +168,59 @@ public final class FittedZones {
         return managed;
     }
 
-    /** Zones that hide things here for the particles [keys]: the latest scan's, and any containing or touching their spawns. */
-    public static List<Zone> zonesAround(Collection<String> keys) {
+    /** Zones that hide things here for the keys [keys]: the latest scan's, and any containing or touching where they were seen. */
+    public static List<Zone> zonesAround(Collection<KindEntry> keys) {
         Set<Zone> zones = new LinkedHashSet<>(managedZones());
-        for (String key : keys) zones.addAll(touching(key));
+        for (KindEntry key : keys) zones.addAll(touching(key));
         return List.copyOf(zones);
     }
 
-    private static final Map<String, List<Zone>> touchingCache = new HashMap<>();
+    private static final Map<KindEntry, List<Zone>> touchingCache = new HashMap<>();
     private static int touchingStamp;
 
-    /** Zones in this world containing or touching a block where [entry]'s particles spawned; worked out once per change. */
-    private static List<Zone> touching(String entry) {
-        int stamp = Objects.hash(PfConfig.revision(), ParticleScan.generation());
+    /** Zones in this world containing or touching a block where the scan saw what [entry] covers; worked out once per change. */
+    private static List<Zone> touching(KindEntry entry) {
+        int stamp = Objects.hash(PfConfig.revision(), Scan.generation());
         if (stamp != touchingStamp) {
             touchingCache.clear();
             touchingStamp = stamp;
         }
         return touchingCache.computeIfAbsent(entry, e -> {
-            Set<BlockPos> blocks = ParticleScan.spawnBlocksFor(e);
+            Set<BlockPos> blocks = Scan.spawnBlocksFor(e);
             return PfConfig.zonesHere().stream().filter(zone -> touchesAny(zone, blocks)).toList();
         });
     }
 
-    /** What Here's switches read while it makes new zones: the zones containing or touching where a particle spawned. */
-    static final ResultTree.Hiding HIDING = new ResultTree.Hiding() {
-        @Override
-        public Collection<String> entries(String key) {
-            List<String> entries = new ArrayList<>();
-            for (Zone zone : touching(key)) entries.addAll(zone.on(ParticlePattern.KIND));
-            return entries;
-        }
+    /** What Here's switches read for [kind] while it makes new zones: the zones containing or touching where a key was seen. */
+    static ResultTree.Hiding hiding(FilterKind kind) {
+        KindRules rules = KindRules.of(kind);
+        return new ResultTree.Hiding() {
+            @Override
+            public Collection<String> entries(String key) {
+                List<String> entries = new ArrayList<>();
+                for (Zone zone : touching(new KindEntry(kind, key))) entries.addAll(zone.on(kind));
+                return entries;
+            }
 
-        @Override
-        public boolean everySpot(String key, Predicate<String> which) {
-            List<Zone> hiding = touching(key).stream()
-                .filter(z -> z.on(ParticlePattern.KIND).stream().anyMatch(e -> which.test(e) && FilterRules.entryMatches(e, key))).toList();
-            return !hiding.isEmpty() && busiest(sourcesOf(key)).stream().allMatch(s -> hiding.stream().anyMatch(z -> covers(z, s)));
-        }
-    };
+            @Override
+            public boolean everySpot(String key, Predicate<String> which) {
+                KindEntry seen = new KindEntry(kind, key);
+                List<Zone> hiding = touching(seen).stream()
+                    .filter(z -> z.on(kind).stream().anyMatch(e -> which.test(e) && rules.entryMatches(e, key))).toList();
+                return !hiding.isEmpty() && busiest(sourcesOf(seen)).stream().allMatch(s -> hiding.stream().anyMatch(z -> covers(z, s)));
+            }
+        };
+    }
 
-    /** Zones containing or touching a block where one of the particles [keys] spawned. */
-    static List<Zone> zonesTouching(Collection<String> keys) {
+    /** Zones containing or touching a block where one of the keys [keys] was seen. */
+    static List<Zone> zonesTouching(Collection<KindEntry> keys) {
         Set<Zone> zones = new LinkedHashSet<>();
-        for (String key : keys) zones.addAll(touching(key));
+        for (KindEntry key : keys) zones.addAll(touching(key));
         return List.copyOf(zones);
     }
 
-    /** Zones listing [entry], switched on or off: the latest scan's, and any around where its particles spawned. */
-    public static List<Zone> zonesFor(String entry) {
+    /** Zones listing [entry], switched on or off: the latest scan's, and any around where the scan saw what it covers. */
+    public static List<Zone> zonesFor(KindEntry entry) {
         List<Zone> zones = new ArrayList<>();
         for (Zone zone : PfConfig.zonesHere()) {
             if (!lists(zone, entry)) continue;
@@ -234,8 +240,8 @@ public final class FittedZones {
      * scan didn't make, and their other sources merged with each other and with the zones it made, as {@link #hide}
      * would. Worked out once per change.
      */
-    public static List<ZoneFit.Box> hereBoxes(List<String> entries) {
-        int stamp = Objects.hash(PfConfig.revision(), ParticleScan.generation(), ScanSettings.sourceDistance(), ScanSettings.mergePercent(), ScanSettings.maxZones());
+    public static List<ZoneFit.Box> hereBoxes(List<KindEntry> entries) {
+        int stamp = Objects.hash(PfConfig.revision(), Scan.generation(), ScanSettings.sourceDistance(), ScanSettings.mergePercent(), ScanSettings.maxZones());
         if (stamp != hereBoxesStamp) {
             hereBoxesCache.clear();
             hereBoxesStamp = stamp;
@@ -243,11 +249,11 @@ public final class FittedZones {
         return hereBoxesCache.computeIfAbsent(List.copyOf(entries), FittedZones::planHereBoxes);
     }
 
-    private static List<ZoneFit.Box> planHereBoxes(List<String> entries) {
+    private static List<ZoneFit.Box> planHereBoxes(List<KindEntry> entries) {
         Set<Zone> others = new LinkedHashSet<>();
-        for (String entry : entries) zonesFor(entry).stream().filter(z -> !managedIds.contains(z.id)).forEach(others::add);
+        for (KindEntry entry : entries) zonesFor(entry).stream().filter(z -> !managedIds.contains(z.id)).forEach(others::add);
         List<ZoneFit.Box> boxes = new ArrayList<>(others.stream().map(ZoneFit.Box::of).toList());
-        List<String> added = entries.stream().filter(FittedZones::needsZones).toList();
+        List<KindEntry> added = entries.stream().filter(FittedZones::needsZones).toList();
         if (added.isEmpty()) return List.copyOf(boxes);
         Regroup.Plan plan = plan(added);
         for (ZoneFit.Merged group : plan.groups()) {
@@ -257,7 +263,7 @@ public final class FittedZones {
     }
 
     /** True if switching Here on for [entry] makes or refits zones of the latest scan. */
-    private static boolean needsZones(String entry) {
+    private static boolean needsZones(KindEntry entry) {
         return zonesFor(entry).stream().anyMatch(z -> managedIds.contains(z.id)) || !hereSources(entry).isEmpty();
     }
 
@@ -265,10 +271,10 @@ public final class FittedZones {
      * True if switching Here on for [entries], some of them on already, would change nothing: each is on in a zone at
      * every source it gets one for. A folder can be partly on even so, when it has more sources than zones.
      */
-    static boolean nothingToAdd(List<String> entries) {
+    static boolean nothingToAdd(List<KindEntry> entries) {
         boolean on = false;
-        for (String entry : entries) {
-            List<Zone> zones = zonesFor(entry).stream().filter(z -> z.on(ParticlePattern.KIND).contains(entry)).toList();
+        for (KindEntry entry : entries) {
+            List<Zone> zones = zonesFor(entry).stream().filter(z -> z.on(entry.kind()).contains(entry.entry())).toList();
             if (!busiest(sourcesOf(entry)).stream().allMatch(s -> zones.stream().anyMatch(z -> covers(z, s)))) return false;
             on |= !zones.isEmpty();
         }
@@ -276,7 +282,7 @@ public final class FittedZones {
     }
 
     /** Where switching on Here would put zones for [entries], or the zones they are in: see {@link #hereBoxes}. */
-    public static List<AABB> previewFor(List<String> entries) {
+    public static List<AABB> previewFor(List<KindEntry> entries) {
         return hereBoxes(entries).stream().map(ZoneFit.Box::aabb).toList();
     }
 
@@ -285,11 +291,11 @@ public final class FittedZones {
      * in zones here is switched back on in them and gets zones for the sources they don't cover; if the latest scan's
      * zones list it, it is hidden at every source again, including any the player switched off or deleted.
      */
-    static void hide(List<String> entries) {
+    static void hide(List<KindEntry> entries) {
         PfConfig.batch(() -> {
-            List<String> added = new ArrayList<>();
-            for (String entry : entries) {
-                for (Zone zone : zonesFor(entry)) PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, entry, true);
+            List<KindEntry> added = new ArrayList<>();
+            for (KindEntry entry : entries) {
+                for (Zone zone : zonesFor(entry)) PfConfig.setHiddenInZone(zone, entry.kind(), entry.entry(), true);
                 if (!needsZones(entry)) continue;
                 added.add(entry);
                 fittedTo.put(entry, blocksToHide(entry));
@@ -298,14 +304,17 @@ public final class FittedZones {
         });
     }
 
-    /** Deletes the entries [which] accepts from the zones around the particles [keys]; the latest scan's zones regroup. */
-    static void show(Collection<String> keys, Predicate<String> which) {
+    /**
+     * Deletes the entries of [kind] that [which] accepts from the zones around the keys [keys]; the latest scan's
+     * zones regroup.
+     */
+    static void show(FilterKind kind, Collection<String> keys, Predicate<String> which) {
         PfConfig.batch(() -> {
             boolean managed = false;
-            fittedTo.keySet().removeIf(which);
-            for (Zone zone : zonesAround(keys)) {
-                if (zone.on(ParticlePattern.KIND).stream().noneMatch(which) && zone.off(ParticlePattern.KIND).stream().noneMatch(which)) continue;
-                PfConfig.showInZone(zone, ParticlePattern.KIND, which);
+            fittedTo.keySet().removeIf(e -> e.kind().equals(kind) && which.test(e.entry()));
+            for (Zone zone : zonesAround(keys.stream().map(k -> new KindEntry(kind, k)).toList())) {
+                if (zone.on(kind).stream().noneMatch(which) && zone.off(kind).stream().noneMatch(which)) continue;
+                PfConfig.showInZone(zone, kind, which);
                 managed |= managedIds.contains(zone.id);
             }
             if (managed) regroup(List.of());
@@ -322,22 +331,23 @@ public final class FittedZones {
         if (zone != null) managedIds.remove(zone.id);
     }
 
-    /** A zone that hides a particle but misses some spots where it appeared, and the box covering them too. */
+    /** A zone that hides a key but misses some spots where it showed, and the box covering them too. */
     public record Growth(Zone zone, ZoneFit.Box box) {}
 
     /**
-     * For a particle that appeared despite the rules: a zone in this world that hides it, with the box it would grow to
-     * so it also covers the spots where the particle appeared next to it ({@link ZoneFit#growNear}: within
+     * For a key that showed despite the rules: a zone in this world that hides it, with the box it would grow to so it
+     * also covers the spots where the key showed next to it ({@link ZoneFit#growNear}: within
      * {@link PfConfig#sourceDistance()} blocks, or that close to other such spots). Spots farther away are a separate
      * source and stay out. Of several such zones, the one growing least. Null if there is none. Zones the latest scan
      * still fits are left to it.
      */
-    public static Growth growthFor(String particle) {
-        ParticleScan.Result result = ParticleScan.result(particle);
+    public static Growth growthFor(FilterKind kind, String key) {
+        ScanResult result = Scan.result(kind, key);
         if (result == null || result.appeared().isEmpty()) return null;
+        KindRules rules = KindRules.of(kind);
         Growth best = null;
         for (Zone zone : PfConfig.zonesHere()) {
-            if (managedIds.contains(zone.id) || zone.on(ParticlePattern.KIND).stream().noneMatch(e -> FilterRules.entryMatches(e, particle))) continue;
+            if (managedIds.contains(zone.id) || zone.on(kind).stream().noneMatch(e -> rules.entryMatches(e, key))) continue;
             ZoneFit.Box current = ZoneFit.Box.of(zone);
             ZoneFit.Box grown = ZoneFit.growNear(current, result.appeared().keySet(), ScanSettings.sourceDistance());
             if (grown.sameBlocks(current)) continue;
@@ -349,7 +359,7 @@ public final class FittedZones {
     /** Grows the zone in [growth]; it keeps that size, as if edited by hand. */
     public static void grow(Growth growth) {
         if (growth == null || PfConfig.zoneById(growth.zone().id) == null) return;
-        ParticleScan.stopFitting(growth.zone());
+        Scan.stopFitting(growth.zone());
         growth.box().applyTo(growth.zone());
         PfConfig.changed();
     }
@@ -362,16 +372,16 @@ public final class FittedZones {
      * enough merge ({@link ZoneFit#merge}). Zones are reused where they overlap a group's
      * box (then where they list one of its entries), created when needed, and deleted when no longer needed.
      */
-    private static void regroup(List<String> added) {
+    private static void regroup(List<KindEntry> added) {
         PfConfig.batch(() -> applyPlan(plan(added)));
     }
 
-    private static Regroup.Plan plan(List<String> added) {
+    private static Regroup.Plan plan(List<KindEntry> added) {
         return Regroup.plan(managedZones(), placed, added, entry -> {
             Map<BlockPos, Integer> blocks = added.contains(entry) ? null : fittedTo.get(entry);
             List<ZoneFit.Source> all = blocks == null ? sourcesOf(entry) : sources(entry, blocks);
             return busiest(uncovered(entry, all)).stream().map(ZoneFit.Source::box).toList();
-        }, ScanSettings.mergePercent());
+        }, ScanSettings.mergePercent(), Scan.kinds());
     }
 
     /** Makes the managed zones match [plan]: reuses, resizes, creates and deletes zones. */
@@ -379,7 +389,7 @@ public final class FittedZones {
         List<Regroup.Member> members = plan.members();
         List<Zone> unused = new ArrayList<>(plan.managed());
         List<String> zoneIds = new ArrayList<>();
-        EntryPattern.TagCheck tags = FilterRules.tags();
+        EntryPattern.TagCheck tags = KindRules.tags();
         capped = false;
         for (ZoneFit.Merged zoneGroup : plan.groups()) {
             List<Regroup.Member> group = zoneGroup.members().stream().map(members::get).toList();
@@ -394,13 +404,15 @@ public final class FittedZones {
             unused.remove(zone);
             box.applyTo(zone);
             zoneIds.add(zone.id);
-            Set<String> on = new LinkedHashSet<>();
-            Set<String> off = new LinkedHashSet<>();
-            for (Regroup.Member m : group) (m.on() ? on : off).add(m.entry());
-            // A group switched on in the zone makes narrower entries in it redundant.
-            on.removeIf(e -> on.stream().anyMatch(o -> !o.equals(e) && ParticlePattern.covers(o, e, tags)));
-            off.removeIf(e -> on.stream().anyMatch(o -> ParticlePattern.covers(o, e, tags)));
-            zone.set(ParticlePattern.KIND, new ArrayList<>(on), new ArrayList<>(off));
+            for (FilterKind kind : Scan.kinds()) {
+                Set<String> on = new LinkedHashSet<>();
+                Set<String> off = new LinkedHashSet<>();
+                for (Regroup.Member m : group) if (m.entry().kind().equals(kind)) (m.on() ? on : off).add(m.entry().entry());
+                // A group switched on in the zone makes narrower entries in it redundant.
+                on.removeIf(e -> on.stream().anyMatch(o -> !o.equals(e) && EntryPattern.covers(kind, o, e, tags)));
+                off.removeIf(e -> on.stream().anyMatch(o -> EntryPattern.covers(kind, o, e, tags)));
+                zone.set(kind, new ArrayList<>(on), new ArrayList<>(off));
+            }
         }
         for (Zone zone : unused) {
             PfConfig.deleteZone(zone);
@@ -428,13 +440,13 @@ public final class FittedZones {
             }
         }
         if (best != null) return best;
-        String lead = group.get(0).entry();
+        KindEntry lead = group.get(0).entry();
         for (Zone zone : unused) if (lists(zone, lead)) return zone;
         for (Zone zone : unused) if (group.stream().anyMatch(m -> lists(zone, m.entry()))) return zone;
         return null;
     }
 
-    private static boolean lists(Zone zone, String entry) {
-        return zone.on(ParticlePattern.KIND).contains(entry) || zone.off(ParticlePattern.KIND).contains(entry);
+    private static boolean lists(Zone zone, KindEntry entry) {
+        return zone.on(entry.kind()).contains(entry.entry()) || zone.off(entry.kind()).contains(entry.entry());
     }
 }

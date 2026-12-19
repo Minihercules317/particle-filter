@@ -9,8 +9,8 @@ import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import particlefilter.scan.ParticleScan;
-import particlefilter.scan.ResultTree;
+import filtercore.scan.Scan;
+import filtercore.scan.ResultTree;
 import pftest.mixin.MouseHandlerAccess;
 
 import java.util.ArrayList;
@@ -135,7 +135,7 @@ final class Menu {
     }
 
     static List<ResultTree.Node> tree() {
-        return ResultTree.build(ParticleScan.results().stream().map(r -> new ResultTree.Item(r.particle(), r.count(), r.allHidden())).toList());
+        return Scan.tree();
     }
 
     /** The Here switch of the row named [name]: a particle's id, or a mod's namespace for its folder. */
