@@ -117,8 +117,8 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 3. Step 5: release tooling per mod done 2026-12-19 (`design/filter-core.md`, step 5). Left before releasing
    Particle Filter 1.4.0 on Filter Core 1.0.0: the Filter Core CurseForge project exists (1887664, slug `filter-core`, made
    2026-12-19, in `scripts/mods.sh`; dry runs pass; was still a preview then, so check it is approved before the first
-   Particle Filter upload, which names it as a dependency); the owner OKs the two changelog drafts
-   and the project text (`~/Work/notes/filtercore-curseforge.md`); bump Particle Filter to 1.4.0; merge into main and
+   Particle Filter upload, which names it as a dependency); the owner OK'd the two changelog drafts (2026-12-19)
+   and the project text (`~/Work/notes/filtercore-curseforge.md`); bump Particle Filter to 1.4.0 (done 2026-12-19, `717de65`: build, 249 + 38 unit tests per version, runClientTest 31 of 31 on both, bench check passed; jars in ATM10SKY for the owner to play); merge into main and
    push (owner's OK: public repo); then the `release` skill, Filter Core first.
 
 ## Gotchas
