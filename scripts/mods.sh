@@ -15,8 +15,7 @@ mod_info() {
     filtercore)
       MOD_BRANCH=core MOD_NAME="Filter Core" MOD_CHANGELOG=core/CHANGELOG.md
       MOD_TARGETS="1.21.1-neoforge 1.20.1-forge" MOD_REQUIRES=""
-      # Filled in once the owner has made the project on CurseForge.
-      MOD_CF_ID="" MOD_CF_SLUG=""
+      MOD_CF_ID=1887664 MOD_CF_SLUG=filter-core
       MOD_CREDIT="the idea, design decisions and in-game testing" ;;
     particlefilter)
       MOD_BRANCH=particle MOD_NAME="Particle Filter" MOD_CHANGELOG=CHANGELOG.md

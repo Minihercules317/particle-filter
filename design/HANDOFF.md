@@ -115,8 +115,9 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 2. Done 2026-12-19 (owner chose plain "Filter" as the shared menu's name: sidebar title, key category, Open Filter Menu, Filter settings; generic wording elsewhere; Particle Filter's typing help moved to its own guide section). Was: core texts still say "particles" or "Particle Filter" (`filtercore.title` in the sidebar even with Render Filter
    alone, `hidden.empty.body`, the guide's core sections): reword before a second module ships (step 2's note).
 3. Step 5: release tooling per mod done 2026-12-19 (`design/filter-core.md`, step 5). Left before releasing
-   Particle Filter 1.4.0 on Filter Core 1.0.0: the owner makes the Filter Core CurseForge project and gives its id and
-   slug (fill `MOD_CF_ID`/`MOD_CF_SLUG` in `scripts/mods.sh`, then a dry run); the owner OKs the two changelog drafts
+   Particle Filter 1.4.0 on Filter Core 1.0.0: the Filter Core CurseForge project exists (1887664, slug `filter-core`, made
+   2026-12-19, in `scripts/mods.sh`; dry runs pass; was still a preview then, so check it is approved before the first
+   Particle Filter upload, which names it as a dependency); the owner OKs the two changelog drafts
    and the project text (`~/Work/notes/filtercore-curseforge.md`); bump Particle Filter to 1.4.0; merge into main and
    push (owner's OK: public repo); then the `release` skill, Filter Core first.
 
