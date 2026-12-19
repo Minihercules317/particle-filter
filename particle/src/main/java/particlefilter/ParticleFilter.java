@@ -6,21 +6,16 @@ import filtercore.FilterCore;
 import filtercore.api.ModuleRegistries;
 import filtercore.config.PfConfig;
 import filtercore.filter.KindRules;
-import filtercore.gui.ParticleFilterScreen;
-import filtercore.gui.page.HiddenPage;
-import filtercore.gui.page.ScanPage;
-import filtercore.gui.page.ZonesPage;
-import filtercore.scan.Scan;
 import filtercore.world.GameWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 import org.lwjgl.glfw.GLFW;
@@ -35,14 +30,16 @@ import particlefilter.scan.ParticleScanner;
 import java.util.Optional;
 
 /**
- * Client-only setup of the particle kind: the keybinds, per-tick work, {@code /particles}, the particle scanner of the
+ * Client-only setup of the particle kind: the keybinds, per-tick work, {@code /particles} (now pointing to the core's
+ * {@code /filter}), the particle scanner of the
  * core's Scan page, the guide sections and the kind's menu it adds to {@link ModuleRegistries}. Filter Core ({@link FilterCore}) runs those
  * registries from each mod loader's events; on Forge this may run before or after the core's own setup.
  */
 public final class ParticleFilter {
 
     public static final String MOD_ID = "particlefilter";
-    public static final String COMMAND = "particles";
+    /** The command that opened the menu up to 1.3.0; it now answers in chat with the core's {@code /filter}. */
+    public static final String OLD_COMMAND = "particles";
     public static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
 
     /** After the core's own pages, guide sections and tick work ({@link ModuleRegistries#CORE}). */
@@ -76,23 +73,29 @@ public final class ParticleFilter {
         return new KeyMapping("key.particlefilter." + name, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, FilterCore.KEY_CATEGORY);
     }
 
+    /**
+     * {@code /particles}, and its old {@code scan}, {@code hidden} and {@code zones}, open nothing: a chat line points
+     * to the same {@code /filter} command (owner, 2026-12-19), clickable to put it in the chat box.
+     */
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal(COMMAND)
-            .executes(ctx -> FilterCore.openNextTick(() -> new ParticleFilterScreen(null, null)))
-            .then(Commands.literal("scan").executes(ctx -> FilterCore.openNextTick(ParticleFilter::scanAndOpen)))
-            .then(Commands.literal("hidden").executes(ctx -> FilterCore.openNextTick(() -> new ParticleFilterScreen(null, HiddenPage.ID))))
-            .then(Commands.literal("zones").executes(ctx -> FilterCore.openNextTick(() -> new ParticleFilterScreen(null, ZonesPage.ID)))));
+        var command = Commands.literal(OLD_COMMAND).executes(ctx -> pointToFilter(""));
+        for (String page : new String[]{"scan", "hidden", "zones"}) command.then(Commands.literal(page).executes(ctx -> pointToFilter(" " + page)));
+        dispatcher.register(command);
     }
 
-    /** Starts a scan at the crosshair and opens the Scan tab, which fills in when the scan finishes. */
-    private static Screen scanAndOpen() {
-        Scan.start();
-        return new ParticleFilterScreen(null, ScanPage.ID);
+    private static int pointToFilter(String rest) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return 0;
+        String command = "/" + FilterCore.COMMAND + rest;
+        Component link = Component.literal(command).withStyle(style -> style.withColor(ChatFormatting.AQUA).withUnderlined(true)
+            .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command)));
+        player.displayClientMessage(Component.translatable("particlefilter.command.moved", link, "/" + OLD_COMMAND + rest), false);
+        return 1;
     }
 
     private static void handleKeys() {
         Minecraft mc = Minecraft.getInstance();
-        while (SCAN.consumeClick()) mc.setScreen(scanAndOpen());
+        while (SCAN.consumeClick()) mc.setScreen(FilterCore.scanAndOpen());
         while (TOGGLE_BLOCK.consumeClick()) toggleTargetedBlock(mc);
     }
 

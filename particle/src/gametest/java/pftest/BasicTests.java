@@ -121,12 +121,22 @@ final class BasicTests {
             Check.equal("rules after the second press", List.of(), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
         });
 
-        test("/particles opens the menu on the page asked for", () -> {
+        test("/filter opens the menu on the page asked for", () -> {
             for (String page : List.of(HiddenPage.ID, ZonesPage.ID)) {
-                Check.that("the game doesn't know /particles " + page, Game.get(() -> ClientCommandHandler.runCommand("particles " + page)));
+                Check.that("the game doesn't know /filter " + page, Game.get(() -> ClientCommandHandler.runCommand("filter " + page)));
                 Game.ticks(2);
                 Check.equal("the page shown", page, Game.get(() -> Game.MC.screen instanceof ParticleFilterScreen menu ? menu.pageId() : null));
                 Menu.close();
+            }
+        });
+
+        test("/particles opens nothing and points to /filter in chat", () -> {
+            for (String page : List.of("", " hidden")) {
+                Check.that("the game doesn't know /particles" + page, Game.get(() -> ClientCommandHandler.runCommand("particles" + page)));
+                Game.ticks(2);
+                Check.equal("the screen shown", null, Game.get(() -> Game.MC.screen));
+                String line = Game.get(BasicTests::lastChatLine);
+                Check.that("the last chat line doesn't name /filter" + page + ": " + line, line.contains("/filter" + page));
             }
         });
 
@@ -142,5 +152,17 @@ final class BasicTests {
             Check.that("KeyboardInput has no walking hook", java.util.Arrays.stream(KeyboardInput.class.getDeclaredMethods())
                 .anyMatch(method -> method.getName().contains("filtercore$walkInMenu")));
         });
+    }
+
+    /** The newest line in the chat, as text (read from the chat's own list: the game has no getter for it). */
+    private static String lastChatLine() {
+        try {
+            var field = net.minecraft.client.gui.components.ChatComponent.class.getDeclaredField("allMessages");
+            field.setAccessible(true);
+            List<?> messages = (List<?>) field.get(Game.MC.gui.getChat());
+            return messages.isEmpty() ? "" : ((net.minecraft.client.GuiMessage) messages.get(0)).content().getString();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

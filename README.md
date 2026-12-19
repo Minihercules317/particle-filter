@@ -51,7 +51,7 @@ Screenshots are from All the Mods 10: To the Sky.
 
 ## Usage
 
-Open the menu with **`/particles`** or the **Open Particle Filter** keybind. It reopens on the page you last used until you leave the world or server. Drag its background to move it and its right or bottom edge to resize it; it reopens where you left it, and a double-click on the background puts it back. The **?** button at the top opens a short quick start guide. The sidebar has three pages and the Active rules switch:
+Open the menu with **`/filter`** (`/particles` in 1.3.0 and earlier; it now points to `/filter` in chat) or the **Open Particle Filter** keybind. It reopens on the page you last used until you leave the world or server. Drag its background to move it and its right or bottom edge to resize it; it reopens where you left it, and a double-click on the background puts it back. The **?** button at the top opens a short quick start guide. The sidebar has three pages and the Active rules switch:
 
 - **Scan:** look at where the unwanted particles are coming from, press **Scan**, and switch on **Everywhere** or **Here** next to each particle or folder you want gone. The game keeps running while the menu is open, so the scan collects while you wait.
 - **Hidden:** everything hidden and where. Switch entries off and on, delete them (or a whole zone), or type an ID or group to hide it directly (Enter hides it as a particle, or as a block when it only works as one, such as `#c:ores`; the text turns red if it isn't valid).
@@ -62,10 +62,10 @@ Commands (client-side only; nothing is sent to the server):
 
 | Command | Does |
 |---|---|
-| `/particles` | Opens the menu on the last page used in this world or server |
-| `/particles scan` | Starts a scan at your crosshair and opens the Scan page |
-| `/particles hidden` | Opens the Hidden page |
-| `/particles zones` | Opens the Zones page |
+| `/filter` | Opens the menu on the last page used in this world or server |
+| `/filter scan` | Starts a scan at your crosshair and opens the Scan page |
+| `/filter hidden` | Opens the Hidden page |
+| `/filter zones` | Opens the Zones page |
 
 Keybinds (unbound by default, under Controls → Particle Filter): Open Particle Filter, Scan Particles at Crosshair, Hide/Show Breaking Particles of Targeted Block, Always Show Zone Outlines, Cycle Active Rules, Hold to Show All Particles.
 

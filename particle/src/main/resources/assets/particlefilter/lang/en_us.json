@@ -3,6 +3,7 @@
   "key.particlefilter.toggle_block": "Hide/Show Breaking Particles of Targeted Block",
 
 
+  "particlefilter.command.moved": "%2$s is now %1$s: the menu is shared with other filter mods, so it has a shorter name.",
   "particlefilter.particle.typed.tooltip": "%s\nParticle type ID",
   "particlefilter.particle.untyped.tooltip": "%s\nThis particle was created by a mod without a particle type, so it is matched by its class name",
 

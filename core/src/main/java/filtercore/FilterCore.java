@@ -1,6 +1,7 @@
 package filtercore;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.CommandDispatcher;
 import filtercore.api.MenuPage;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.SettingSwitch;
@@ -23,6 +24,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
@@ -37,6 +40,8 @@ import java.util.function.Supplier;
 public final class FilterCore {
 
     public static final String MOD_ID = "filtercore";
+    /** The command opening the menu: {@code /filter}. */
+    public static final String COMMAND = "filter";
 
     /**
      * Shared with Particle Filter's keys. The core's keys keep their {@code key.particlefilter.*} names, so binds saved
@@ -84,6 +89,7 @@ public final class FilterCore {
         });
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, FilterCore::openPendingScreen);
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, FilterCore::handleKeys);
+        ModuleRegistries.COMMANDS.add(ModuleRegistries.CORE, FilterCore::registerCommands);
         // First in the sidebar; it lists what the modules' scanners record.
         ModuleRegistries.PAGES.add(ModuleRegistries.FIRST, new MenuPage(ScanPage.ID, "filtercore.tab.scan", ScanPage::new));
         ModuleRegistries.PAGES.add(ModuleRegistries.CORE, new MenuPage(HiddenPage.ID, "filtercore.tab.hidden", HiddenPage::new));
@@ -95,6 +101,24 @@ public final class FilterCore {
         for (String section : new String[]{"filtercore.guide.hidden", "filtercore.guide.zones", "filtercore.guide.rules"}) {
             ModuleRegistries.GUIDE.add(ModuleRegistries.CORE, section);
         }
+    }
+
+    /**
+     * {@code /filter}, opening the menu (every module's pages), with {@code scan}, {@code hidden} and {@code zones} for
+     * a page. The core's, since the menu is: any module alone needs it.
+     */
+    private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal(COMMAND)
+            .executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, null)))
+            .then(Commands.literal("scan").executes(ctx -> openNextTick(FilterCore::scanAndOpen)))
+            .then(Commands.literal("hidden").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, HiddenPage.ID))))
+            .then(Commands.literal("zones").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, ZonesPage.ID)))));
+    }
+
+    /** Starts a scan at the crosshair and opens the Scan page, which fills in when the scan finishes. */
+    public static Screen scanAndOpen() {
+        Scan.start();
+        return new ParticleFilterScreen(null, ScanPage.ID);
     }
 
     /** The settings opened with Config in the loader's mod list; in a world they also open the menu. */
