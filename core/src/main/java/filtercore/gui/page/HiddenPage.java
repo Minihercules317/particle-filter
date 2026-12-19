@@ -277,7 +277,10 @@ public class HiddenPage extends Page {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY) {
         if (screen.panel().isEmpty()) {
-            screen.drawEmptyState(g, Component.translatable("filtercore.hidden.empty"), Component.translatable("filtercore.hidden.empty.body"),
+            // Only mention typing an ID while some kind has a box for it.
+            boolean box = ModuleRegistries.KINDS.all().stream().anyMatch(menu -> menu.addBox() != null);
+            screen.drawEmptyState(g, Component.translatable("filtercore.hidden.empty"),
+                Component.translatable(box ? "filtercore.hidden.empty.body" : "filtercore.hidden.empty.body_scan"),
                 screen.cx() + screen.cw() / 2, emptyStateTop(screen.panel().getY(), screen.bodyBottom()), screen.cw());
         }
     }
