@@ -124,6 +124,12 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    into main (CI makes its GitHub release and CurseForge upload, which starts CurseForge's review of the new project;
    main, website and README stay on 1.3.0), once they have played the 1.4.0 jars in ATM10SKY. Particle Filter 1.4.0
    (merge into main, push, `particlefilter-v1.4.0`) only after Filter Core is approved on CurseForge.
+   Done 2026-12-19: branch pushed (after the history scrub), `filtercore-v1.0.0` released by CI: GitHub release
+   "Filter Core 1.0.0" (not marked latest; v1.3.0 still is), jars' SHA-256 checked against the notes (and equal to the
+   local build's), CurseForge files 10454048 (Forge 1.20.1) and 10454049 (NeoForge 1.21.1) uploaded to project 1887664,
+   waiting for CurseForge's review. Next: once Filter Core is approved, merge into main, push, tag
+   `particlefilter-v1.4.0` (the `release` skill from step 4). CI notes: GitHub warns its actions run on Node 20, now
+   forced onto Node 24; bump `actions/*` and `gradle/actions` to newer majors some time.
 
 ## Gotchas
 - Never push the local branch `filter-core-prescrub`: it is `feature/filter-core` before 2026-12-19's history rewrite,
