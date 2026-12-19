@@ -146,6 +146,8 @@ if (core != null) {
                     systemProperty("rfbench.side", providers.gradleProperty("side").getOrElse("24"))
                     systemProperty("rfbench.blocks", providers.gradleProperty("blocks").getOrElse("6"))
                     systemProperty("rfbench.mixedBlocks", providers.gradleProperty("mixedBlocks").getOrElse("4"))
+                    systemProperty("rfbench.freezeTop", providers.gradleProperty("freezeTop").getOrElse("5"))
+                    systemProperty("renderfilter.freezeReplay", providers.gradleProperty("freezeReplay").getOrElse("false"))
                 } else {
                     programArguments.addAll("--width", "1280", "--height", "720")
                     jvmArguments.add("-Xmx2G")

@@ -45,6 +45,7 @@ import net.minecraft.world.phys.Vec3;
 import renderfilter.FlywheelHook;
 import renderfilter.FrameStats;
 import renderfilter.RenderFilter;
+import renderfilter.RenderFreeze;
 import renderfilter.RenderProfiler;
 
 import java.util.ArrayList;
@@ -504,6 +505,87 @@ final class Mixed {
         Game.ticks(100);
         Game.sleep(4000);
         Bench.info(String.format(Locale.ROOT, "  %-10s nothing in the scene: %s", path, measure(seconds).line()));
+        RenderFilter.clearZones();
+        RenderFilter.setTypes(RenderFilter.DEFAULT_TYPES, List.of());
+        RenderFilter.setEnabled(true);
+    }
+
+    // ------------------------------------------------------------------ Frozen but visible (prototype)
+
+    /**
+     * Freezing (prototype, {@code renderfilter.RenderFreeze}): every station's block entity type frozen in a zone around
+     * everything. Checks that frozen objects are still drawn, from recordings made once (not every frame), and recorded
+     * again when the server sends new data; then measures what freezing saves against what hiding saves, for every
+     * station block type at once and for the most expensive ones alone.
+     */
+    static void freeze() {
+        int blocks = Integer.getInteger("rfbench.mixedBlocks", 4);
+        int seconds = Integer.getInteger("rfbench.blockSeconds", 8);
+        int top = Integer.getInteger("rfbench.freezeTop", 5);
+        teleport();
+        Game.ticks(100);
+        RenderFilter.clearZones();
+        RenderFilter.addZone(ALL_A, ALL_B);
+        RenderFilter.setTypes(List.of(), List.of());
+        RenderFilter.setEnabled(true);
+        Game.ticks(40);
+        String path = Bench.SHADERS ? "shaders" : Bench.backend();
+        Bench.info("");
+        Bench.info("Freeze (prototype), mixed scene (" + path + "): every station block entity type frozen in a zone around everything");
+        Game.screenshot("f1-freeze-" + path + "-off");
+        RenderProfiler.Report shown = profile(5);
+
+        RenderFilter.setTypes(List.of(), List.of(), blockIds());
+        Game.ticks(60);
+        long rec0 = RenderFreeze.records, rep0 = RenderFreeze.replays;
+        Game.ticks(60);
+        long rec1 = RenderFreeze.records, rep1 = RenderFreeze.replays;
+        Bench.info("  " + Game.get(RenderFilter::status));
+        Bench.check("freeze: no new recordings while nothing changes (" + (rec1 - rec0) + " in 3 s)", rec1 == rec0);
+        Bench.check("freeze: frozen objects drawn from recordings (" + (rep1 - rep0) + " replays in 3 s)", rep1 > rep0);
+        Game.screenshot("f2-freeze-" + path + "-on");
+        RenderProfiler.Report frozen = profile(5);
+        logProfile("freeze, " + path + ", station block types frozen", frozen);
+        for (Station s : STATIONS) {
+            if (s.entity()) continue;
+            RenderProfiler.Row before = shown.row(s.id()), after = frozen.row(s.id());
+            if (before == null || before.calls() == 0) continue; // drawn by Flywheel, or draws nothing here: not frozen
+            boolean drawn = after != null && after.calls() > 0 && after.skipped() == 0;
+            Bench.check(String.format(Locale.ROOT, "freeze: %s still drawn (%.1f -> %.1f calls/frame, renderer %.3f -> %.3f ms/frame)", s.id(),
+                before.calls(), after == null ? 0 : after.calls(), before.totalMs(), after == null ? 0 : after.totalMs()), drawn);
+        }
+
+        // New data from the server (a sign's text) makes that sign record again.
+        long rec2 = RenderFreeze.records;
+        BlockPos signAt = at(rowOf("minecraft:sign"), 3);
+        Game.server(level -> {
+            if (level.getBlockEntity(signAt) instanceof SignBlockEntity sign) {
+                sign.setText(new SignText().setMessage(0, Component.literal("changed")), true);
+                sign.setChanged();
+                level.sendBlockUpdated(signAt, sign.getBlockState(), sign.getBlockState(), 3);
+            }
+        });
+        Game.ticks(20);
+        long again = RenderFreeze.records - rec2;
+        Bench.check("freeze: a sign is recorded again after the server sends new text (" + again + " recordings)", again >= 1 && again <= 4);
+        Game.screenshot("f3-freeze-" + path + "-sign-changed");
+
+        // Frame times: freezing against hiding, everything at once, then the most expensive types alone.
+        RenderFilter.setTypes(List.of(), List.of());
+        Game.sleep(8000); // warm up
+        Result allFrozen = ab("freeze: every station block type", blocks, seconds, () -> RenderFilter.setTypes(List.of(), List.of(), blockIds()));
+        Result allHidden = ab("hide: every station block type", blocks, seconds, () -> RenderFilter.setTypes(blockIds(), List.of()));
+        Bench.info(String.format(Locale.ROOT, "  -> every station block type: freezing saved %.3f ms/frame, hiding %.3f", allFrozen.savedMs(), allHidden.savedMs()));
+        List<RenderProfiler.Row> picks = shown.rows().stream()
+            .filter(r -> r.kind().equals("block") && r.calls() > 0 && blockIds().contains(r.id())).limit(top).toList();
+        for (RenderProfiler.Row row : picks) {
+            String id = row.id();
+            Result f = ab("freeze: " + id, blocks, seconds, () -> RenderFilter.setTypes(List.of(), List.of(), List.of(id)));
+            Result h = ab("hide: " + id, blocks, seconds, () -> RenderFilter.setTypes(List.of(id), List.of()));
+            RenderProfiler.Row replay = frozen.row(id);
+            Bench.info(String.format(Locale.ROOT, "  -> %s: profiler %.3f ms/frame drawn, %.3f replayed; freezing saved %.3f ms/frame, hiding %.3f",
+                id, row.totalMs(), replay == null ? 0 : replay.totalMs(), f.savedMs(), h.savedMs()));
+        }
         RenderFilter.clearZones();
         RenderFilter.setTypes(RenderFilter.DEFAULT_TYPES, List.of());
         RenderFilter.setEnabled(true);

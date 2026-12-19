@@ -30,7 +30,7 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   opening or closing animation"; whole machines are block entities too (most of Oritech's). This is the private
   repo's "step 2, frozen but visible". Its tests found that stopping the animation alone saves almost nothing (the
   cost is redrawing every frame), so freezing means drawing once and reusing the copy; untested, Iris is the risk.
-  When in the plan: asked (before or after 4.5).
+  When in the plan: owner, 2026-12-19, "prototype freezing first, then we'll see about 4.5"; prototype done.
 - The Render page is part of the Scan page (owner chose "2C"): one Scan button measures particles, block entities and
   entities together, and the results list them with the same Everywhere and Here switches.
 
@@ -80,19 +80,22 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 - Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
-- ATM10SKY: the 1.3.0 release jar `particlefilter-neoforge-1.3.0+1.21.1.jar` came back into the mods folder 16 s after
-  `mc-deploy` installed the dev jars (17:29:14 → 17:29:30), most likely the CurseForge app restoring the mod it
-  manages. The owner's check still ran the dev jar (the log shows `KeyboardInputMixin` only from
-  `filtercore.mixins.json`; 1.3.0's own config also has it), but with both in the folder a later launch may pick
-  either. It happened again on 2026-12-19 (back at 09:21:06, 90 s after `mc-deploy`). Fix in the CurseForge app (disable or remove Particle Filter in the instance), and maybe teach `mc-deploy`.
+- (Resolved 2026-12-19) ATM10SKY's duplicate 1.3.0 release jar: the CurseForge app kept restoring the mod it
+  managed after `mc-deploy`; the owner removed Particle Filter from the instance in the app, and the mods folder now
+  holds only the dev jars (checked). `mc-deploy pf` also installs Render Filter now (toolbox `63f0d1c`).
 
 
 ## In progress
 Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
-0. Freeze but keep visible (owner's request above): decide with the owner whether a prototype comes before 4.5
-   (a per-entry Hide or Freeze choice may change the core's entries, so the API) or after.
+0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
+   in the private repo). The owner decides what next: merging a chunk section's frozen copies into one buffer (for
+   cables and pipes), then freezing in the saved rules and menu, before 4.5 ("then we'll see about 4.5").
+0b. `/filter` instead of `/particles` opens the menu (owner, 2026-12-19: "before we freeze particle core, fold in
+   switching the command that opens the gui to /filter"): the core registers it, since the menu is the core's and
+   Render Filter alone needs it too. With the core texts' rewording (3 below), before 4.5. Whether `/particles` stays as
+   an alias for 1.3.0 players: ask.
 1. Step 4.5: freeze `filtercore.api` (modules import only it; move what Render Filter and Particle Filter use
    there). Not yet looked at by the owner: the Scan page with render rows (bench screenshot `8-scan-page.png` in
    `run/render-1.21.1-neoforge-bench/screenshots/`); worth showing them, or a dev run with Create, before 4.5.

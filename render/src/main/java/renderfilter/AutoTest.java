@@ -105,7 +105,7 @@ public final class AutoTest {
                 RenderFilter.setEnabled(true);
                 return null;
             });
-            int comparisons = 1 + o.topTypes();
+            int comparisons = 2 + 2 * o.topTypes();
             int seconds = 5 + o.profileSeconds() + comparisons * o.blocks() * (o.blockSeconds() + o.settleSeconds());
             tell(String.format(Locale.ROOT, "Render Filter test: hold still and don't touch anything for about %d minutes.", Math.round(seconds / 60.0)));
             sleep(5000, start);
@@ -119,13 +119,16 @@ public final class AutoTest {
             checkStill(start);
 
             List<Comparison> results = new ArrayList<>();
-            results.add(compare("everything with a renderer nearby (all types)", List.of("*"), List.of("*"), profile.totalRendererMs(), o, start));
+            results.add(compare("everything with a renderer nearby (all types)", List.of("*"), List.of("*"), List.of(), profile.totalRendererMs(), o, start));
+            // Freezing (prototype): every block entity drawn from a recording; entities can't be frozen.
+            results.add(compare("frozen: every block entity nearby", List.of(), List.of(), List.of("*"), profile.totalRendererMs(), o, start));
             int picked = 0;
             for (RenderProfiler.Row row : profile.rows()) {
                 if (picked >= o.topTypes()) break;
                 if (row.totalMs() < 0.01 || row.id().equals("minecraft:player")) continue;
                 boolean entity = row.kind().equals("entity");
-                results.add(compare(row.id(), entity ? List.of() : List.of(row.id()), entity ? List.of(row.id()) : List.of(), row.totalMs(), o, start));
+                results.add(compare(row.id(), entity ? List.of() : List.of(row.id()), entity ? List.of(row.id()) : List.of(), List.of(), row.totalMs(), o, start));
+                if (!entity) results.add(compare("frozen: " + row.id(), List.of(), List.of(), List.of(row.id()), row.totalMs(), o, start));
                 picked++;
             }
             Result result = report(o, label, startedAt, start, profile, results);
@@ -141,13 +144,14 @@ public final class AutoTest {
         }
     }
 
-    /** Alternating blocks (off, on, on, off, ...) of nothing hidden against [blocks]/[entities] hidden. */
-    private static Comparison compare(String what, List<String> blocks, List<String> entities, double predicted, Options o, Vec3 start) {
+    /** Alternating blocks (off, on, on, off, ...) of nothing hidden against [blocks]/[entities] hidden and [frozen] frozen. */
+    private static Comparison compare(String what, List<String> blocks, List<String> entities, List<String> frozen, double predicted,
+                                      Options o, Vec3 start) {
         List<Double> off = new ArrayList<>(), on = new ArrayList<>();
         for (int i = 0; i < o.blocks(); i++) {
             boolean hide = i % 4 == 1 || i % 4 == 2;
             onClient(() -> {
-                RenderFilter.setTypes(hide ? blocks : List.of(), hide ? entities : List.of());
+                RenderFilter.setTypes(hide ? blocks : List.of(), hide ? entities : List.of(), hide ? frozen : List.of());
                 return null;
             });
             sleep(o.settleSeconds() * 1000L, start);
@@ -168,15 +172,16 @@ public final class AutoTest {
     }
 
     private static Result report(Options o, String label, String startedAt, Vec3 at, RenderProfiler.Report profile, List<Comparison> results) throws Exception {
-        Comparison all = results.get(0);
-        String summary = String.format(Locale.ROOT, "Now %.0f FPS (%.2f ms per frame). Hiding everything with a renderer nearby: %.0f FPS (%.2f ms).",
-            1000 / all.offMs(), all.offMs(), 1000 / all.onMs(), all.onMs());
+        Comparison all = results.get(0), frozen = results.get(1);
+        String summary = String.format(Locale.ROOT, "Now %.0f FPS (%.2f ms per frame). Hiding everything with a renderer nearby: %.0f FPS (%.2f ms). "
+                + "Freezing every block entity nearby: %.0f FPS (%.2f ms).",
+            1000 / all.offMs(), all.offMs(), 1000 / all.onMs(), all.onMs(), 1000 / frozen.onMs(), frozen.onMs());
         List<String> lines = new ArrayList<>();
         lines.add("Render Filter test" + (label.isEmpty() ? "" : " (" + label + ")") + ", started " + startedAt);
         lines.add("");
         lines.add(summary);
         lines.add("");
-        lines.add("What hiding saves here (milliseconds per frame; more saved = more FPS):");
+        lines.add("What hiding or freezing (\"frozen:\" rows) saves here (milliseconds per frame; more saved = more FPS):");
         lines.add(String.format(Locale.ROOT, "  %-48s %9s %9s %9s %9s %10s", "hidden", "shown ms", "hidden ms", "saved ms", "noise +-", "profiler"));
         for (Comparison c : results) {
             lines.add(String.format(Locale.ROOT, "  %-48s %9.2f %9.2f %9.2f %9.2f %10.2f", c.what(), c.offMs(), c.onMs(), c.savedMs(), c.noiseMs(), c.predictedMs()));
@@ -186,6 +191,7 @@ public final class AutoTest {
         lines.add("blocks of the same setting, so a saving smaller than the noise means nothing. \"profiler\" is the CPU time the");
         lines.add("profiler gave that type; under shaders the real saving is usually larger.");
         lines.add("");
+        lines.add("Freezing (prototype): " + onClient(RenderFilter::status));
         lines.add("Conditions: " + profile.header());
         lines.add(String.format(Locale.ROOT, "Camera at %.1f %.1f %.1f; zone %d blocks around it; %d blocks of %d s per comparison, %d s settle after each switch.",
             at.x, at.y, at.z, o.radius(), o.blocks(), o.blockSeconds(), o.settleSeconds()));

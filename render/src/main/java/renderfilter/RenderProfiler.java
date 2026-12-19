@@ -137,7 +137,8 @@ public final class RenderProfiler {
         STATS.computeIfAbsent(type, t -> new Stat()).skipped++;
     }
 
-    private static boolean shadowPass() {
+    /** Whether Iris is drawing its shadow pass. */
+    static boolean shadowPass() {
         if (IRIS_SHADOW_PASS == null) return false;
         try {
             return (boolean) IRIS_SHADOW_PASS.invokeExact();

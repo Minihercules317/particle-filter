@@ -28,13 +28,15 @@ import java.util.Set;
  * counts as in a zone by its block's center, an entity by its position. The camera entity (the player you look
  * through) is never hidden.
  */
-public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRules<EntityType<?>> entities) {
+public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRules<EntityType<?>> entities,
+                          ResolvedRules<BlockEntityType<?>> frozen) {
 
-    public static final RenderRules NONE = new RenderRules(ResolvedRules.none(), ResolvedRules.none());
+    public static final RenderRules NONE = new RenderRules(ResolvedRules.none(), ResolvedRules.none(), ResolvedRules.none());
 
     /** The saved rules: Filter Core's compiled snapshots of the two kinds, Active rules and Show All applied. */
     public static RenderRules from(KindRules.Snapshot blockRules, KindRules.Snapshot entityRules) {
-        return new RenderRules(blockRules.resolve(RenderKinds.blockEntityTypes()), entityRules.resolve(RenderKinds.entityTypes()));
+        return new RenderRules(blockRules.resolve(RenderKinds.blockEntityTypes()), entityRules.resolve(RenderKinds.entityTypes()),
+            ResolvedRules.none());
     }
 
     /**
@@ -42,9 +44,16 @@ public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRule
      * type id ({@code create:water_wheel}), a namespace ({@code create:*}) or {@code *} (every type of that kind).
      */
     public static RenderRules of(Collection<String> blockPatterns, Collection<String> entityPatterns, List<AABB> zones) {
+        return of(blockPatterns, entityPatterns, List.of(), zones);
+    }
+
+    /** The same, with the block entity types [frozenPatterns] match frozen (drawn from a recording) in the zones. */
+    public static RenderRules of(Collection<String> blockPatterns, Collection<String> entityPatterns, Collection<String> frozenPatterns,
+                                 List<AABB> zones) {
         Set<BlockEntityType<?>> blockTypes = Set.copyOf(resolve(BuiltInRegistries.BLOCK_ENTITY_TYPE, blockPatterns));
         Set<EntityType<?>> entityTypes = Set.copyOf(resolve(BuiltInRegistries.ENTITY_TYPE, entityPatterns));
-        return new RenderRules(inZones(blockTypes, zones), inZones(entityTypes, zones));
+        Set<BlockEntityType<?>> frozenTypes = Set.copyOf(resolve(BuiltInRegistries.BLOCK_ENTITY_TYPE, frozenPatterns));
+        return new RenderRules(inZones(blockTypes, zones), inZones(entityTypes, zones), inZones(frozenTypes, zones));
     }
 
     /** The zones are kept even with no types, so {@link #inZone} still answers for them (the bench counts by it). */
@@ -78,7 +87,7 @@ public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRule
 
     /** True if nothing is hidden anywhere. */
     public boolean isEmpty() {
-        return blocks.isEmpty() && entities.isEmpty();
+        return blocks.isEmpty() && entities.isEmpty() && frozen.isEmpty();
     }
 
     /** Every block entity type hidden somewhere (its Flywheel visualizer is wrapped). */
@@ -95,6 +104,15 @@ public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRule
     public boolean hides(BlockEntity be) {
         BlockPos pos = be.getBlockPos();
         return blocks.hides(be.getType(), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+    }
+
+    /**
+     * True if [be] is drawn from a recording instead of by its renderer ({@link RenderFreeze}); prototype, test rules
+     * only. Hiding wins over freezing.
+     */
+    public boolean freezes(BlockEntity be) {
+        BlockPos pos = be.getBlockPos();
+        return frozen.hides(be.getType(), pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
     /** True if [entity]'s rendering is suppressed. */

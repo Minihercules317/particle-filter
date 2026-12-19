@@ -194,8 +194,20 @@ Next in step 4:
   savings pattern. Frame-time numbers stay in the private repo with the other findings.
 - Freeze but keep visible (owner, 2026-12-19): besides hiding, a type can be frozen, drawn once and the copy reused,
   so chests and whole machines stay visible without their animations. Stopping the animation alone saves almost
-  nothing (private repo's findings: the cost is redrawing every frame). A prototype answers whether Iris draws the
-  saved copies. Place in the order: to decide with the owner.
+  nothing (private repo's findings: the cost is redrawing every frame). Owner: "prototype freezing first, then we'll
+  see about 4.5". Prototype done 2026-12-19 (`RenderFreeze`, test rules only; numbers in the private repo's
+  `FINDINGS-2.md`, "Frozen but visible, prototype"):
+  - Writing a recording into the frame's buffers again saves nothing (slower than Create's own renderer under
+    shaders). Uploading it once per render type and drawing it from the GPU after the block entities works, with and
+    without shaders (Iris's shadow pass included): in the bench it saves nearly what hiding saves; in the owner's base
+    it saves as much as hiding for few heavy objects (Create's large water wheels) and about half or less for many
+    small ones (cables, pipes), where each object is still its own draw call.
+  - Next for freezing: merge a chunk section's frozen copies into one buffer per render type; then freezing in the
+    saved rules and the menu (an entry's mode, Hide or Freeze: changes the core's entries, so before 4.5).
+  - Found on the way: re-record only on real changes (light patched in place at most every 2 s, since a light source
+    switching in the owner's base made cables re-record thousands of times; server data only if it changed, as Create
+    resends unchanged data). Limits: block entities only; Flywheel-drawn types keep animating; no breaking cracks
+    on a frozen object; recordings stay in memory after upload.
 - 4.5 freeze `filtercore.api`: modules import only it; move what Render Filter and Particle Filter use there.
 
 **5. Release tooling, then release Particle Filter on the core** (Render Filter's own release is a later decision):

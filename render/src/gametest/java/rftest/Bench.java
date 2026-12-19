@@ -90,7 +90,7 @@ final class Bench {
             String only = System.getProperty("rfbench.only", "");
             boolean all = only.isEmpty();
             boolean wheels = all || only.contains("check") || only.matches(".*(^|,)perf.*");
-            boolean mixed = all || only.contains("mixed");
+            boolean mixed = all || only.contains("mixed") || only.contains("freeze");
             if (mixed) Mixed.build();
             if (wheels) build();
             info("GPU: " + Game.get(GlUtil::getRenderer) + " / " + Game.get(GlUtil::getOpenGLVersion));
@@ -104,6 +104,7 @@ final class Bench {
             if (all || only.matches(".*(^|,)perf.*")) perf();
             if (all || only.matches(".*(^|,)mixed(,.*|$)")) Mixed.checks();
             if (all || only.contains("mixedperf")) Mixed.perf();
+            if (only.contains("freeze")) Mixed.freeze(); // prototype; not in a full run
         } catch (Throwable t) {
             LOGGER.error("The bench broke", t);
             OUT.add("BROKEN  " + t);

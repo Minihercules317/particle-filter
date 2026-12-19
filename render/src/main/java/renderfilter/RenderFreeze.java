@@ -1,0 +1,579 @@
+package renderfilter;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Frozen but visible (prototype): a frozen block entity's renderer runs once, every vertex it writes is recorded
+ * relative to the block, and from then on each frame replays the recording into the frame's buffers instead of running
+ * the renderer. The object stays on screen, without its animation, at the cost of copying its vertices.
+ *
+ * <p>The vertices still go through the game's own buffers, so shader packs (Iris: its formats, programs and shadow
+ * pass) treat them like any other block entity's. What a recording doesn't hold: anything a renderer draws outside the
+ * buffer source it is given (deferred to later in the frame, or drawn on its own); such a renderer draws nothing while
+ * recorded nothing, so it is left to run as usual.
+ *
+ * <p>A recording is made again when the block's state, its light or the camera's distance band changes (renderers may
+ * draw less from far away), or when the server sends the block entity new data. Render thread only.
+ *
+ * <p>Two ways to draw a recording, to compare: {@link #gpu} off, its vertices are written into the frame's buffers
+ * again (the renderer's own work skipped, the writing and upload not); on, each recording is uploaded once to the
+ * graphics card per render type and drawn from there after the block entities ({@link #flush}), so nothing is written
+ * per frame; under Iris, the shadow pass's draws are made at the end of its block entities ({@code IrisShadowMixin}).
+ */
+public final class RenderFreeze {
+
+    private static final Map<BlockEntity, Frozen> FROZEN = new IdentityHashMap<>();
+    private static boolean recording;
+    /**
+     * Draw recordings from uploaded buffers; off ({@code -Drenderfilter.freezeReplay=true}), write them into the frame's
+     * buffers again, which the bench showed saves nothing (kept to compare).
+     */
+    public static boolean gpu = !Boolean.getBoolean("renderfilter.freezeReplay");
+    /** This frame's uploaded draws, by render type, drawn at {@link #flush}. */
+    private static final Map<RenderType, List<Draw>> QUEUE = new LinkedHashMap<>();
+    /** The same for Iris's shadow pass, drawn at {@link #flushShadow}. */
+    private static final Map<RenderType, List<Draw>> SHADOW_QUEUE = new LinkedHashMap<>();
+    /** The frame's start time; recordings not drawn for {@link #UNUSED_NS} are freed. */
+    private static long now, lastSweep;
+    private static final long UNUSED_NS = 10_000_000_000L;
+    private static ClientLevel level;
+    /** A recording larger than this (ints) isn't kept: the object is drawn as usual. */
+    private static final int MAX_INTS = 1 << 20;
+
+    /** Debug counts: recordings made, replays drawn, draws left to the renderer (nothing recorded or not recordable). */
+    public static long records, replays, passed;
+    /** Why recordings were made: new, block state, light, distance band, new data from the server. */
+    public static long recNew, recState, recBand, recData;
+    /** Light changes seen at frozen objects, and how many of them patched and uploaded a copy again. */
+    public static long lightChanges, recLight;
+    private static int lightSamples;
+    private static final long RELIGHT_NS = 2_000_000_000L;
+
+    private record Draw(VertexBuffer buffer, Matrix4f pose) {}
+
+    private RenderFreeze() {}
+
+    /** Forgets every recording (new world). Render thread. */
+    public static void clear() {
+        for (Frozen f : FROZEN.values()) f.close();
+        FROZEN.clear();
+        QUEUE.clear();
+        SHADOW_QUEUE.clear();
+    }
+
+    /** Every frame: frees the uploaded buffers of objects not drawn for a while (unloaded, out of view). */
+    public static void onFrame() {
+        now = System.nanoTime();
+        QUEUE.clear();
+        SHADOW_QUEUE.clear();
+        if (now - lastSweep < 2_000_000_000L) return;
+        lastSweep = now;
+        for (Iterator<Frozen> it = FROZEN.values().iterator(); it.hasNext(); ) {
+            Frozen f = it.next();
+            if (now - f.lastFrame > UNUSED_NS) {
+                f.close();
+                it.remove();
+            }
+        }
+    }
+
+    /**
+     * The server sent new data [dataHash] (the packet's tag) for the block entity at [pos]: record it again, unless the
+     * data is the same as last time (some mods send their block entities' data again and again unchanged).
+     */
+    public static void changed(Level world, BlockPos pos, int dataHash) {
+        if (world == null || FROZEN.isEmpty()) return;
+        BlockEntity be = world.getBlockEntity(pos);
+        Frozen f = be == null ? null : FROZEN.get(be);
+        if (f == null || f.hasData && f.dataHash == dataHash) return;
+        f.stale = true;
+        f.nextDataHash = dataHash;
+    }
+
+    public static int size() {
+        return FROZEN.size();
+    }
+
+    /** Ints held by every recording (4 bytes each). */
+    public static long ints() {
+        long n = 0;
+        for (Frozen f : FROZEN.values()) n += f.ops.length;
+        return n;
+    }
+
+    /**
+     * Draws [be], which the rules freeze: replays its recording, or records it now. Returns false to let the dispatcher
+     * draw it as usual (while recording, or when nothing could be recorded).
+     */
+    public static boolean render(BlockEntityRenderDispatcher dispatcher, BlockEntity be, float partialTick, PoseStack poseStack,
+                                 MultiBufferSource buffers) {
+        if (recording || !RenderSystem.isOnRenderThread()) return false;
+        Level world = be.getLevel();
+        if (world == null) return false;
+        if (world != level) {
+            clear();
+            level = world instanceof ClientLevel c ? c : null;
+        }
+        BlockEntityRenderer<BlockEntity> renderer = dispatcher.getRenderer(be);
+        if (renderer == null || !be.getType().isValid(be.getBlockState())) return false;
+        Vec3 camera = dispatcher.camera.getPosition();
+        if (!renderer.shouldRender(be, camera)) return false; // the dispatcher won't draw it either (and counts the call)
+
+        BlockPos pos = be.getBlockPos();
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+        int light = LevelRenderer.getLightColor(world, pos);
+        double dist = Math.sqrt(camera.distanceToSqr(x, y, z));
+        int band = 31 - Integer.numberOfLeadingZeros(Math.max(1, (int) dist));
+        Frozen frozen = FROZEN.get(be);
+        boolean unchanged = frozen != null && !frozen.stale && frozen.state == be.getBlockState() && frozen.band == band;
+        if (unchanged && frozen.light != light) {
+            // The light changed (a lamp or furnace nearby, the light engine catching up): the copy's own light values
+            // are patched and uploaded again, without running the renderer, at most every RELIGHT_NS.
+            lightChanges++;
+            if (lightSamples < 40) {
+                lightSamples++;
+                RenderFilter.LOGGER.info("Freeze: light changed at {} ({}): block light {} -> {}, sky light {} -> {}", pos,
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()),
+                    frozen.light >> 4 & 15, light >> 4 & 15, frozen.light >> 20 & 15, light >> 20 & 15);
+            }
+            if (now - frozen.relitAt >= RELIGHT_NS) {
+                frozen.relight(light);
+                frozen.relitAt = now;
+                recLight++;
+            }
+        }
+        if (unchanged && (frozen.light == light || now - frozen.relitAt < RELIGHT_NS)) {
+            frozen.lastFrame = now;
+            if (frozen.ops.length == 0) {
+                passed++;
+                return false;
+            }
+            RenderProfiler.enter(be.getType(), be, x, y, z);
+            if (gpu && frozen.buffers != null) {
+                Matrix4f pose = new Matrix4f(poseStack.last().pose());
+                Map<RenderType, List<Draw>> queue = RenderProfiler.shadowPass() ? SHADOW_QUEUE : QUEUE;
+                for (int i = 0; i < frozen.types.length; i++) {
+                    if (frozen.buffers[i] != null) queue.computeIfAbsent(frozen.types[i], t -> new ArrayList<>()).add(new Draw(frozen.buffers[i], pose));
+                }
+            } else {
+                frozen.replay(poseStack.last(), buffers);
+            }
+            RenderProfiler.exit();
+            replays++;
+            return true;
+        }
+        if (frozen == null) recNew++;
+        else if (frozen.stale) recData++;
+        else if (frozen.state != be.getBlockState()) recState++;
+        else recBand++;
+        if (frozen != null) frozen.close();
+
+        // Record: the dispatcher draws it as usual (timed and scanned there), into buffers that keep a copy.
+        Recorder recorder = new Recorder(buffers, poseStack.last());
+        recording = true;
+        try {
+            dispatcher.render(be, partialTick, poseStack, recorder);
+        } finally {
+            recording = false;
+        }
+        records++;
+        Frozen made = recorder.finish(be.getBlockState(), light, band);
+        made.lastFrame = now;
+        if (frozen != null && (frozen.stale || frozen.hasData)) {
+            made.hasData = true;
+            made.dataHash = frozen.stale ? frozen.nextDataHash : frozen.dataHash;
+        }
+        if (gpu) made.upload();
+        FROZEN.put(be, made);
+        return true;
+    }
+
+    /**
+     * Draws this frame's uploaded recordings (main pass, after the block entities): per render type, its state once,
+     * then each buffer with its own model-view matrix.
+     */
+    public static void flush(Matrix4f modelView, Matrix4f projection) {
+        draw(QUEUE, modelView, projection);
+    }
+
+    /** Draws the shadow pass's uploaded recordings (Iris, after its block entities). */
+    public static void flushShadow(Matrix4f modelView, Matrix4f projection) {
+        draw(SHADOW_QUEUE, modelView, projection);
+    }
+
+    private static void draw(Map<RenderType, List<Draw>> queue, Matrix4f modelView, Matrix4f projection) {
+        if (queue.isEmpty()) return;
+        Matrix4f mv = new Matrix4f();
+        for (Map.Entry<RenderType, List<Draw>> e : queue.entrySet()) {
+            RenderType type = e.getKey();
+            type.setupRenderState();
+            ShaderInstance shader = RenderSystem.getShader();
+            if (shader != null) {
+                shader.setDefaultUniforms(type.mode(), modelView, projection, Minecraft.getInstance().getWindow());
+                shader.apply();
+                for (Draw d : e.getValue()) {
+                    if (shader.MODEL_VIEW_MATRIX != null) {
+                        shader.MODEL_VIEW_MATRIX.set(mv.set(modelView).mul(d.pose()));
+                        shader.MODEL_VIEW_MATRIX.upload();
+                    }
+                    d.buffer().bind();
+                    d.buffer().draw();
+                }
+                VertexBuffer.unbind();
+                shader.clear();
+            }
+            type.clearRenderState();
+        }
+        queue.clear();
+    }
+
+    // ------------------------------------------------------------------ Recording
+
+    private static final int GET = 0, VERTEX = 1, COLOR = 2, UV = 3, UV1 = 4, UV2 = 5, NORMAL = 6, BULK = 7;
+
+    private static final class Frozen {
+        final BlockState state;
+        final int band, consumers;
+        int light;
+        long relitAt;
+        final int[] ops;
+        final RenderType[] types;
+        /** Per render type, the uploaded buffer (null: nothing of that type); null if not uploaded. */
+        VertexBuffer[] buffers;
+        long lastFrame;
+        /** The last data the server sent for it (hash), if any; stale: new data came, record again. */
+        boolean hasData, stale;
+        int dataHash, nextDataHash;
+
+        Frozen(BlockState state, int light, int band, int[] ops, RenderType[] types, int consumers) {
+            this.state = state;
+            this.light = light;
+            this.band = band;
+            this.ops = ops;
+            this.types = types;
+            this.consumers = consumers;
+        }
+
+        /** Uploads the recording, one buffer per render type, in block-relative positions. */
+        void upload() {
+            if (ops.length == 0) return;
+            ByteBufferBuilder[] bytes = new ByteBufferBuilder[types.length];
+            BufferBuilder[] builders = new BufferBuilder[types.length];
+            for (int i = 0; i < types.length; i++) {
+                bytes[i] = new ByteBufferBuilder(4096);
+                builders[i] = new BufferBuilder(bytes[i], types[i].mode(), types[i].format());
+            }
+            Map<RenderType, BufferBuilder> byType = new IdentityHashMap<>();
+            for (int i = 0; i < types.length; i++) byType.put(types[i], builders[i]);
+            replay(new PoseStack().last(), byType::get);
+            buffers = new VertexBuffer[types.length];
+            for (int i = 0; i < types.length; i++) {
+                MeshData mesh = builders[i].build();
+                if (mesh != null) {
+                    VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                    buffer.bind();
+                    buffer.upload(mesh);
+                    buffers[i] = buffer;
+                }
+                bytes[i].close();
+            }
+            VertexBuffer.unbind();
+        }
+
+        /** Replaces the light the recording was made with by [newLight] where a vertex used it, and uploads again. */
+        void relight(int newLight) {
+            int oldU = light & 0xFFFF, oldV = light >>> 16 & 0xFFFF;
+            int[] o = ops;
+            for (int i = 0; i < o.length; ) {
+                switch (o[i]) {
+                    case GET -> i += 2;
+                    case COLOR -> i += 3;
+                    case UV, UV1 -> i += 4;
+                    case UV2 -> {
+                        if (o[i + 2] == oldU && o[i + 3] == oldV) {
+                            o[i + 2] = newLight & 0xFFFF;
+                            o[i + 3] = newLight >>> 16 & 0xFFFF;
+                        }
+                        i += 4;
+                    }
+                    case BULK -> {
+                        if (o[i + 9] == light) o[i + 9] = newLight;
+                        i += 13;
+                    }
+                    default -> i += 5; // VERTEX, NORMAL
+                }
+            }
+            light = newLight;
+            if (buffers != null) {
+                close();
+                upload();
+            }
+        }
+
+        void close() {
+            if (buffers == null) return;
+            for (VertexBuffer b : buffers) if (b != null) b.close();
+            buffers = null;
+        }
+
+        void replay(PoseStack.Pose pose, MultiBufferSource buffers) {
+            Matrix4f m = pose.pose();
+            Matrix3f n = pose.normal();
+            float m00 = m.m00(), m01 = m.m01(), m02 = m.m02(), m10 = m.m10(), m11 = m.m11(), m12 = m.m12();
+            float m20 = m.m20(), m21 = m.m21(), m22 = m.m22(), m30 = m.m30(), m31 = m.m31(), m32 = m.m32();
+            float n00 = n.m00(), n01 = n.m01(), n02 = n.m02(), n10 = n.m10(), n11 = n.m11(), n12 = n.m12();
+            float n20 = n.m20(), n21 = n.m21(), n22 = n.m22();
+            VertexConsumer[] out = new VertexConsumer[consumers];
+            int got = 0;
+            int[] o = ops;
+            for (int i = 0; i < o.length; ) {
+                switch (o[i]) {
+                    case GET -> {
+                        out[got++] = buffers.getBuffer(types[o[i + 1]]);
+                        i += 2;
+                    }
+                    case VERTEX -> {
+                        float x = f(o[i + 2]), y = f(o[i + 3]), z = f(o[i + 4]);
+                        out[o[i + 1]].addVertex(m00 * x + m10 * y + m20 * z + m30, m01 * x + m11 * y + m21 * z + m31, m02 * x + m12 * y + m22 * z + m32);
+                        i += 5;
+                    }
+                    case COLOR -> {
+                        int c = o[i + 2];
+                        out[o[i + 1]].setColor(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24);
+                        i += 3;
+                    }
+                    case UV -> {
+                        out[o[i + 1]].setUv(f(o[i + 2]), f(o[i + 3]));
+                        i += 4;
+                    }
+                    case UV1 -> {
+                        out[o[i + 1]].setUv1(o[i + 2], o[i + 3]);
+                        i += 4;
+                    }
+                    case UV2 -> {
+                        out[o[i + 1]].setUv2(o[i + 2], o[i + 3]);
+                        i += 4;
+                    }
+                    case NORMAL -> {
+                        float x = f(o[i + 2]), y = f(o[i + 3]), z = f(o[i + 4]);
+                        float nx = n00 * x + n10 * y + n20 * z, ny = n01 * x + n11 * y + n21 * z, nz = n02 * x + n12 * y + n22 * z;
+                        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                        if (len > 0) {
+                            nx /= len;
+                            ny /= len;
+                            nz /= len;
+                        }
+                        out[o[i + 1]].setNormal(nx, ny, nz);
+                        i += 5;
+                    }
+                    case BULK -> {
+                        float x = f(o[i + 2]), y = f(o[i + 3]), z = f(o[i + 4]);
+                        float a = f(o[i + 10]), b = f(o[i + 11]), c = f(o[i + 12]);
+                        float nx = n00 * a + n10 * b + n20 * c, ny = n01 * a + n11 * b + n21 * c, nz = n02 * a + n12 * b + n22 * c;
+                        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+                        if (len > 0) {
+                            nx /= len;
+                            ny /= len;
+                            nz /= len;
+                        }
+                        out[o[i + 1]].addVertex(m00 * x + m10 * y + m20 * z + m30, m01 * x + m11 * y + m21 * z + m31, m02 * x + m12 * y + m22 * z + m32,
+                            o[i + 5], f(o[i + 6]), f(o[i + 7]), o[i + 8], o[i + 9], nx, ny, nz);
+                        i += 13;
+                    }
+                    default -> throw new IllegalStateException("bad op " + o[i]);
+                }
+            }
+        }
+    }
+
+    private static float f(int bits) {
+        return Float.intBitsToFloat(bits);
+    }
+
+    private static int b(float f) {
+        return Float.floatToRawIntBits(f);
+    }
+
+    /** The buffer source given to a recorded renderer: hands out the real buffers, wrapped to keep a copy. */
+    private static final class Recorder implements MultiBufferSource {
+        final MultiBufferSource real;
+        final IntArrayList ops = new IntArrayList();
+        final List<RenderType> types = new ArrayList<>();
+        final Matrix4f toLocal;
+        final Matrix3f normalToLocal;
+        int consumers;
+        boolean unusable;
+
+        Recorder(MultiBufferSource real, PoseStack.Pose pose) {
+            this.real = real;
+            toLocal = new Matrix4f(pose.pose()).invert();
+            normalToLocal = new Matrix3f(pose.normal()).invert();
+            if (!toLocal.isFinite() || !normalToLocal.isFinite()) unusable = true;
+        }
+
+        @Override
+        public VertexConsumer getBuffer(RenderType type) {
+            VertexConsumer consumer = real.getBuffer(type);
+            int t = -1;
+            for (int i = 0; i < types.size(); i++) if (types.get(i) == type) t = i;
+            if (t < 0) {
+                t = types.size();
+                types.add(type);
+            }
+            ops.add(GET);
+            ops.add(t);
+            return new Copying(consumer, consumers++);
+        }
+
+        Frozen finish(BlockState state, int light, int band) {
+            boolean drew = false;
+            for (int i = 0; i < ops.size(); ) {
+                int op = ops.getInt(i);
+                if (op == VERTEX || op == BULK) {
+                    drew = true;
+                    break;
+                }
+                i += switch (op) {
+                    case GET -> 2;
+                    case COLOR -> 3;
+                    case UV, UV1, UV2 -> 4;
+                    default -> 5;
+                };
+            }
+            if (unusable || !drew || ops.size() > MAX_INTS) return new Frozen(state, light, band, new int[0], new RenderType[0], 0);
+            return new Frozen(state, light, band, ops.toIntArray(), types.toArray(RenderType[]::new), consumers);
+        }
+
+        /** One buffer handed out: writes go to the real buffer and into the recording, positions made block-relative. */
+        private final class Copying implements VertexConsumer {
+            final VertexConsumer to;
+            final int index;
+
+            Copying(VertexConsumer to, int index) {
+                this.to = to;
+                this.index = index;
+            }
+
+            @Override
+            public VertexConsumer addVertex(float x, float y, float z) {
+                to.addVertex(x, y, z);
+                Matrix4f m = toLocal;
+                ops.add(VERTEX);
+                ops.add(index);
+                ops.add(b(m.m00() * x + m.m10() * y + m.m20() * z + m.m30()));
+                ops.add(b(m.m01() * x + m.m11() * y + m.m21() * z + m.m31()));
+                ops.add(b(m.m02() * x + m.m12() * y + m.m22() * z + m.m32()));
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setColor(int r, int g, int b, int a) {
+                to.setColor(r, g, b, a);
+                ops.add(COLOR);
+                ops.add(index);
+                ops.add((a & 255) << 24 | (r & 255) << 16 | (g & 255) << 8 | b & 255);
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setUv(float u, float v) {
+                to.setUv(u, v);
+                ops.add(UV);
+                ops.add(index);
+                ops.add(b(u));
+                ops.add(b(v));
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setUv1(int u, int v) {
+                to.setUv1(u, v);
+                ops.add(UV1);
+                ops.add(index);
+                ops.add(u);
+                ops.add(v);
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setUv2(int u, int v) {
+                to.setUv2(u, v);
+                ops.add(UV2);
+                ops.add(index);
+                ops.add(u);
+                ops.add(v);
+                return this;
+            }
+
+            @Override
+            public VertexConsumer setNormal(float x, float y, float z) {
+                to.setNormal(x, y, z);
+                Matrix3f n = normalToLocal;
+                ops.add(NORMAL);
+                ops.add(index);
+                ops.add(b(n.m00() * x + n.m10() * y + n.m20() * z));
+                ops.add(b(n.m01() * x + n.m11() * y + n.m21() * z));
+                ops.add(b(n.m02() * x + n.m12() * y + n.m22() * z));
+                return this;
+            }
+
+            @Override
+            public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx, float ny, float nz) {
+                to.addVertex(x, y, z, color, u, v, overlay, light, nx, ny, nz);
+                Matrix4f m = toLocal;
+                Matrix3f n = normalToLocal;
+                ops.add(BULK);
+                ops.add(index);
+                ops.add(b(m.m00() * x + m.m10() * y + m.m20() * z + m.m30()));
+                ops.add(b(m.m01() * x + m.m11() * y + m.m21() * z + m.m31()));
+                ops.add(b(m.m02() * x + m.m12() * y + m.m22() * z + m.m32()));
+                ops.add(color);
+                ops.add(b(u));
+                ops.add(b(v));
+                ops.add(overlay);
+                ops.add(light);
+                ops.add(b(n.m00() * nx + n.m10() * ny + n.m20() * nz));
+                ops.add(b(n.m01() * nx + n.m11() * ny + n.m21() * nz));
+                ops.add(b(n.m02() * nx + n.m12() * ny + n.m22() * nz));
+            }
+
+            @Override
+            public VertexConsumer misc(VertexFormatElement element, int... rawData) {
+                // A format element the recording doesn't know: keep drawing, but don't freeze this object.
+                unusable = true;
+                to.misc(element, rawData);
+                return this;
+            }
+        }
+    }
+}

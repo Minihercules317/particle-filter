@@ -5,7 +5,9 @@
   "compatibilityLevel": "${java}",${refmap}
   "client": [
     "BlockEntityRenderDispatcherMixin",
-    "EntityRenderDispatcherMixin"
+    "ClientPacketListenerMixin",
+    "EntityRenderDispatcherMixin",
+    "IrisShadowMixin"
   ],
   "injectors": {
     "defaultRequire": 1

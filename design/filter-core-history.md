@@ -183,3 +183,10 @@ detail. `design/HANDOFF.md` has the summary; read this only when a step's detail
   of concept's jar: 4 runs (2 spots, shaders off and on), the same top types in the same order as on 12-18, the same
   floor with everything hidden, the profiler still about 2× low. Raw files and the table are in the private repo
   (`results/2026-12-19/`, `FINDINGS-2.md`).
+- Freeze prototype (2026-12-19, owner: "prototype freezing first, then we'll see about 4.5"): `RenderFreeze`, test
+  rules only. Writing recordings into the frame's buffers again saved nothing (with shaders it was slower than
+  Create's own renderer); uploading each recording once and drawing it from the GPU works with and without shaders
+  (Iris's shadow pass through a `@Pseudo` mixin). Bench `-Ponly=freeze` all checks pass with and without shaders
+  (after two fixes: light changes patch the copy instead of re-recording; server data re-records only if changed).
+  The world copy (4 runs): close to hiding for few heavy objects, about half or less for many small ones (one draw
+  call each). Numbers and raw files in the private repo (`FINDINGS-2.md`, `results/2026-12-19/freeze/`).

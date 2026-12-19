@@ -1,5 +1,6 @@
 package renderfilter;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -22,6 +23,7 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,6 +68,8 @@ public final class RenderFilter {
     private static boolean enabled = true;
     private static final Set<String> BLOCK_TYPES = new LinkedHashSet<>(DEFAULT_TYPES);
     private static final Set<String> ENTITY_TYPES = new LinkedHashSet<>();
+    /** Block entity types drawn frozen (prototype: test rules only). */
+    private static final Set<String> FROZEN_TYPES = new LinkedHashSet<>();
     private static final List<AABB> ZONES = new ArrayList<>();
     private static volatile RenderRules rules = RenderRules.NONE;
 
@@ -88,6 +92,12 @@ public final class RenderFilter {
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> {
             FrameStats.onFrame();
             RenderProfiler.onFrame();
+            RenderFreeze.onFrame();
+        });
+        NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, e -> {
+            if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+                RenderFreeze.flush(RenderSystem.getModelViewMatrix(), RenderSystem.getProjectionMatrix());
+            }
         });
     }
 
@@ -178,21 +188,42 @@ public final class RenderFilter {
         recompile();
     }
 
-    /** Sets both type lists at once (one rebuild); for the bench. */
+    /** Sets both hidden type lists at once, nothing frozen (one rebuild); for the bench. */
     public static void setTypes(List<String> blockPatterns, List<String> entityPatterns) {
+        setTypes(blockPatterns, entityPatterns, List.of());
+    }
+
+    /** Adds a frozen block entity type pattern (prototype): drawn from a recording in the test zones. */
+    public static void addFrozen(String pattern) {
+        testing = true;
+        FROZEN_TYPES.add(pattern);
+        recompile();
+    }
+
+    public static void removeFrozen(String pattern) {
+        testing = true;
+        FROZEN_TYPES.remove(pattern);
+        recompile();
+    }
+
+    /** Sets the hidden and frozen type lists at once (one rebuild); for the bench and the test. */
+    public static void setTypes(List<String> blockPatterns, List<String> entityPatterns, List<String> frozenPatterns) {
         testing = true;
         BLOCK_TYPES.clear();
         BLOCK_TYPES.addAll(blockPatterns);
         ENTITY_TYPES.clear();
         ENTITY_TYPES.addAll(entityPatterns);
+        FROZEN_TYPES.clear();
+        FROZEN_TYPES.addAll(frozenPatterns);
         recompile();
     }
 
     /** Which rules apply, and the test rules, to put back after a test. */
-    public record Snapshot(boolean testing, boolean enabled, List<String> blockPatterns, List<String> entityPatterns, List<AABB> zones) {}
+    public record Snapshot(boolean testing, boolean enabled, List<String> blockPatterns, List<String> entityPatterns,
+                           List<String> frozenPatterns, List<AABB> zones) {}
 
     public static Snapshot snapshot() {
-        return new Snapshot(testing, enabled, List.copyOf(BLOCK_TYPES), List.copyOf(ENTITY_TYPES), List.copyOf(ZONES));
+        return new Snapshot(testing, enabled, List.copyOf(BLOCK_TYPES), List.copyOf(ENTITY_TYPES), List.copyOf(FROZEN_TYPES), List.copyOf(ZONES));
     }
 
     public static void restore(Snapshot s) {
@@ -202,6 +233,8 @@ public final class RenderFilter {
         BLOCK_TYPES.addAll(s.blockPatterns());
         ENTITY_TYPES.clear();
         ENTITY_TYPES.addAll(s.entityPatterns());
+        FROZEN_TYPES.clear();
+        FROZEN_TYPES.addAll(s.frozenPatterns());
         ZONES.clear();
         ZONES.addAll(s.zones());
         recompile();
@@ -219,7 +252,7 @@ public final class RenderFilter {
             return RenderRules.from(compiledBlocks, compiledEntities);
         }
         // Switched off, the test zones stay (the bench counts objects in them) but hide nothing.
-        return enabled ? RenderRules.of(BLOCK_TYPES, ENTITY_TYPES, ZONES) : RenderRules.of(List.of(), List.of(), ZONES);
+        return enabled ? RenderRules.of(BLOCK_TYPES, ENTITY_TYPES, FROZEN_TYPES, ZONES) : RenderRules.of(List.of(), List.of(), ZONES);
     }
 
     /** Compiles a new snapshot, wraps any newly listed visualized type, and rebuilds the visuals whose answer changed. */
@@ -232,7 +265,13 @@ public final class RenderFilter {
     public static String status() {
         String which = testing
             ? "test rules " + (enabled ? "on" : "off") + "; block entity types " + BLOCK_TYPES + " (" + rules.blockTypes().size()
-                + " matched); entity types " + ENTITY_TYPES + " (" + rules.entityTypes().size() + " matched); zones " + ZONES.size()
+                + " matched); entity types " + ENTITY_TYPES + " (" + rules.entityTypes().size() + " matched); frozen block entity types " + FROZEN_TYPES
+                + " (" + rules.frozen().anywhere().size() + " matched; " + RenderFreeze.size() + " recorded, "
+                + RenderFreeze.ints() * 4 / 1024 + " KiB; recorded " + RenderFreeze.records + " times, replayed "
+                + RenderFreeze.replays + ", left to the renderer " + RenderFreeze.passed + "; " + (RenderFreeze.gpu ? "uploaded" : "written again")
+                + "; recorded because new " + RenderFreeze.recNew + ", state " + RenderFreeze.recState
+                + ", distance " + RenderFreeze.recBand + ", data " + RenderFreeze.recData + "; light changed " + RenderFreeze.lightChanges
+                + " times, copies relit " + RenderFreeze.recLight + "); zones " + ZONES.size()
             : "saved rules; " + rules.blockTypes().size() + " block entity types and " + rules.entityTypes().size()
                 + " entity types hidden somewhere; " + rules.blocks().zones().size() + " + " + rules.entities().zones().size() + " zones with rules";
         return "Render Filter: " + which + "; empty Flywheel visuals " + FlywheelHook.hiddenVisuals() + " block entities, " + FlywheelHook.hiddenEntityVisuals()
@@ -305,6 +344,7 @@ public final class RenderFilter {
                     }))))
             .then(typeCommands("type", BuiltInRegistries.BLOCK_ENTITY_TYPE, RenderFilter::addType, RenderFilter::removeType, BLOCK_TYPES))
             .then(typeCommands("entity", BuiltInRegistries.ENTITY_TYPE, RenderFilter::addEntityType, RenderFilter::removeEntityType, ENTITY_TYPES))
+            .then(typeCommands("freeze", BuiltInRegistries.BLOCK_ENTITY_TYPE, RenderFilter::addFrozen, RenderFilter::removeFrozen, FROZEN_TYPES))
             .then(Commands.literal("profile").then(Commands.argument("seconds", IntegerArgumentType.integer(1, 120))
                 .executes(c -> {
                     int seconds = IntegerArgumentType.getInteger(c, "seconds");
