@@ -99,9 +99,11 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    world copy with the new flight test (`/renderfilter test fly`, the bench's `-Ponly=fly`, the driver's `fly =`)
    and fixed the same day: distance bands re-record only when coming nearer, an unchanged re-recording keeps the old
    copy, and recording and merging get 1 ms a frame each. Now faster and smoother than nothing frozen while flying,
-   with and without shaders (numbers in the private findings). Owner flew with the fix (2026-12-19): "Feels better both with and without shaders", no longer hurting FPS (their world is too busy to read a number from; the copy's numbers stand). Open: water
-   wheels (and other Flywheel-drawn types) don't freeze without shaders, since Flywheel draws them without their
-   renderer: freeze Flywheel's visuals, or say so in the menu.
+   with and without shaders (numbers in the private findings). Owner flew with the fix (2026-12-19): "Feels better both with and without shaders", no longer hurting FPS (their world is too busy to read a number from; the copy's numbers stand). Water wheels
+   (and other Flywheel-drawn types) don't freeze without shaders, since Flywheel draws them without their renderer.
+   Owner, 2026-12-19: leave it; no compatibility work for specific mods' blocks ("I want this mod to be generalized").
+   The guide already says freezing saves nothing for types Flywheel draws; put the same in Render Filter's first
+   release notes as a known limitation (hide those types instead).
 0b. Done 2026-12-19 (not yet in a changelog: say it in the next release's notes): `/filter` instead of `/particles` opens the menu (owner, 2026-12-19: "before we freeze particle core, fold in
    switching the command that opens the gui to /filter"): the core registers it, since the menu is the core's and
    Render Filter alone needs it too. With the core texts' rewording (3 below), before 4.5. `/particles` no longer opens
