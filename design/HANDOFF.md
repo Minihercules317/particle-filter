@@ -20,6 +20,10 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   to test, not the owner's (owner, after their ATM10 check).
 - Render Filter's findings (`FINDINGS.md`, `FINDINGS-2.md`) stay in the private repo for now ("for 3 we'll keep it
   local for now").
+- A bare `*` entry: allowed for block entities, in zones only (owner chose "1B": hides every block entity in a zone;
+  entities keep per-type and `mod:*` entries only, so no invisible mobs; never everywhere; particles still refuse it).
+- The Render page is part of the Scan page (owner chose "2C"): one Scan button measures particles, block entities and
+  entities together, and the results list them with the same Everywhere and Here switches.
 
 ## Done (branch `feature/filter-core`, local only)
 Details of every commit and its verification: `design/filter-core-history.md`.
@@ -58,10 +62,6 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 - Outside the repo: `mc-deploy` (toolbox `1696007`) installs both jars when the repo has `core/src`.
 
 ## Open questions for the owner
-- Allow a bare `*` entry for the render kinds ("every block entity / entity"), in zones at least? Today refused by the
-  core's grammar; hiding every entity everywhere would hide mobs.
-- The Render page (4.3): a list of types by measured cost with Everywhere and Here switches, like the Scan page. Any
-  other shape wanted?
 - ATM10SKY: the 1.3.0 release jar `particlefilter-neoforge-1.3.0+1.21.1.jar` came back into the mods folder 16 s after
   `mc-deploy` installed the dev jars (17:29:14 → 17:29:30), most likely the CurseForge app restoring the mod it
   manages. The owner's check still ran the dev jar (the log shows `KeyboardInputMixin` only from
