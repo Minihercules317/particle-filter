@@ -90,12 +90,13 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
-   in the private repo). The owner decides what next: merging a chunk section's frozen copies into one buffer (for
-   cables and pipes), then freezing in the saved rules and menu, before 4.5 ("then we'll see about 4.5").
+   in the private repo). Owner, 2026-12-19: "yes keep going with freezing" (before `/filter` and 4.5): merge a chunk
+   section's frozen copies into one buffer (for cables and pipes), then freezing in the saved rules and menu. Merging
+   and a fast path done 2026-12-19; waiting on the owner's choice of how freezing shows in the menu.
 0b. `/filter` instead of `/particles` opens the menu (owner, 2026-12-19: "before we freeze particle core, fold in
    switching the command that opens the gui to /filter"): the core registers it, since the menu is the core's and
-   Render Filter alone needs it too. With the core texts' rewording (3 below), before 4.5. Whether `/particles` stays as
-   an alias for 1.3.0 players: ask.
+   Render Filter alone needs it too. With the core texts' rewording (3 below), before 4.5. `/particles` no longer opens
+   the menu: it answers with a chat message pointing to `/filter` (owner, 2026-12-19).
 1. Step 4.5: freeze `filtercore.api` (modules import only it; move what Render Filter and Particle Filter use
    there). Not yet looked at by the owner: the Scan page with render rows (bench screenshot `8-scan-page.png` in
    `run/render-1.21.1-neoforge-bench/screenshots/`); worth showing them, or a dev run with Create, before 4.5.

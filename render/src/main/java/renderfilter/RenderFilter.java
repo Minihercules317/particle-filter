@@ -258,6 +258,7 @@ public final class RenderFilter {
     /** Compiles a new snapshot, wraps any newly listed visualized type, and rebuilds the visuals whose answer changed. */
     private static int recompile() {
         rules = compile();
+        RenderFreeze.rulesChanged();
         FlywheelHook.wrap(rules);
         return FlywheelHook.refresh(rules);
     }
@@ -271,7 +272,8 @@ public final class RenderFilter {
                 + RenderFreeze.replays + ", left to the renderer " + RenderFreeze.passed + "; " + (RenderFreeze.gpu ? "uploaded" : "written again")
                 + "; recorded because new " + RenderFreeze.recNew + ", state " + RenderFreeze.recState
                 + ", distance " + RenderFreeze.recBand + ", data " + RenderFreeze.recData + "; light changed " + RenderFreeze.lightChanges
-                + " times, copies relit " + RenderFreeze.recLight + "); zones " + ZONES.size()
+                + " times, copies relit " + RenderFreeze.recLight + "; sections merged " + RenderFreeze.merges + ", section draws "
+                + RenderFreeze.sectionDraws + "); zones " + ZONES.size()
             : "saved rules; " + rules.blockTypes().size() + " block entity types and " + rules.entityTypes().size()
                 + " entity types hidden somewhere; " + rules.blocks().zones().size() + " + " + rules.entities().zones().size() + " zones with rules";
         return "Render Filter: " + which + "; empty Flywheel visuals " + FlywheelHook.hiddenVisuals() + " block entities, " + FlywheelHook.hiddenEntityVisuals()

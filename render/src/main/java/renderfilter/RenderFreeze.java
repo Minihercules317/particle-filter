@@ -18,6 +18,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -46,9 +47,12 @@ import java.util.Map;
  * draw less from far away), or when the server sends the block entity new data. Render thread only.
  *
  * <p>Two ways to draw a recording, to compare: {@link #gpu} off, its vertices are written into the frame's buffers
- * again (the renderer's own work skipped, the writing and upload not); on, each recording is uploaded once to the
- * graphics card per render type and drawn from there after the block entities ({@link #flush}), so nothing is written
- * per frame; under Iris, the shadow pass's draws are made at the end of its block entities ({@code IrisShadowMixin}).
+ * again (the renderer's own work skipped, the writing and upload not); on, the recordings of a chunk section's frozen
+ * objects are merged and uploaded to the graphics card, one buffer per render type ({@link Section}), and drawn from
+ * there after the block entities ({@link #flush}), so nothing is written per frame and a run of cables is one draw;
+ * under Iris, the shadow pass's draws are made at the end of its block entities ({@code IrisShadowMixin}). A section is
+ * merged again when one of its objects is recorded again or removed (at once) or relit (at most every
+ * {@link #RELIGHT_NS}).
  */
 public final class RenderFreeze {
 
@@ -59,10 +63,15 @@ public final class RenderFreeze {
      * buffers again, which the bench showed saves nothing (kept to compare).
      */
     public static boolean gpu = !Boolean.getBoolean("renderfilter.freezeReplay");
-    /** This frame's uploaded draws, by render type, drawn at {@link #flush}. */
-    private static final Map<RenderType, List<Draw>> QUEUE = new LinkedHashMap<>();
-    /** The same for Iris's shadow pass, drawn at {@link #flushShadow}. */
-    private static final Map<RenderType, List<Draw>> SHADOW_QUEUE = new LinkedHashMap<>();
+    /** Chunk sections with frozen objects, by {@link SectionPos#asLong}. */
+    private static final Map<Long, Section> SECTIONS = new java.util.HashMap<>();
+    /** This frame's sections to draw, main pass and Iris's shadow pass, each with its pose. */
+    private static final List<Section> QUEUE = new ArrayList<>(), SHADOW_QUEUE = new ArrayList<>();
+    /** Set from any thread when the rules change: every recording is dropped at the next frame. */
+    private static volatile boolean rulesChanged;
+    private static long frameId;
+    /** Debug counts: section merges (uploads), and draws made from merged buffers. */
+    public static long merges, sectionDraws;
     /** The frame's start time; recordings not drawn for {@link #UNUSED_NS} are freed. */
     private static long now, lastSweep;
     private static final long UNUSED_NS = 10_000_000_000L;
@@ -81,11 +90,17 @@ public final class RenderFreeze {
 
     private record Draw(VertexBuffer buffer, Matrix4f pose) {}
 
+    /** The rules changed (any thread): frozen objects may now be hidden or drawn as usual, so drop every recording. */
+    public static void rulesChanged() {
+        rulesChanged = true;
+    }
+
     private RenderFreeze() {}
 
     /** Forgets every recording (new world). Render thread. */
     public static void clear() {
-        for (Frozen f : FROZEN.values()) f.close();
+        for (Section sec : SECTIONS.values()) sec.close();
+        SECTIONS.clear();
         FROZEN.clear();
         QUEUE.clear();
         SHADOW_QUEUE.clear();
@@ -94,14 +109,19 @@ public final class RenderFreeze {
     /** Every frame: frees the uploaded buffers of objects not drawn for a while (unloaded, out of view). */
     public static void onFrame() {
         now = System.nanoTime();
+        frameId++;
         QUEUE.clear();
         SHADOW_QUEUE.clear();
+        if (rulesChanged && RenderSystem.isOnRenderThread()) {
+            rulesChanged = false;
+            clear();
+        }
         if (now - lastSweep < 2_000_000_000L) return;
         lastSweep = now;
         for (Iterator<Frozen> it = FROZEN.values().iterator(); it.hasNext(); ) {
             Frozen f = it.next();
             if (now - f.lastFrame > UNUSED_NS) {
-                f.close();
+                leave(f);
                 it.remove();
             }
         }
@@ -144,6 +164,25 @@ public final class RenderFreeze {
             clear();
             level = world instanceof ClientLevel c ? c : null;
         }
+        // Fast path, 7 frames of 8 (staggered per object): an unchanged object is drawn from its section, or left to
+        // its renderer if nothing could be recorded, without looking up its renderer, view distance, light or distance
+        // band, which cost more per object than drawing a merged copy. Those are checked on the 8th frame.
+        Frozen known = FROZEN.get(be);
+        if (known != null && !known.stale && known.state == be.getBlockState() && (frameId + known.stagger & 7) != 0) {
+            known.lastFrame = now;
+            if (known.ops.length == 0) {
+                passed++;
+                return false;
+            }
+            if (gpu && known.section != null) {
+                BlockPos at = be.getBlockPos();
+                RenderProfiler.enter(be.getType(), be, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5);
+                known.section.queue(RenderProfiler.shadowPass(), poseStack.last().pose(), at);
+                RenderProfiler.exit();
+                replays++;
+                return true;
+            }
+        }
         BlockEntityRenderer<BlockEntity> renderer = dispatcher.getRenderer(be);
         if (renderer == null || !be.getType().isValid(be.getBlockState())) return false;
         Vec3 camera = dispatcher.camera.getPosition();
@@ -154,7 +193,7 @@ public final class RenderFreeze {
         int light = LevelRenderer.getLightColor(world, pos);
         double dist = Math.sqrt(camera.distanceToSqr(x, y, z));
         int band = 31 - Integer.numberOfLeadingZeros(Math.max(1, (int) dist));
-        Frozen frozen = FROZEN.get(be);
+        Frozen frozen = known;
         boolean unchanged = frozen != null && !frozen.stale && frozen.state == be.getBlockState() && frozen.band == band;
         if (unchanged && frozen.light != light) {
             // The light changed (a lamp or furnace nearby, the light engine catching up): the copy's own light values
@@ -179,12 +218,8 @@ public final class RenderFreeze {
                 return false;
             }
             RenderProfiler.enter(be.getType(), be, x, y, z);
-            if (gpu && frozen.buffers != null) {
-                Matrix4f pose = new Matrix4f(poseStack.last().pose());
-                Map<RenderType, List<Draw>> queue = RenderProfiler.shadowPass() ? SHADOW_QUEUE : QUEUE;
-                for (int i = 0; i < frozen.types.length; i++) {
-                    if (frozen.buffers[i] != null) queue.computeIfAbsent(frozen.types[i], t -> new ArrayList<>()).add(new Draw(frozen.buffers[i], pose));
-                }
+            if (gpu && frozen.section != null) {
+                frozen.section.queue(RenderProfiler.shadowPass(), poseStack.last().pose(), pos);
             } else {
                 frozen.replay(poseStack.last(), buffers);
             }
@@ -196,7 +231,7 @@ public final class RenderFreeze {
         else if (frozen.stale) recData++;
         else if (frozen.state != be.getBlockState()) recState++;
         else recBand++;
-        if (frozen != null) frozen.close();
+        if (frozen != null) leave(frozen);
 
         // Record: the dispatcher draws it as usual (timed and scanned there), into buffers that keep a copy.
         Recorder recorder = new Recorder(buffers, poseStack.last());
@@ -207,15 +242,33 @@ public final class RenderFreeze {
             recording = false;
         }
         records++;
-        Frozen made = recorder.finish(be.getBlockState(), light, band);
+        Frozen made = recorder.finish(be, be.getBlockState(), light, band);
         made.lastFrame = now;
         if (frozen != null && (frozen.stale || frozen.hasData)) {
             made.hasData = true;
             made.dataHash = frozen.stale ? frozen.nextDataHash : frozen.dataHash;
         }
-        if (gpu) made.upload();
         FROZEN.put(be, made);
+        if (gpu && made.ops.length > 0) {
+            Section sec = SECTIONS.computeIfAbsent(SectionPos.asLong(pos), Section::new);
+            sec.members.add(made);
+            sec.dirty = true;
+            made.section = sec;
+        }
         return true;
+    }
+
+    /** [f] is no longer drawn from its section (recorded again, unused or removed): its section merges again. */
+    private static void leave(Frozen f) {
+        Section sec = f.section;
+        if (sec == null) return;
+        f.section = null;
+        sec.members.remove(f);
+        sec.dirty = true;
+        if (sec.members.isEmpty()) {
+            sec.close();
+            SECTIONS.remove(sec.key);
+        }
     }
 
     /**
@@ -231,10 +284,35 @@ public final class RenderFreeze {
         draw(SHADOW_QUEUE, modelView, projection);
     }
 
-    private static void draw(Map<RenderType, List<Draw>> queue, Matrix4f modelView, Matrix4f projection) {
-        if (queue.isEmpty()) return;
+    private static void draw(List<Section> sections, Matrix4f modelView, Matrix4f projection) {
+        if (sections.isEmpty()) return;
+        boolean shadow = sections == SHADOW_QUEUE;
+        Map<RenderType, List<Draw>> byType = new LinkedHashMap<>();
+        for (Section sec : List.copyOf(sections)) {
+            // A removed object (block broken, chunk unloaded) must not stay on screen: merge without it now.
+            for (Iterator<Frozen> it = sec.members.iterator(); it.hasNext(); ) {
+                Frozen f = it.next();
+                if (f.be.isRemoved()) {
+                    it.remove();
+                    f.section = null;
+                    FROZEN.remove(f.be);
+                    sec.dirty = true;
+                }
+            }
+            if (sec.members.isEmpty()) {
+                sec.close();
+                SECTIONS.remove(sec.key);
+                continue;
+            }
+            if (sec.dirty || sec.relit && now - sec.mergedAt >= RELIGHT_NS) sec.merge();
+            Matrix4f pose = shadow ? sec.shadowPose : sec.mainPose;
+            for (int i = 0; i < sec.types.length; i++) {
+                if (sec.buffers[i] != null) byType.computeIfAbsent(sec.types[i], t -> new ArrayList<>()).add(new Draw(sec.buffers[i], pose));
+            }
+        }
+        sections.clear();
         Matrix4f mv = new Matrix4f();
-        for (Map.Entry<RenderType, List<Draw>> e : queue.entrySet()) {
+        for (Map.Entry<RenderType, List<Draw>> e : byType.entrySet()) {
             RenderType type = e.getKey();
             type.setupRenderState();
             ShaderInstance shader = RenderSystem.getShader();
@@ -248,57 +326,78 @@ public final class RenderFreeze {
                     }
                     d.buffer().bind();
                     d.buffer().draw();
+                    sectionDraws++;
                 }
                 VertexBuffer.unbind();
                 shader.clear();
             }
             type.clearRenderState();
         }
-        queue.clear();
     }
 
-    // ------------------------------------------------------------------ Recording
+    /**
+     * A chunk section's frozen objects, merged: per render type one uploaded buffer, positions relative to the
+     * section's origin. Drawn once per pass when any of its objects is drawn, with the pose that object's draw had,
+     * moved to the origin; objects of the section culled this frame are drawn with it (the GPU's cost only).
+     */
+    private static final class Section {
+        final long key;
+        final int ox, oy, oz;
+        final java.util.Set<Frozen> members = new java.util.LinkedHashSet<>();
+        RenderType[] types = new RenderType[0];
+        VertexBuffer[] buffers = new VertexBuffer[0];
+        /** dirty: merge before the next draw; relit: a member's light changed, merge at most every RELIGHT_NS. */
+        boolean dirty, relit;
+        long mergedAt, mainFrame, shadowFrame;
+        final Matrix4f mainPose = new Matrix4f(), shadowPose = new Matrix4f();
 
-    private static final int GET = 0, VERTEX = 1, COLOR = 2, UV = 3, UV1 = 4, UV2 = 5, NORMAL = 6, BULK = 7;
-
-    private static final class Frozen {
-        final BlockState state;
-        final int band, consumers;
-        int light;
-        long relitAt;
-        final int[] ops;
-        final RenderType[] types;
-        /** Per render type, the uploaded buffer (null: nothing of that type); null if not uploaded. */
-        VertexBuffer[] buffers;
-        long lastFrame;
-        /** The last data the server sent for it (hash), if any; stale: new data came, record again. */
-        boolean hasData, stale;
-        int dataHash, nextDataHash;
-
-        Frozen(BlockState state, int light, int band, int[] ops, RenderType[] types, int consumers) {
-            this.state = state;
-            this.light = light;
-            this.band = band;
-            this.ops = ops;
-            this.types = types;
-            this.consumers = consumers;
+        Section(long key) {
+            this.key = key;
+            ox = SectionPos.sectionToBlockCoord(SectionPos.x(key));
+            oy = SectionPos.sectionToBlockCoord(SectionPos.y(key));
+            oz = SectionPos.sectionToBlockCoord(SectionPos.z(key));
         }
 
-        /** Uploads the recording, one buffer per render type, in block-relative positions. */
-        void upload() {
-            if (ops.length == 0) return;
-            ByteBufferBuilder[] bytes = new ByteBufferBuilder[types.length];
-            BufferBuilder[] builders = new BufferBuilder[types.length];
-            for (int i = 0; i < types.length; i++) {
-                bytes[i] = new ByteBufferBuilder(4096);
-                builders[i] = new BufferBuilder(bytes[i], types[i].mode(), types[i].format());
+        /** One of its objects at [pos] is drawn this frame with [pose]: draw the section (once per pass). */
+        void queue(boolean shadow, Matrix4f pose, BlockPos pos) {
+            if (shadow) {
+                if (shadowFrame == frameId) return;
+                shadowFrame = frameId;
+                shadowPose.set(pose).translate(ox - pos.getX(), oy - pos.getY(), oz - pos.getZ());
+                SHADOW_QUEUE.add(this);
+            } else {
+                if (mainFrame == frameId) return;
+                mainFrame = frameId;
+                mainPose.set(pose).translate(ox - pos.getX(), oy - pos.getY(), oz - pos.getZ());
+                QUEUE.add(this);
             }
+        }
+
+        /** Merges every member's recording into one buffer per render type and uploads them. */
+        void merge() {
+            close();
+            List<RenderType> typeList = new ArrayList<>();
+            // By identity: Iris wraps render types in objects that equal the type they wrap.
+            for (Frozen f : members) {
+                for (RenderType t : f.types) if (typeList.stream().noneMatch(u -> u == t)) typeList.add(t);
+            }
+            types = typeList.toArray(RenderType[]::new);
+            ByteBufferBuilder[] bytes = new ByteBufferBuilder[types.length];
             Map<RenderType, BufferBuilder> byType = new IdentityHashMap<>();
-            for (int i = 0; i < types.length; i++) byType.put(types[i], builders[i]);
-            replay(new PoseStack().last(), byType::get);
+            for (int i = 0; i < types.length; i++) {
+                bytes[i] = new ByteBufferBuilder(16384);
+                byType.put(types[i], new BufferBuilder(bytes[i], types[i].mode(), types[i].format()));
+            }
+            PoseStack at = new PoseStack();
+            for (Frozen f : members) {
+                at.pushPose();
+                at.translate(f.pos.getX() - ox, f.pos.getY() - oy, f.pos.getZ() - oz);
+                f.replay(at.last(), byType::get);
+                at.popPose();
+            }
             buffers = new VertexBuffer[types.length];
             for (int i = 0; i < types.length; i++) {
-                MeshData mesh = builders[i].build();
+                MeshData mesh = byType.get(types[i]).build();
                 if (mesh != null) {
                     VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
                     buffer.bind();
@@ -308,9 +407,53 @@ public final class RenderFreeze {
                 bytes[i].close();
             }
             VertexBuffer.unbind();
+            dirty = relit = false;
+            mergedAt = now;
+            merges++;
         }
 
-        /** Replaces the light the recording was made with by [newLight] where a vertex used it, and uploads again. */
+        void close() {
+            for (VertexBuffer b : buffers) if (b != null) b.close();
+            buffers = new VertexBuffer[0];
+            types = new RenderType[0];
+        }
+    }
+
+    // ------------------------------------------------------------------ Recording
+
+    private static final int GET = 0, VERTEX = 1, COLOR = 2, UV = 3, UV1 = 4, UV2 = 5, NORMAL = 6, BULK = 7;
+
+    private static final class Frozen {
+        final BlockEntity be;
+        final BlockPos pos;
+        /** The merged section it is drawn from (uploaded mode, recordings with vertices only). */
+        Section section;
+        final BlockState state;
+        final int band, consumers;
+        int light;
+        long relitAt;
+        /** Which of 8 frames does the full check (spread so not every object checks in the same frame). */
+        final int stagger;
+        final int[] ops;
+        final RenderType[] types;
+        long lastFrame;
+        /** The last data the server sent for it (hash), if any; stale: new data came, record again. */
+        boolean hasData, stale;
+        int dataHash, nextDataHash;
+
+        Frozen(BlockEntity be, BlockState state, int light, int band, int[] ops, RenderType[] types, int consumers) {
+            this.be = be;
+            this.pos = be.getBlockPos().immutable();
+            this.stagger = System.identityHashCode(be) & 7;
+            this.state = state;
+            this.light = light;
+            this.band = band;
+            this.ops = ops;
+            this.types = types;
+            this.consumers = consumers;
+        }
+
+        /** Replaces the light the recording was made with by [newLight] where a vertex used it; its section merges again. */
         void relight(int newLight) {
             int oldU = light & 0xFFFF, oldV = light >>> 16 & 0xFFFF;
             int[] o = ops;
@@ -334,16 +477,7 @@ public final class RenderFreeze {
                 }
             }
             light = newLight;
-            if (buffers != null) {
-                close();
-                upload();
-            }
-        }
-
-        void close() {
-            if (buffers == null) return;
-            for (VertexBuffer b : buffers) if (b != null) b.close();
-            buffers = null;
+            if (section != null) section.relit = true;
         }
 
         void replay(PoseStack.Pose pose, MultiBufferSource buffers) {
@@ -455,7 +589,7 @@ public final class RenderFreeze {
             return new Copying(consumer, consumers++);
         }
 
-        Frozen finish(BlockState state, int light, int band) {
+        Frozen finish(BlockEntity be, BlockState state, int light, int band) {
             boolean drew = false;
             for (int i = 0; i < ops.size(); ) {
                 int op = ops.getInt(i);
@@ -470,8 +604,8 @@ public final class RenderFreeze {
                     default -> 5;
                 };
             }
-            if (unusable || !drew || ops.size() > MAX_INTS) return new Frozen(state, light, band, new int[0], new RenderType[0], 0);
-            return new Frozen(state, light, band, ops.toIntArray(), types.toArray(RenderType[]::new), consumers);
+            if (unusable || !drew || ops.size() > MAX_INTS) return new Frozen(be, state, light, band, new int[0], new RenderType[0], 0);
+            return new Frozen(be, state, light, band, ops.toIntArray(), types.toArray(RenderType[]::new), consumers);
         }
 
         /** One buffer handed out: writes go to the real buffer and into the recording, positions made block-relative. */

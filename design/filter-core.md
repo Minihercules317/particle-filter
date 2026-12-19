@@ -202,8 +202,12 @@ Next in step 4:
     without shaders (Iris's shadow pass included): in the bench it saves nearly what hiding saves; in the owner's base
     it saves as much as hiding for few heavy objects (Create's large water wheels) and about half or less for many
     small ones (cables, pipes), where each object is still its own draw call.
-  - Next for freezing: merge a chunk section's frozen copies into one buffer per render type; then freezing in the
-    saved rules and the menu (an entry's mode, Hide or Freeze: changes the core's entries, so before 4.5).
+  - Done next (owner: "yes keep going with freezing"): a chunk section's frozen copies merged into one buffer per
+    render type and drawn once per pass, and a fast path for unchanged objects. Cables now save as much frozen as
+    hidden at one of the owner's two spots; at the other (near the furnaces) still clearly less, likely objects whose
+    recording was empty and so are left to their renderer (open, see the private findings).
+  - Next: freezing in the saved rules and the menu (how is the owner's choice; it may change the core's entries, so
+    before 4.5).
   - Found on the way: re-record only on real changes (light patched in place at most every 2 s, since a light source
     switching in the owner's base made cables re-record thousands of times; server data only if it changed, as Create
     resends unchanged data). Limits: block entities only; Flywheel-drawn types keep animating; no breaking cracks
