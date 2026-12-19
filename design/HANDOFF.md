@@ -18,6 +18,8 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
 - Render Filter is the second module, proving the core before any release.
 - Step 3's missing-core check (Particle Filter without Filter Core must refuse to start and name it) is Claude's
   to test, not the owner's (owner, after their ATM10 check).
+- Render Filter's findings (`FINDINGS.md`, `FINDINGS-2.md`) stay in the private repo for now ("for 3 we'll keep it
+  local for now").
 
 ## Done (branch `feature/filter-core`, local only)
 Details of every commit and its verification: `design/filter-core-history.md`.
@@ -60,7 +62,6 @@ Details of every commit and its verification: `design/filter-core-history.md`.
   core's grammar; hiding every entity everywhere would hide mobs.
 - The Render page (4.3): a list of types by measured cost with Everywhere and Here switches, like the Scan page. Any
   other shape wanted?
-- The findings move into this public repo with the code (as the design says) after a read-through, or stay private?
 - ATM10SKY: the 1.3.0 release jar `particlefilter-neoforge-1.3.0+1.21.1.jar` came back into the mods folder 16 s after
   `mc-deploy` installed the dev jars (17:29:14 → 17:29:30), most likely the CurseForge app restoring the mod it
   manages. The owner's check still ran the dev jar (the log shows `KeyboardInputMixin` only from

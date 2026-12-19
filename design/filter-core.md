@@ -153,8 +153,8 @@ Decisions taken in step 4, open to the owner:
   from the profiler page (next).
 - The render kinds are named "Block entities" and "Entities" in the menu; a block entity type reads as the block with
   the same id ("Water Wheel"), an entity type by its game name.
-- The findings (`FINDINGS.md`, `FINDINGS-2.md`) haven't moved in yet. They describe the owner's base and cite raw
-  files that stay private (`results/`), so they need a read-through before going public with the code.
+- The findings (`FINDINGS.md`, `FINDINGS-2.md`) stay in the private repo for now (owner, 2026-12-18: "for 3 we'll
+  keep it local for now"). They describe the owner's base and cite raw files that stay private (`results/`).
 
 Next in step 4:
 - 4.3 a Render page: profile for some seconds (`RenderProfiler`), list types by cost, each with Everywhere and Here
