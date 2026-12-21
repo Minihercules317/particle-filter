@@ -101,8 +101,13 @@ longer cancels the movement tick, and the particle hook's flags live in `SpawnCo
 lines under `## Unreleased` in both changelogs. Verified: `build`, `runClientTest` 35 of 35 on both versions, Render
 Filter's `runBench -Ponly=check` all passed; the new tests and bench checks each fail without their fix. Left on
 purpose: saving off the main thread and the particle hot path's allocations (measure first), Render Filter's per-frame
-allocations in freezing and scanning (small, before its release). Findings 5 and 8 and the optional tidying are not
-done.
+allocations in freezing and scanning (small, before its release).
+
+Then, owner: "fix whatever is left that you deem worthy": findings 5 (1.20.1 hover on cut-off list controls) and 8
+(drag rebuilding the screen at an edge) fixed with in-game tests, the review's dead code removed, freezing's merge loop
+tidied; 37 of 37 in-game tests on both versions, bench `check` passed. Not done on purpose: the renames
+(`PfConfig`, `PfScreen`, `ParticleFilterScreen`, the "Particle Filter" logger; best before Render Filter ships), the
+`PfConfig`/`ScanPage` splits and a contributor guide; async saves and per-particle allocations (measure first).
 
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers

@@ -10,6 +10,8 @@ All code in this project is written by Claude (Anthropic's AI model); see the RE
 - Hovering a row of a big scan result no longer redoes the same work every frame, which could make the menu stutter with many zones
 - Walking with the menu open no longer stops other mods that change how you move (auto-walk, controller support and the like) from working while the menu is open
 - In singleplayer, the check for zones saved under a world's old name now runs once when you join, not every tick
+- On 1.20.1, a button or switch scrolled half out of a list no longer shows its tooltip when the mouse is over the part that's cut off
+- Dragging the menu window against the edge of the screen no longer rebuilds the whole menu every frame
 
 ## 1.0.0
 
