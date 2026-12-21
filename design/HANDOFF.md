@@ -131,7 +131,7 @@ passed, pixel compare (26 scenes: added a hovered slider and scroll bar, Delete 
 switches) identical but for the ±1 world shading on both versions. Nothing from the 2026-12-21 review is left.
 
 Then (2026-12-21, owner: "Let's work on render filter, start doing things prior to my testing so we can cover it all
-in one go"), Render Filter readied for the owner's test, unreleased, not pushed yet:
+in one go"), Render Filter readied for the owner's test, unreleased; pushed and installed in ATM10SKY the same day:
 - Flywheel is optional (`mods.toml` `type = "optional"`): every Flywheel call goes through `Flywheel`, which calls
   `FlywheelHook` only when Flywheel is loaded; `javap` shows no other class names a Flywheel class. Checked: the dev
   client starts to the title screen with `-PnoFlywheel=true` (no Flywheel, no Create), no errors. Not checked in a
