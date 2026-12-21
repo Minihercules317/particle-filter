@@ -5,7 +5,7 @@ import filtercore.api.FilterKind;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
@@ -221,14 +221,14 @@ public final class Scan {
     public static List<Zone> zonesAtTarget() {
         if (target == null) return List.of();
         AABB around = new AABB(target).inflate(1);
-        return PfConfig.zonesHere().stream().filter(z -> z.box().intersects(around))
+        return CoreConfig.zonesHere().stream().filter(z -> z.box().intersects(around))
             .sorted(Comparator.comparing((Zone z) -> !z.contains(target)).thenComparingLong(Zone::volume)).toList();
     }
 
     /** The existing zone Here hides things in, or null when Here makes new zones fitted to each source. */
     public static Zone hereZone() {
-        Zone zone = PfConfig.zoneById(hereZoneId);
-        return zone != null && PfConfig.isInCurrentWorld(zone) ? zone : null;
+        Zone zone = CoreConfig.zoneById(hereZoneId);
+        return zone != null && CoreConfig.isInCurrentWorld(zone) ? zone : null;
     }
 
     /**
@@ -238,8 +238,8 @@ public final class Scan {
      */
     public static Zone nextHereChoice() {
         if (hereZone() != null) return null;
-        Zone previous = PfConfig.zoneById(previousZoneId);
-        if (previous != null && PfConfig.isInCurrentWorld(previous)) return previous;
+        Zone previous = CoreConfig.zoneById(previousZoneId);
+        if (previous != null && CoreConfig.isInCurrentWorld(previous)) return previous;
         // Not a zone this scan made itself: Here already hides things in those.
         List<Zone> managed = FittedZones.managedZones();
         return zonesAtTarget().stream().filter(z -> !managed.contains(z)).findFirst().orElse(null);
@@ -276,11 +276,11 @@ public final class Scan {
 
     /** Moves the Everywhere entry [entry] of [from] to [to] (another mode), switched on or off as it was. */
     public static void moveEverywhere(FilterKind from, String entry, FilterKind to) {
-        boolean on = PfConfig.isHiddenEverywhere(from, entry);
-        PfConfig.batch(() -> {
-            PfConfig.setHiddenEverywhere(from, entry, false);
-            PfConfig.setHiddenEverywhere(to, entry, true);
-            if (!on) PfConfig.setEverywhereOn(to, entry, false);
+        boolean on = CoreConfig.isHiddenEverywhere(from, entry);
+        CoreConfig.batch(() -> {
+            CoreConfig.setHiddenEverywhere(from, entry, false);
+            CoreConfig.setHiddenEverywhere(to, entry, true);
+            if (!on) CoreConfig.setEverywhereOn(to, entry, false);
             FittedZones.changeKind(from, to, entry::equals);
         });
     }
@@ -288,10 +288,10 @@ public final class Scan {
     /** Moves [zone]'s entry [entry] of [from] to [to] (another mode), switched on or off as it was. */
     public static void moveInZone(Zone zone, FilterKind from, String entry, FilterKind to) {
         boolean on = zone.on(from).contains(entry);
-        PfConfig.batch(() -> {
-            PfConfig.setHiddenInZone(zone, from, entry, false);
-            PfConfig.setHiddenInZone(zone, to, entry, true);
-            if (!on) PfConfig.setZoneEntryOn(zone, to, entry, false);
+        CoreConfig.batch(() -> {
+            CoreConfig.setHiddenInZone(zone, from, entry, false);
+            CoreConfig.setHiddenInZone(zone, to, entry, true);
+            if (!on) CoreConfig.setZoneEntryOn(zone, to, entry, false);
             FittedZones.changeKind(from, to, entry::equals);
         });
     }
@@ -339,25 +339,25 @@ public final class Scan {
         chosenModes.put(node.id, to);
         EntryPattern.TagCheck tags = KindRules.tags();
         Predicate<String> owned = e -> ResultTree.owns(node, e, tags);
-        PfConfig.batch(() -> {
-            for (String e : PfConfig.hiddenEverywhere(from)) if (owned.test(e)) {
-                PfConfig.setHiddenEverywhere(from, e, false);
-                PfConfig.setHiddenEverywhere(to, e, true);
+        CoreConfig.batch(() -> {
+            for (String e : CoreConfig.hiddenEverywhere(from)) if (owned.test(e)) {
+                CoreConfig.setHiddenEverywhere(from, e, false);
+                CoreConfig.setHiddenEverywhere(to, e, true);
             }
-            for (String e : PfConfig.disabledEverywhere(from)) if (owned.test(e)) {
-                PfConfig.setHiddenEverywhere(from, e, false);
-                PfConfig.setHiddenEverywhere(to, e, true);
-                PfConfig.setEverywhereOn(to, e, false);
+            for (String e : CoreConfig.disabledEverywhere(from)) if (owned.test(e)) {
+                CoreConfig.setHiddenEverywhere(from, e, false);
+                CoreConfig.setHiddenEverywhere(to, e, true);
+                CoreConfig.setEverywhereOn(to, e, false);
             }
             for (Zone zone : zonesAround(node)) {
                 for (String e : List.copyOf(zone.on(from))) if (owned.test(e)) {
-                    PfConfig.setHiddenInZone(zone, from, e, false);
-                    PfConfig.setHiddenInZone(zone, to, e, true);
+                    CoreConfig.setHiddenInZone(zone, from, e, false);
+                    CoreConfig.setHiddenInZone(zone, to, e, true);
                 }
                 for (String e : List.copyOf(zone.off(from))) if (owned.test(e)) {
-                    PfConfig.setHiddenInZone(zone, from, e, false);
-                    PfConfig.setHiddenInZone(zone, to, e, true);
-                    PfConfig.setZoneEntryOn(zone, to, e, false);
+                    CoreConfig.setHiddenInZone(zone, from, e, false);
+                    CoreConfig.setHiddenInZone(zone, to, e, true);
+                    CoreConfig.setZoneEntryOn(zone, to, e, false);
                 }
             }
             FittedZones.changeKind(from, to, owned);
@@ -368,7 +368,7 @@ public final class Scan {
     private static List<String> covering(ResultTree.Node node, FilterKind kind) {
         KindRules rules = KindRules.of(kind);
         Predicate<String> matches = e -> node.leaves.stream().anyMatch(key -> rules.entryMatches(e, key));
-        List<String> found = new ArrayList<>(PfConfig.hiddenEverywhere(kind).stream().filter(matches).toList());
+        List<String> found = new ArrayList<>(CoreConfig.hiddenEverywhere(kind).stream().filter(matches).toList());
         for (Zone zone : zonesAround(node)) zone.on(kind).stream().filter(matches).forEach(found::add);
         return found;
     }
@@ -403,9 +403,9 @@ public final class Scan {
         EntryPattern.TagCheck tags = KindRules.tags();
         List<KindEntry> entries = entries(node);
         FilterKind kind = ruleKind(node);
-        PfConfig.batch(() -> {
-            if (zone != null && hidden) node.rules.forEach(rule -> PfConfig.setHiddenInZone(zone, kind, rule, true));
-            else if (zone != null) PfConfig.showInZone(zone, kind, e -> ResultTree.owns(node, e, tags));
+        CoreConfig.batch(() -> {
+            if (zone != null && hidden) node.rules.forEach(rule -> CoreConfig.setHiddenInZone(zone, kind, rule, true));
+            else if (zone != null) CoreConfig.showInZone(zone, kind, e -> ResultTree.owns(node, e, tags));
             else if (hidden && !FittedZones.nothingToAdd(entries)) FittedZones.hide(entries);
             else FittedZones.show(kind, node.leaves, e -> ResultTree.owns(node, e, tags));
         });
@@ -416,9 +416,9 @@ public final class Scan {
         if (node.rules.isEmpty()) return;
         EntryPattern.TagCheck tags = KindRules.tags();
         FilterKind kind = ruleKind(node);
-        PfConfig.batch(() -> {
-            if (hidden) node.rules.forEach(rule -> PfConfig.setHiddenEverywhere(kind, rule, true));
-            else PfConfig.showEverywhere(kind, e -> ResultTree.owns(node, e, tags));
+        CoreConfig.batch(() -> {
+            if (hidden) node.rules.forEach(rule -> CoreConfig.setHiddenEverywhere(kind, rule, true));
+            else CoreConfig.showEverywhere(kind, e -> ResultTree.owns(node, e, tags));
         });
     }
 
@@ -475,7 +475,7 @@ public final class Scan {
 
     /** Changes how far apart spots may be and still count as one source, and regroups the latest scan's zones. */
     public static void setSourceDistance(int blocks) {
-        PfConfig.batch(() -> {
+        CoreConfig.batch(() -> {
             ScanSettings.setSourceDistance(blocks);
             FittedZones.settingsChanged();
         });
@@ -483,7 +483,7 @@ public final class Scan {
 
     /** Changes how many zones Here makes per switch at most, and regroups the latest scan's zones. */
     public static void setMaxZones(int zones) {
-        PfConfig.batch(() -> {
+        CoreConfig.batch(() -> {
             ScanSettings.setMaxZones(zones);
             FittedZones.settingsChanged();
         });
@@ -491,7 +491,7 @@ public final class Scan {
 
     /** Changes how much zones must overlap to merge, and regroups the latest scan's zones. */
     public static void setMergePercent(int percent) {
-        PfConfig.batch(() -> {
+        CoreConfig.batch(() -> {
             ScanSettings.setMergePercent(percent);
             FittedZones.settingsChanged();
         });
@@ -502,7 +502,7 @@ public final class Scan {
      * so zones follow it live. The drag ends with {@link #setMergePercent}, which saves.
      */
     public static void previewMergePercent(int percent) {
-        PfConfig.unsaved(() -> {
+        CoreConfig.unsaved(() -> {
             ScanSettings.setMergePercent(percent);
             FittedZones.settingsChanged();
         });
@@ -515,8 +515,8 @@ public final class Scan {
     public static List<String> hiddenBy(FilterKind kind, String key, Collection<BlockPos> blocks, String everywhereName) {
         KindRules rules = KindRules.of(kind);
         List<String> by = new ArrayList<>();
-        if (PfConfig.hiddenEverywhere(kind).stream().anyMatch(e -> rules.entryMatches(e, key))) by.add(everywhereName);
-        for (Zone zone : PfConfig.zonesHere()) {
+        if (CoreConfig.hiddenEverywhere(kind).stream().anyMatch(e -> rules.entryMatches(e, key))) by.add(everywhereName);
+        for (Zone zone : CoreConfig.zonesHere()) {
             if (zone.on(kind).stream().anyMatch(e -> rules.entryMatches(e, key)) && zone.containsAny(blocks)) by.add("\"" + zone.name + "\"");
         }
         return by;

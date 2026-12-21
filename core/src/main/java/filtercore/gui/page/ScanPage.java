@@ -5,14 +5,14 @@ import filtercore.api.KindMenu;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
 import filtercore.gui.ModNames;
-import filtercore.gui.ParticleFilterScreen;
-import filtercore.gui.PfScreen;
+import filtercore.gui.FilterMenuScreen;
+import filtercore.gui.BaseScreen;
 import filtercore.gui.Theme;
 import filtercore.gui.ZoneEditScreen;
 import filtercore.gui.widget.FlatButton;
@@ -39,12 +39,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntConsumer;
 
-import static filtercore.gui.PfScreen.CARD_DOT_X;
-import static filtercore.gui.PfScreen.CARD_RADIUS;
-import static filtercore.gui.PfScreen.CARD_TEXT_X;
-import static filtercore.gui.PfScreen.COMPACT_HEIGHT;
-import static filtercore.gui.PfScreen.DOT_SIZE;
-import static filtercore.gui.PfScreen.SMALL_BUTTON_HEIGHT;
+import static filtercore.gui.BaseScreen.CARD_DOT_X;
+import static filtercore.gui.BaseScreen.CARD_RADIUS;
+import static filtercore.gui.BaseScreen.CARD_TEXT_X;
+import static filtercore.gui.BaseScreen.COMPACT_HEIGHT;
+import static filtercore.gui.BaseScreen.DOT_SIZE;
+import static filtercore.gui.BaseScreen.SMALL_BUTTON_HEIGHT;
 
 /**
  * Records what is around what you're looking at, for every kind a module scans ({@link Scanner}: particles that spawn,
@@ -147,7 +147,7 @@ public class ScanPage extends Page {
     /** The page's id, to open the menu on it. */
     public static final String ID = "scan";
 
-    public ScanPage(ParticleFilterScreen screen) {
+    public ScanPage(FilterMenuScreen screen) {
         super(screen);
     }
 
@@ -486,7 +486,7 @@ public class ScanPage extends Page {
                          ResultTree.Coverage aboveHere, int depth, Map<FilterKind, Double> most) {
         EntryPattern.TagCheck tags = KindRules.tags();
         FilterKind ruleKind = Scan.ruleKind(node);
-        ResultTree.Coverage everywhere = within(ResultTree.coverage(node, key -> PfConfig.hiddenEverywhere(ruleKind), tags), parent, aboveEverywhere);
+        ResultTree.Coverage everywhere = within(ResultTree.coverage(node, key -> CoreConfig.hiddenEverywhere(ruleKind), tags), parent, aboveEverywhere);
         ResultTree.Coverage here = Scan.target() == null ? null
             : within(Scan.hereCoverage(node), parent, aboveHere);
         rows.add(nodeRow(node, parent == null ? null : parent.role, depth, most.getOrDefault(node.kind, 1.0), everywhere, here));
@@ -532,14 +532,14 @@ public class ScanPage extends Page {
         String countText = scanner.measure(node.count, node.weight);
         // Kinds with modes keep room for the mode button on every row, so counts line up.
         boolean modeRoom = !scanner.modes().isEmpty();
-        int modeX = firstX - MODE_GAP - PfScreen.MODE_WIDTH;
+        int modeX = firstX - MODE_GAP - BaseScreen.MODE_WIDTH;
         int countRight = (modeRoom ? modeX : firstX) - COUNT_GAP;
         var name = screen.wrap(label(node, parent), countRight - font.width(countText) - NAME_GAP - CARD_TEXT_X - indent);
         int color = folder ? Theme.TEXT_DIM : scanner.color(node.name);
         float share = (float) (node.weight / Math.max(most, Double.MIN_NORMAL));
         boolean hereColumn = here != null && !node.rules.isEmpty();
         boolean counts = hereColumn && ScanSettings.zoneOptionsOpen() && Scan.hereZone() == null;
-        Row row = new Row(PfScreen.textHeight(name.size()) + 2 * RESULT_TEXT_Y, (g, x, y, w, h, hovered) -> {
+        Row row = new Row(BaseScreen.textHeight(name.size()) + 2 * RESULT_TEXT_Y, (g, x, y, w, h, hovered) -> {
             Theme.rect(g, x + indent, y, w - indent, h, CARD_RADIUS, hovered ? Theme.CARD_HOVER : folder ? Theme.FOLDER : Theme.CARD);
             if (folder) {
                 Theme.text(g, font, isOpen(node) ? "▾" : "▸", x + indent + CARD_DOT_X - 1, y + (h - 8) / 2, Theme.TEXT_DIM);
@@ -587,7 +587,7 @@ public class ScanPage extends Page {
         Component tip = Component.translatable(mode.tooltipKey(), name);
         if (locked) tip = Component.empty().append(tip).append("\n").append(Component.translatable("filtercore.scan.mode_locked.tooltip"));
         else tip = Component.empty().append(tip).append("\n").append(Component.translatable("filtercore.scan.mode_switch.tooltip"));
-        FlatButton button = screen.rowButton(Style.SECONDARY, Component.translatable(mode.labelKey()), PfScreen.MODE_WIDTH, () -> {
+        FlatButton button = screen.rowButton(Style.SECONDARY, Component.translatable(mode.labelKey()), BaseScreen.MODE_WIDTH, () -> {
             Scan.cycleMode(node);
             screen.refreshNextTick();
         }).tooltip(tip);
@@ -706,7 +706,7 @@ public class ScanPage extends Page {
     private Row noticeRow(int depth, Component text, int textRight, Runnable whileHovered) {
         int indent = depth * INDENT;
         var lines = screen.wrap(text, textRight - indent - CARD_TEXT_X);
-        return new Row(PfScreen.textHeight(lines.size()) + 2 * NOTICE_TEXT_Y, (g, x, y, w, h, hovered) -> {
+        return new Row(BaseScreen.textHeight(lines.size()) + 2 * NOTICE_TEXT_Y, (g, x, y, w, h, hovered) -> {
             Theme.rect(g, x + indent, y, w - indent, h, CARD_RADIUS, hovered ? Theme.CARD_HOVER : Theme.CARD);
             Theme.dot(g, x + indent + CARD_DOT_X, y + (h - DOT_SIZE) / 2, DOT_SIZE, Theme.WARNING);
             screen.drawLines(g, lines, x + indent + CARD_TEXT_X, y + NOTICE_TEXT_Y, Theme.TEXT);
@@ -788,7 +788,7 @@ public class ScanPage extends Page {
 
     /** [node]'s {@link Hover}, worked out again only when the row, the rules or the scan changed. */
     private Hover hover(ResultTree.Node node) {
-        int revision = PfConfig.revision(), generation = Scan.generation();
+        int revision = CoreConfig.revision(), generation = Scan.generation();
         Hover known = hover;
         if (known != null && known.node() == node && known.revision() == revision && known.generation() == generation) return known;
         ResultTree.Coverage here = node.rules.isEmpty() ? null : Scan.hereCoverage(node);

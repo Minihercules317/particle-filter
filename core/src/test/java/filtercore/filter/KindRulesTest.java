@@ -4,7 +4,7 @@ import filtercore.api.EntryPattern;
 import filtercore.TestKinds;
 import filtercore.api.FilterKind;
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.world.WorldKey;
 import org.junit.jupiter.api.AfterEach;
@@ -108,12 +108,12 @@ class KindRulesTest {
 
     @Test
     void everyKindFollowsTheConfigAndHoldToShowAll() throws IOException {
-        cleanUp.add(PfConfig.onRulesChanged(KindRules::rebuildAll));
-        PfConfig.load(dir.resolve("particlefilter.json"));
+        cleanUp.add(CoreConfig.onRulesChanged(KindRules::rebuildAll));
+        CoreConfig.load(dir.resolve("particlefilter.json"));
         KindRules plain = KindRules.of(PLAIN);
         KindRules particles = KindRules.of(PARTICLES);
-        PfConfig.setHiddenEverywhere(PLAIN, "create:*", true);
-        PfConfig.setHiddenEverywhere(PARTICLES, "minecraft:smoke", true);
+        CoreConfig.setHiddenEverywhere(PLAIN, "create:*", true);
+        CoreConfig.setHiddenEverywhere(PARTICLES, "minecraft:smoke", true);
 
         assertTrue(plain.hides("create:belt", "create:belt", 0, 0, 0));
         assertFalse(plain.hides("minecraft:smoke", "minecraft:smoke", 0, 0, 0));
@@ -126,7 +126,7 @@ class KindRulesTest {
         KindRules.setShowAll(false);
         assertTrue(plain.hides("create:belt", "create:belt", 0, 0, 0));
 
-        PfConfig.setHiddenEverywhere(PLAIN, "create:*", false);
+        CoreConfig.setHiddenEverywhere(PLAIN, "create:*", false);
         assertFalse(plain.hasRules());
     }
 
@@ -138,8 +138,8 @@ class KindRulesTest {
 
     @Test
     void rulesAskedForLateAreCompiledAtOnce() throws IOException {
-        PfConfig.load(dir.resolve("particlefilter.json"));
-        PfConfig.setHiddenEverywhere(new FilterKind("late", false, false), "create:*", true);
+        CoreConfig.load(dir.resolve("particlefilter.json"));
+        CoreConfig.setHiddenEverywhere(new FilterKind("late", false, false), "create:*", true);
 
         assertTrue(KindRules.of(new FilterKind("late", false, false)).hides("create:belt", "create:belt", 0, 0, 0));
     }

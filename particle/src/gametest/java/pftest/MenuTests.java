@@ -3,10 +3,10 @@ package pftest;
 import filtercore.api.MenuPage;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.SettingSwitch;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.gui.GuideScreen;
-import filtercore.gui.PfScreen;
-import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.BaseScreen;
+import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.SettingsScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ZonesPage;
@@ -85,7 +85,7 @@ final class MenuTests {
             Menu.key(GLFW.GLFW_KEY_BACKSPACE);
             Menu.type("16");
             Check.equal("most zones", 16, Game.get(ScanSettings::maxZones));
-            Check.equal("zones once typed", 2, Game.get(() -> PfConfig.zonesHere().size()));
+            Check.equal("zones once typed", 2, Game.get(() -> CoreConfig.zonesHere().size()));
         });
 
         test("a scan ending while a number is typed keeps the box, and the results still show", () -> {
@@ -99,7 +99,7 @@ final class MenuTests {
             Menu.type("0");
             Game.waitFor("the scan to end", 20, () -> !Scan.isRunning());
             Game.ticks(3);
-            Check.that("the length box lost its focus", Game.get(() -> MC.screen instanceof PfScreen screen && screen.isTyping()));
+            Check.that("the length box lost its focus", Game.get(() -> MC.screen instanceof BaseScreen screen && screen.isTyping()));
             Check.that("the length box was replaced", Menu.fields().contains(length));
             Check.equal("the length box", "10", Game.get(length::getValue));
             Menu.everywhere("minecraft:smoke"); // fails unless the list shows the scan's results
@@ -155,10 +155,10 @@ final class MenuTests {
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here("minecraft:smoke"));
             Menu.click(Menu.here("minecraft:flame"));
-            Check.equal("zones at 50%", 1, Game.get(() -> PfConfig.zonesHere().size()));
+            Check.equal("zones at 50%", 1, Game.get(() -> CoreConfig.zonesHere().size()));
             Slider slider = merge();
             double x = grab(slider, 50, 90, ScanSettings.MERGE_PERCENT.min(), ScanSettings.MERGE_PERCENT.max());
-            Check.equal("zones while dragging", 2, Game.get(() -> PfConfig.zonesHere().size()));
+            Check.equal("zones while dragging", 2, Game.get(() -> CoreConfig.zonesHere().size()));
             Menu.release(x, Menu.middleY(slider));
             Game.ticks(2);
             Check.that("the percentage wasn't saved", Game.savedConfig().contains("\"mergePercent\": 90"));
@@ -168,30 +168,30 @@ final class MenuTests {
 
         test("the window moves, resizes, is saved, and a double click puts it back", () -> {
             Menu.open(ZonesPage.ID);
-            Game.run(() -> PfConfig.setWindow(new PfConfig.Window(20, 20, 540, 300)));
+            Game.run(() -> CoreConfig.setWindow(new CoreConfig.Window(20, 20, 540, 300)));
             Menu.open(ZonesPage.ID);
             // An empty part of the sidebar, between the pages and Active rules.
             Menu.press(60, 130);
             Menu.drag(60, 130, 70, 140);
             Menu.release(70, 140);
             Game.ticks(2);
-            Check.equal("the window once moved", new PfConfig.Window(30, 30, 540, 300), Game.get(PfConfig::window));
+            Check.equal("the window once moved", new CoreConfig.Window(30, 30, 540, 300), Game.get(CoreConfig::window));
             Menu.press(570, 200);
             Menu.drag(570, 200, 550, 200);
             Menu.release(550, 200);
             Game.ticks(2);
-            Check.equal("the window once resized", new PfConfig.Window(30, 30, 520, 300), Game.get(PfConfig::window));
+            Check.equal("the window once resized", new CoreConfig.Window(30, 30, 520, 300), Game.get(CoreConfig::window));
             Game.run(() -> {
                 for (int i = 0; i < 2; i++) {
                     MC.screen.mouseClicked(70, 140, 0);
                     MC.screen.mouseReleased(70, 140, 0);
                 }
             });
-            Check.equal("the window after a double click", null, Game.get(PfConfig::window));
+            Check.equal("the window after a double click", null, Game.get(CoreConfig::window));
         });
 
         test("the window pinned at the screen's edge isn't rebuilt while dragged further", () -> {
-            Game.run(() -> PfConfig.setWindow(new PfConfig.Window(20, 20, 540, 300)));
+            Game.run(() -> CoreConfig.setWindow(new CoreConfig.Window(20, 20, 540, 300)));
             Menu.open(ZonesPage.ID);
             // An empty part of the sidebar, dragged far past the left edge: the window stops there.
             Menu.press(60, 130);
@@ -209,8 +209,8 @@ final class MenuTests {
         });
 
         test("a list's control scrolled half out of view isn't hovered from outside the list", () -> {
-            Game.run(() -> PfConfig.batch(() -> net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.keySet().stream().limit(30)
-                .forEach(id -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, id.toString(), true))));
+            Game.run(() -> CoreConfig.batch(() -> net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.keySet().stream().limit(30)
+                .forEach(id -> CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, id.toString(), true))));
             Menu.open(HiddenPage.ID);
             ScrollPanel list = Menu.widgets(ScrollPanel.class).get(0);
             AbstractWidget cut = null;
@@ -232,11 +232,11 @@ final class MenuTests {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.FLAME, B, 5));
             Game.run(() -> {
                 ScanSettings.setZoneOptionsOpen(true);
-                PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:lava", true);
-                PfConfig.createZone(0, 100, 0, 3, 3, 3);
+                CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:lava", true);
+                CoreConfig.createZone(0, 100, 0, 3, 3, 3);
             });
-            for (PfConfig.Window window : List.of(new PfConfig.Window(0, 0, 500, 250), new PfConfig.Window(0, 0, 640, 360))) {
-                Game.run(() -> PfConfig.setWindow(window));
+            for (CoreConfig.Window window : List.of(new CoreConfig.Window(0, 0, 500, 250), new CoreConfig.Window(0, 0, 640, 360))) {
+                Game.run(() -> CoreConfig.setWindow(window));
                 for (MenuPage page : ModuleRegistries.PAGES.all()) {
                     Menu.open(page.id());
                     Game.screenshot(page.id() + "-" + window.width());
@@ -245,7 +245,7 @@ final class MenuTests {
             Menu.open(ZonesPage.ID);
             Menu.click(Menu.labelled("filtercore.edit"));
             Game.screenshot("zone-editor");
-            Game.run(() -> MC.setScreen(new GuideScreen(new ParticleFilterScreen(null, null))));
+            Game.run(() -> MC.setScreen(new GuideScreen(new FilterMenuScreen(null, null))));
             Game.screenshot("guide");
             Game.run(() -> MC.setScreen(new SettingsScreen(null)));
             Game.screenshot("settings");

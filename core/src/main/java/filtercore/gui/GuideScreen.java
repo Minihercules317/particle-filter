@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** A short quick start guide, opened with the ? button: what each page is for and how hiding works. */
-public class GuideScreen extends PfScreen {
+public class GuideScreen extends BaseScreen {
 
     /** Inset of the Back button from the window's top left, gap between it and the title, and space below the list. */
     private static final int PAD = 10;

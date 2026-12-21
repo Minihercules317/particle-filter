@@ -1,7 +1,7 @@
 package filtercore.api;
 
 import filtercore.FilterCore;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.filter.KindRules;
 import filtercore.gui.ModNames;
 import filtercore.gui.Theme;
@@ -53,12 +53,12 @@ public final class Core {
 
     /** True if [entry] of [kind] is a switched-on Everywhere rule. */
     public static boolean isHiddenEverywhere(FilterKind kind, String entry) {
-        return PfConfig.isHiddenEverywhere(kind, entry);
+        return CoreConfig.isHiddenEverywhere(kind, entry);
     }
 
     /** Adds [entry] to the Everywhere rules (or switches it back on), or deletes it; saved. A zone-only entry is never added. */
     public static void setHiddenEverywhere(FilterKind kind, String entry, boolean hidden) {
-        PfConfig.setHiddenEverywhere(kind, entry, hidden);
+        CoreConfig.setHiddenEverywhere(kind, entry, hidden);
     }
 
     /**
@@ -66,17 +66,17 @@ public final class Core {
      * "*@minecraft:iron_ore"), whatever Active rules is set to; null if none.
      */
     public static String everywhereRuleCovering(FilterKind kind, String entry) {
-        return PfConfig.everywhereRuleCovering(kind, entry, KindRules.tags());
+        return CoreConfig.everywhereRuleCovering(kind, entry, KindRules.tags());
     }
 
     /** True while Active rules applies the Everywhere rules (they may be paused, keeping zones only, or all off). */
     public static boolean everywhereRulesApply() {
-        return PfConfig.mode().global;
+        return CoreConfig.mode().global;
     }
 
     /** The language key of the current Active rules setting's name. */
     public static String activeRulesKey() {
-        return PfConfig.mode().key();
+        return CoreConfig.mode().key();
     }
 
     /**

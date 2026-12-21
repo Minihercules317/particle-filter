@@ -52,8 +52,9 @@ import java.util.regex.Pattern;
 
 /**
  * Persistent settings in config/filtercore.json (read once from particlefilter.json, Particle Filter's file before the
- * split, see {@link #load(Path, Path)}). Only used on the client thread; particle spawning reads the
- * compiled {@code FilterRules} snapshot instead, which a {@link #onRulesChanged} listener rebuilds.
+ * split, see {@link #load(Path, Path)}). Only used on the client thread; the filters' hot paths (a particle
+ * spawning, a block entity being drawn) read each kind's compiled rules instead ({@code KindRules}), which a
+ * {@link #onRulesChanged} listener rebuilds.
  *
  * Entries are kept per {@link FilterKind}, Everywhere and in each zone ({@link Entries}). They are
  * {@link EntryPattern}s; particle entries are particle type ids ("ae2:energy_fx") or, for particles a mod creates
@@ -64,7 +65,7 @@ import java.util.regex.Pattern;
  * Every kind has two lists: switched on (applied) and switched off (kept in the menu but not applied). Off entries
  * live in separate fields so versions that don't know them never hide them.
  */
-public final class PfConfig {
+public final class CoreConfig {
 
     /** Size of zones made with New zone; the block at the player's feet is the bottom layer. */
     public static final int NEW_ZONE_WIDTH = 9;
@@ -207,7 +208,7 @@ public final class PfConfig {
 
         /** Writes the settings, or waits while saves are held ({@link #batch}, {@link #unsaved}). Not a rule change. */
         public void save() {
-            PfConfig.save();
+            CoreConfig.save();
         }
 
         /** Takes this section's members out of [unknown] and reads them; defaults where they can't be read. */
@@ -290,8 +291,8 @@ public final class PfConfig {
 
     private static final Pattern SECTION_ID = Pattern.compile("[a-z0-9_]+");
 
-    /** Same name as {@code ParticleFilter.LOGGER}; kept here so the config code runs without the game (unit tests). */
-    private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
+    /** The core's log name; a logger of its own so the config code runs without the game (unit tests). */
+    private static final Logger LOGGER = LoggerFactory.getLogger("Filter Core");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     /** The members {@link Data} reads and writes. */
     private static final Set<String> DATA_MEMBERS = JsonMembers.of(Data.class);
@@ -299,7 +300,7 @@ public final class PfConfig {
     private static final Set<String> RETIRED_MEMBERS = Set.of("diagnosticSeconds");
     /**
      * The order 1.3.0 wrote its members in, kept so a file looks as it did; members it didn't have follow. The scan
-     * settings, now Particle Filter's section, are among them.
+     * settings, now the scan's own section ({@code ScanSettings}), are among them.
      */
     private static final List<String> MEMBER_ORDER_130 = List.of("hiddenParticles", "zones", "mode", "disabledParticles",
         "scanSeconds", "sourceDistance", "mergePercent", "scanRadius", "maxZones", "zoneOptionsOpen", "walkInMenu",
@@ -347,7 +348,7 @@ public final class PfConfig {
     /** Answers "#tag" entries when hiding a group drops the entries it covers; none until the game installs its own. */
     private static Supplier<EntryPattern.TagCheck> tagSource = () -> EntryPattern.TagCheck.NONE;
 
-    private PfConfig() {}
+    private CoreConfig() {}
 
     /**
      * Calls [listener] after the rules, zones or Active rules change: on {@link #load} and on every {@link #changed},
@@ -715,7 +716,7 @@ public final class PfConfig {
 
     // ---- settings from the mod list's Config screen ----
 
-    /** Walking with the movement keys while a Particle Filter screen is open. */
+    /** Walking with the movement keys while a Filter Core screen is open. */
     public static boolean walkInMenu() {
         return data.walkInMenu;
     }
@@ -860,7 +861,7 @@ public final class PfConfig {
     /** Zones in the world and dimension the player is in now. */
     public static List<Zone> zonesHere() {
         if (!WorldKey.inWorld()) return List.of();
-        return data.zones.stream().filter(PfConfig::isInCurrentWorld).toList();
+        return data.zones.stream().filter(CoreConfig::isInCurrentWorld).toList();
     }
 
     /** A new zone in the current world, not yet added. Null when not in a world. */

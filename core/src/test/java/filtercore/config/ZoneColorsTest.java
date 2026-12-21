@@ -9,7 +9,7 @@ class ZoneColorsTest {
 
     @Test
     void thePaletteHasOneColorPerSavedIndex() {
-        // Saved zones store their color as an index below COLOR_COUNT, which PfConfig.assignColors picks from.
+        // Saved zones store their color as an index below COLOR_COUNT, which CoreConfig.assignColors picks from.
         assertEquals(Zone.COLOR_COUNT, ZoneColors.PALETTE.length);
     }
 

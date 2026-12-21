@@ -3,8 +3,8 @@ package filtercore.render;
 import java.util.function.BooleanSupplier;
 
 /**
- * Whether a Particle Filter menu is open, and whether the player is typing in it. The gui registers both checks at
- * start ({@code PfScreen.registerMenuState}), so the outlines, walking in the menu and saving can ask without knowing
+ * Whether one of the core's menu screens is open, and whether the player is typing in it. The gui registers both checks at
+ * start ({@code BaseScreen.registerMenuState}), so the outlines, walking in the menu and saving can ask without knowing
  * the gui's screens. Read each frame or tick; both are false until registered.
  */
 public final class MenuState {

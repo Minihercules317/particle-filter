@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 /*import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 *///?}
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import org.joml.Vector3f;
@@ -28,9 +28,9 @@ import java.util.function.UnaryOperator;
 /**
  * Outlines zones in the world, each in its own color (touching zones always differ). While a zone is being edited or
  * hovered it is drawn brighter and thicker and the others dimmer; a zone that Here would create is cyan. The open menu
- * says which as one value, {@link #outline()}. Drawn while outlines are switched on, and always while a Particle Filter
+ * says which as one value, {@link #outline()}. Drawn while outlines are switched on, and always while a Filter Core
  * menu is open ({@link MenuState}). With lines to zones switched on
- * ({@link PfConfig#zoneTracers}), a line also runs from the crosshair to each zone's center, through blocks.
+ * ({@link CoreConfig#zoneTracers}), a line also runs from the crosshair to each zone's center, through blocks.
  */
 public final class ZoneRenderer {
 
@@ -63,7 +63,7 @@ public final class ZoneRenderer {
     public static void render(PoseStack pose, Camera camera) {
         boolean menuOpen = MenuState.isOpen();
         if (!alwaysShow && !menuOpen) return;
-        var zones = PfConfig.zonesHere();
+        var zones = CoreConfig.zonesHere();
         Outline shown = outline;
         List<AABB> previews = menuOpen ? shown.previews() : List.of();
         if (zones.isEmpty() && previews.isEmpty()) return;
@@ -88,7 +88,7 @@ public final class ZoneRenderer {
         }
         buffers.endBatch(RenderType.lines());
 
-        if (PfConfig.zoneTracers() && !zones.isEmpty()) {
+        if (CoreConfig.zoneTracers() && !zones.isEmpty()) {
             // A point just in front of the camera along the view lies under the crosshair.
             Vector3f look = camera.getLookVector();
             Vec3 start = cameraPos.add(look.x() * TRACER_START, look.y() * TRACER_START, look.z() * TRACER_START);

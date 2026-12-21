@@ -1,12 +1,12 @@
 package filtercore.gui.page;
 
-import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.FilterMenuScreen;
 import filtercore.render.ZoneRenderer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /**
- * One page of the Particle Filter window. The screen draws the sidebar, header and buttons around it and passes its
+ * One page of the menu window ({@link FilterMenuScreen}). The screen draws the sidebar, header and buttons around it and passes its
  * init, render, tick and key presses on to the page shown.
  */
 public abstract class Page {
@@ -22,9 +22,9 @@ public abstract class Page {
     /** How far an empty-state message sits above the middle of its area, to allow for its explanation lines. */
     private static final int EMPTY_STATE_LIFT = 20;
 
-    protected final ParticleFilterScreen screen;
+    protected final FilterMenuScreen screen;
 
-    protected Page(ParticleFilterScreen screen) {
+    protected Page(FilterMenuScreen screen) {
         this.screen = screen;
     }
 

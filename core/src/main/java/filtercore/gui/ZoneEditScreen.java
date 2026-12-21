@@ -3,7 +3,7 @@ package filtercore.gui;
 import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
 import filtercore.api.ModuleRegistries;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import filtercore.gui.widget.FlatButton.Style;
@@ -30,7 +30,7 @@ import java.util.function.Supplier;
  * labelled with the way it runs from where the player faces), and the particles it hides. Changes apply and save
  * immediately.
  */
-public class ZoneEditScreen extends PfScreen {
+public class ZoneEditScreen extends BaseScreen {
 
     private static final int COORD_LIMIT = 30_000_000;
     private static final int FIELD_ROW = 22;
@@ -85,7 +85,7 @@ public class ZoneEditScreen extends PfScreen {
         name.setValue(zone.name);
         name.setResponder(s -> {
             zone.name = s;
-            PfConfig.unsaved(PfConfig::changed); // written when the screen closes, not once per character
+            CoreConfig.unsaved(CoreConfig::changed); // written when the screen closes, not once per character
         });
         rows.add(new Row(FIELD_ROW, (g, x, y, rw, h, hovered) -> {}).add(name, 0));
 
@@ -145,8 +145,8 @@ public class ZoneEditScreen extends PfScreen {
             for (String entry : group.entries()) {
                 String entryName = group.menu().entryName(entry);
                 rows.add(entryRow(entryName, entry, group.menu().entryColor(entry), false,
-                    () -> zone.on(kind).contains(entry), on -> PfConfig.setZoneEntryOn(zone, kind, entry, on),
-                    () -> PfConfig.setHiddenInZone(zone, kind, entry, false), null,
+                    () -> zone.on(kind).contains(entry), on -> CoreConfig.setZoneEntryOn(zone, kind, entry, on),
+                    () -> CoreConfig.setHiddenInZone(zone, kind, entry, false), null,
                     modeButton(kind, entryName, to -> Scan.moveInZone(zone, kind, entry, to))));
             }
         }
@@ -156,7 +156,7 @@ public class ZoneEditScreen extends PfScreen {
         button(Style.DANGER, Component.translatable(confirmingDelete ? "filtercore.zone.delete_confirm" : "filtercore.zone.delete"),
             dx + PAD, footerY, 104, BUTTON_HEIGHT, () -> {
                 if (confirmingDelete) {
-                    PfConfig.deleteZone(zone);
+                    CoreConfig.deleteZone(zone);
                     onClose();
                 } else {
                     confirmingDelete = true;
@@ -251,7 +251,7 @@ public class ZoneEditScreen extends PfScreen {
         row.tooltip(tooltip);
         spinner(row, w - SPINNER_WIDTH, value, min, max, tooltip, v -> {
             field.accept(v);
-            PfConfig.zoneEditedByHand(zone);
+            CoreConfig.zoneEditedByHand(zone);
         });
         return row;
     }
@@ -260,7 +260,7 @@ public class ZoneEditScreen extends PfScreen {
         zone.x = x;
         zone.y = y;
         zone.z = z;
-        PfConfig.zoneEditedByHand(zone);
+        CoreConfig.zoneEditedByHand(zone);
         refreshNextTick(); // show the new values in the fields
     }
 

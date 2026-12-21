@@ -4,7 +4,7 @@ import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
 import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.gui.widget.FlatButton;
 import filtercore.gui.widget.ScrollPanel;
@@ -34,10 +34,10 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
- * Base for Particle Filter screens. They don't pause the game (so a scan keeps collecting while the menu is open)
+ * Base for every Filter Core screen: the menu window, the zone editor, the guide and the settings. They don't pause the game (so a scan keeps collecting while the menu is open)
  * and only lightly dim the world instead of blurring it, so zone outlines stay visible while editing.
  */
-public abstract class PfScreen extends Screen {
+public abstract class BaseScreen extends Screen {
 
     protected final Screen parent;
     /** The scrolling list of the current page, if it has one. */
@@ -47,7 +47,7 @@ public abstract class PfScreen extends Screen {
     /** Set by widgets inside the list; the rebuild then happens on the next tick, outside the click. */
     private boolean refreshPending;
 
-    protected PfScreen(Component title, Screen parent) {
+    protected BaseScreen(Component title, Screen parent) {
         super(title);
         this.parent = parent;
     }
@@ -71,8 +71,8 @@ public abstract class PfScreen extends Screen {
 
     /** Lets {@link MenuState} see that one of these screens is open, and typed in. Called once at start. */
     public static void registerMenuState() {
-        MenuState.register(() -> Minecraft.getInstance().screen instanceof PfScreen,
-            () -> Minecraft.getInstance().screen instanceof PfScreen screen && screen.isTyping());
+        MenuState.register(() -> Minecraft.getInstance().screen instanceof BaseScreen,
+            () -> Minecraft.getInstance().screen instanceof BaseScreen screen && screen.isTyping());
     }
 
     /** True while a text box has focus, so keys type into it. */
@@ -127,7 +127,7 @@ public abstract class PfScreen extends Screen {
     public void removed() {
         finishSliderDrag(); // Esc can close the screen with the mouse still down
         ZoneRenderer.clear();
-        PfConfig.flush();
+        CoreConfig.flush();
     }
 
     /** Rebuilds the screen after a change, keeping the list scrolled where it was. */

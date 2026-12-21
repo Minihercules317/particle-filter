@@ -2,7 +2,7 @@ package filtercore.scan;
 
 import filtercore.api.ScanResult;
 import filtercore.api.FilterKind;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
@@ -23,8 +23,8 @@ import java.util.function.Predicate;
  * The zones Here makes when it isn't set to an existing zone: one per source of an entry ({@link KindEntry}: a
  * particle, a block entity type, a group of them...). A source is a group of spots where what the entry covers needs
  * hiding ({@link #blocksToHide}) at most
- * {@link PfConfig#sourceDistance()} blocks apart ({@link ZoneFit#sources}); an entry gets zones for its busiest
- * {@link PfConfig#maxZones()} sources, leaving out those another zone listing it already covers. Boxes overlapping by at least {@link PfConfig#mergePercent()}
+ * {@link CoreConfig#sourceDistance()} blocks apart ({@link ZoneFit#sources}); an entry gets zones for its busiest
+ * {@link CoreConfig#maxZones()} sources, leaving out those another zone listing it already covers. Boxes overlapping by at least {@link CoreConfig#mergePercent()}
  * of the smaller one merge into one zone around both ({@link ZoneFit#merge}).
  *
  * The zones the latest scan made are regrouped whenever an entry is switched on or off or a setting changes, until the
@@ -89,7 +89,7 @@ public final class FittedZones {
      * are the blocks they are fitted to.
      */
     private static Map<BlockPos, Integer> blocksToHide(KindEntry entry) {
-        int stamp = Objects.hash(PfConfig.revision(), Scan.generation(), managedIds);
+        int stamp = Objects.hash(CoreConfig.revision(), Scan.generation(), managedIds);
         if (stamp != blocksStamp) {
             blocksCache.clear();
             blocksStamp = stamp;
@@ -107,8 +107,8 @@ public final class FittedZones {
     private static Map<BlockPos, Integer> blocksToHide(ScanResult r, FilterKind kind) {
         Map<BlockPos, Integer> blocks = new HashMap<>(r.appeared());
         KindRules rules = KindRules.of(kind);
-        if (PfConfig.hiddenEverywhere(kind).stream().noneMatch(e -> rules.entryMatches(e, r.key()))) {
-            List<Zone> hiding = PfConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id)
+        if (CoreConfig.hiddenEverywhere(kind).stream().noneMatch(e -> rules.entryMatches(e, r.key()))) {
+            List<Zone> hiding = CoreConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id)
                 && z.on(kind).stream().anyMatch(e -> rules.entryMatches(e, r.key()))).toList();
             r.spawnBlocks().forEach((pos, n) -> {
                 if (hiding.stream().noneMatch(z -> z.contains(pos))) blocks.putIfAbsent(pos, n);
@@ -141,7 +141,7 @@ public final class FittedZones {
 
     /** The [sources] no zone listing [entry] covers yet, leaving the latest scan's zones out, as they are fitted to them. */
     private static List<ZoneFit.Source> uncovered(KindEntry entry, List<ZoneFit.Source> sources) {
-        List<Zone> others = PfConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id) && lists(z, entry)).toList();
+        List<Zone> others = CoreConfig.zonesHere().stream().filter(z -> !managedIds.contains(z.id) && lists(z, entry)).toList();
         return others.isEmpty() ? sources : sources.stream().filter(s -> others.stream().noneMatch(z -> covers(z, s))).toList();
     }
 
@@ -150,7 +150,7 @@ public final class FittedZones {
         return zone.box().inflate(1).intersects(source.box().aabb());
     }
 
-    /** The sources switching Here on for [entry] makes zones for: the busiest {@link PfConfig#maxZones()} not covered yet. */
+    /** The sources switching Here on for [entry] makes zones for: the busiest {@link CoreConfig#maxZones()} not covered yet. */
     private static List<ZoneFit.Source> hereSources(KindEntry entry) {
         return busiest(uncovered(entry, sourcesOf(entry)));
     }
@@ -164,8 +164,8 @@ public final class FittedZones {
     public static List<Zone> managedZones() {
         List<Zone> managed = new ArrayList<>();
         for (String id : managedIds) {
-            Zone zone = PfConfig.zoneById(id);
-            if (zone != null && PfConfig.isInCurrentWorld(zone)) managed.add(zone);
+            Zone zone = CoreConfig.zoneById(id);
+            if (zone != null && CoreConfig.isInCurrentWorld(zone)) managed.add(zone);
         }
         return managed;
     }
@@ -182,14 +182,14 @@ public final class FittedZones {
 
     /** Zones in this world containing or touching a block where the scan saw what [entry] covers; worked out once per change. */
     private static List<Zone> touching(KindEntry entry) {
-        int stamp = Objects.hash(PfConfig.revision(), Scan.generation());
+        int stamp = Objects.hash(CoreConfig.revision(), Scan.generation());
         if (stamp != touchingStamp) {
             touchingCache.clear();
             touchingStamp = stamp;
         }
         return touchingCache.computeIfAbsent(entry, e -> {
             Set<BlockPos> blocks = Scan.spawnBlocksFor(e);
-            return PfConfig.zonesHere().stream().filter(zone -> touchesAny(zone, blocks)).toList();
+            return CoreConfig.zonesHere().stream().filter(zone -> touchesAny(zone, blocks)).toList();
         });
     }
 
@@ -224,7 +224,7 @@ public final class FittedZones {
     /** Zones listing [entry], switched on or off: the latest scan's, and any around where the scan saw what it covers. */
     public static List<Zone> zonesFor(KindEntry entry) {
         List<Zone> zones = new ArrayList<>();
-        for (Zone zone : PfConfig.zonesHere()) {
+        for (Zone zone : CoreConfig.zonesHere()) {
             if (!lists(zone, entry)) continue;
             if (managedIds.contains(zone.id) || touching(entry).contains(zone)) zones.add(zone);
         }
@@ -243,7 +243,7 @@ public final class FittedZones {
      * would. Worked out once per change.
      */
     public static List<ZoneFit.Box> hereBoxes(List<KindEntry> entries) {
-        int stamp = Objects.hash(PfConfig.revision(), Scan.generation(), ScanSettings.sourceDistance(), ScanSettings.mergePercent(), ScanSettings.maxZones());
+        int stamp = Objects.hash(CoreConfig.revision(), Scan.generation(), ScanSettings.sourceDistance(), ScanSettings.mergePercent(), ScanSettings.maxZones());
         if (stamp != hereBoxesStamp) {
             hereBoxesCache.clear();
             hereBoxesStamp = stamp;
@@ -294,10 +294,10 @@ public final class FittedZones {
      * zones list it, it is hidden at every source again, including any the player switched off or deleted.
      */
     static void hide(List<KindEntry> entries) {
-        PfConfig.batch(() -> {
+        CoreConfig.batch(() -> {
             List<KindEntry> added = new ArrayList<>();
             for (KindEntry entry : entries) {
-                for (Zone zone : zonesFor(entry)) PfConfig.setHiddenInZone(zone, entry.kind(), entry.entry(), true);
+                for (Zone zone : zonesFor(entry)) CoreConfig.setHiddenInZone(zone, entry.kind(), entry.entry(), true);
                 if (!needsZones(entry)) continue;
                 added.add(entry);
                 fittedTo.put(entry, blocksToHide(entry));
@@ -311,12 +311,12 @@ public final class FittedZones {
      * zones regroup.
      */
     static void show(FilterKind kind, Collection<String> keys, Predicate<String> which) {
-        PfConfig.batch(() -> {
+        CoreConfig.batch(() -> {
             boolean managed = false;
             fittedTo.keySet().removeIf(e -> e.kind().equals(kind) && which.test(e.entry()));
             for (Zone zone : zonesAround(keys.stream().map(k -> new KindEntry(kind, k)).toList())) {
                 if (zone.on(kind).stream().noneMatch(which) && zone.off(kind).stream().noneMatch(which)) continue;
-                PfConfig.showInZone(zone, kind, which);
+                CoreConfig.showInZone(zone, kind, which);
                 managed |= managedIds.contains(zone.id);
             }
             if (managed) regroup(List.of());
@@ -358,7 +358,7 @@ public final class FittedZones {
     /**
      * For a key that showed despite the rules: a zone in this world that hides it, with the box it would grow to so it
      * also covers the spots where the key showed next to it ({@link ZoneFit#growNear}: within
-     * {@link PfConfig#sourceDistance()} blocks, or that close to other such spots). Spots farther away are a separate
+     * {@link CoreConfig#sourceDistance()} blocks, or that close to other such spots). Spots farther away are a separate
      * source and stay out. Of several such zones, the one growing least. Null if there is none. Zones the latest scan
      * still fits are left to it.
      */
@@ -367,7 +367,7 @@ public final class FittedZones {
         if (result == null || result.appeared().isEmpty()) return null;
         KindRules rules = KindRules.of(kind);
         Growth best = null;
-        for (Zone zone : PfConfig.zonesHere()) {
+        for (Zone zone : CoreConfig.zonesHere()) {
             if (managedIds.contains(zone.id) || zone.on(kind).stream().noneMatch(e -> rules.entryMatches(e, key))) continue;
             ZoneFit.Box current = ZoneFit.Box.of(zone);
             ZoneFit.Box grown = ZoneFit.growNear(current, result.appeared().keySet(), ScanSettings.sourceDistance());
@@ -379,10 +379,10 @@ public final class FittedZones {
 
     /** Grows the zone in [growth]; it keeps that size, as if edited by hand. */
     public static void grow(Growth growth) {
-        if (growth == null || PfConfig.zoneById(growth.zone().id) == null) return;
+        if (growth == null || CoreConfig.zoneById(growth.zone().id) == null) return;
         Scan.stopFitting(growth.zone());
         growth.box().applyTo(growth.zone());
-        PfConfig.changed();
+        CoreConfig.changed();
     }
 
     // ---------------------------------------------------------------- Regrouping
@@ -394,7 +394,7 @@ public final class FittedZones {
      * box (then where they list one of its entries), created when needed, and deleted when no longer needed.
      */
     private static void regroup(List<KindEntry> added) {
-        PfConfig.batch(() -> applyPlan(plan(added)));
+        CoreConfig.batch(() -> applyPlan(plan(added)));
     }
 
     private static Regroup.Plan plan(List<KindEntry> added) {
@@ -418,7 +418,7 @@ public final class FittedZones {
             capped |= box.capped();
             Zone zone = reusable(unused, group, box);
             if (zone == null) {
-                zone = PfConfig.createZone(box.minX(), box.minY(), box.minZ(), box.width(), box.height(), box.length());
+                zone = CoreConfig.createZone(box.minX(), box.minY(), box.minZ(), box.width(), box.height(), box.length());
                 if (zone == null) return;
                 managedIds.add(zone.id);
             }
@@ -436,11 +436,11 @@ public final class FittedZones {
             }
         }
         for (Zone zone : unused) {
-            PfConfig.deleteZone(zone);
+            CoreConfig.deleteZone(zone);
             managedIds.remove(zone.id);
         }
         placed = Regroup.placedAfter(plan, zoneIds);
-        PfConfig.changed();
+        CoreConfig.changed();
     }
 
     /**

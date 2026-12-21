@@ -5,7 +5,7 @@ import filtercore.api.Rules;
 import filtercore.api.ResolvedRules;
 import filtercore.api.EntryPattern;
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.api.EntryPattern.TagCheck;
 import org.slf4j.Logger;
@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * One {@link FilterKind}'s rules, compiled from {@link PfConfig} for fast checks where things of that kind appear.
+ * One {@link FilterKind}'s rules, compiled from {@link CoreConfig} for fast checks where things of that kind appear.
  * Some of them appear off the client thread (mods spawn particles there), so checks only read the current snapshot,
  * which a rebuild replaces atomically. Each kind has its own snapshot; Active rules, Hold to Show All and the block
  * tags are shared.
@@ -29,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class KindRules implements Rules {
 
-    /** Same name as {@code ParticleFilter.LOGGER}; kept here so compiling runs without the game (unit tests). */
-    private static final Logger LOGGER = LoggerFactory.getLogger("Particle Filter");
+    /** The core's log name; a logger of its own so compiling runs without the game (unit tests). */
+    private static final Logger LOGGER = LoggerFactory.getLogger("Filter Core");
 
     /** One list of entries, compiled: exact keys, and the patterns with wildcards or tags. */
     record EntrySet(Set<String> exact, List<EntryPattern> patterns) {
@@ -179,8 +179,8 @@ public final class KindRules implements Rules {
     }
 
     private void rebuild(TagCheck tags) {
-        FilterMode mode = showAll ? FilterMode.NONE : PfConfig.mode();
-        snapshot = compile(kind, mode, PfConfig.hiddenEverywhere(kind), mode.zones ? PfConfig.zonesHere() : List.of(), tags);
+        FilterMode mode = showAll ? FilterMode.NONE : CoreConfig.mode();
+        snapshot = compile(kind, mode, CoreConfig.hiddenEverywhere(kind), mode.zones ? CoreConfig.zonesHere() : List.of(), tags);
     }
 
     public static boolean isShowingAll() {

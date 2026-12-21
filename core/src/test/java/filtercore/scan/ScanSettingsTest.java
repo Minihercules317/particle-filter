@@ -1,6 +1,6 @@
 package filtercore.scan;
 
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -21,7 +21,7 @@ class ScanSettingsTest {
     private Path load(String json) throws IOException {
         Path file = dir.resolve("particlefilter.json");
         Files.writeString(file, json);
-        PfConfig.load(file);
+        CoreConfig.load(file);
         return file;
     }
 
@@ -71,21 +71,21 @@ class ScanSettingsTest {
     @Test
     void changingASettingIsNotARuleChange() throws IOException {
         int[] calls = {0};
-        Runnable remove = PfConfig.onRulesChanged(() -> calls[0]++);
+        Runnable remove = CoreConfig.onRulesChanged(() -> calls[0]++);
         try {
             load("{}");
-            int revision = PfConfig.revision();
+            int revision = CoreConfig.revision();
             ScanSettings.setScanRadius(9);
             ScanSettings.setZoneOptionsOpen(true);
 
             assertEquals(1, calls[0], "only the load");
-            assertTrue(PfConfig.revision() > revision, "screens still see the change");
+            assertTrue(CoreConfig.revision() > revision, "screens still see the change");
         } finally {
             remove.run();
         }
     }
 
-    // ---- the whole file as Particle Filter saves it ----
+    // ---- the whole file, with the scan settings where 1.3.0 wrote them ----
 
     /** A config as 1.2.0 wrote it: block entries in their own list, no switched-off entries, colors or settings. */
     private static final String FILE_120 = """
@@ -163,7 +163,7 @@ class ScanSettingsTest {
     void version120FileIsSavedAsSince130() throws IOException {
         // Every default is written, Particle Filter's scan settings included, so this needs its section.
         Path file = load(FILE_120);
-        PfConfig.changed();
+        CoreConfig.changed();
         assertEquals(FILE_120_SAVED, Files.readString(file));
     }
 }

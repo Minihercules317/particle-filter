@@ -4,12 +4,12 @@ import filtercore.api.FilterKind;
 import filtercore.api.KindMenu;
 import filtercore.api.ModuleRegistries;
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import filtercore.gui.KindGroups;
-import filtercore.gui.ParticleFilterScreen;
-import filtercore.gui.PfScreen.Piece;
+import filtercore.gui.FilterMenuScreen;
+import filtercore.gui.BaseScreen.Piece;
 import filtercore.gui.Theme;
 import filtercore.gui.ZoneEditScreen;
 import filtercore.gui.widget.FlatButton.Style;
@@ -26,11 +26,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-import static filtercore.gui.PfScreen.BUTTON_HEIGHT;
-import static filtercore.gui.PfScreen.DOT_SIZE;
-import static filtercore.gui.PfScreen.LINE;
-import static filtercore.gui.PfScreen.SMALL_BUTTON_HEIGHT;
-import static filtercore.gui.PfScreen.textHeight;
+import static filtercore.gui.BaseScreen.BUTTON_HEIGHT;
+import static filtercore.gui.BaseScreen.DOT_SIZE;
+import static filtercore.gui.BaseScreen.LINE;
+import static filtercore.gui.BaseScreen.SMALL_BUTTON_HEIGHT;
+import static filtercore.gui.BaseScreen.textHeight;
 
 /** Everything hidden and where, each entry with an on/off switch and Delete, and a box to hide by id. */
 public class HiddenPage extends Page {
@@ -64,7 +64,7 @@ public class HiddenPage extends Page {
     /** The page's id, to open the menu on it. */
     public static final String ID = "hidden";
 
-    public HiddenPage(ParticleFilterScreen screen) {
+    public HiddenPage(FilterMenuScreen screen) {
         super(screen);
     }
 
@@ -77,8 +77,8 @@ public class HiddenPage extends Page {
     @Override
     public String badge() {
         List<KindMenu> kinds = ModuleRegistries.KINDS.all();
-        return Integer.toString(KindGroups.onCount(kinds, PfConfig::hiddenEverywhere)
-            + PfConfig.zones().stream().mapToInt(z -> KindGroups.onCount(kinds, z::on)).sum());
+        return Integer.toString(KindGroups.onCount(kinds, CoreConfig::hiddenEverywhere)
+            + CoreConfig.zones().stream().mapToInt(z -> KindGroups.onCount(kinds, z::on)).sum());
     }
 
     /** The kinds' boxes for typing entries; the first gives the box's label and hint. */
@@ -138,7 +138,7 @@ public class HiddenPage extends Page {
     /** Hides [entry] of [kind], read from the box, everywhere and empties the box; null (text that isn't valid) does nothing. */
     private void addTyped(KindMenu kind, String entry) {
         if (entry == null) return;
-        PfConfig.setHiddenEverywhere(kind.kind(), entry, true);
+        CoreConfig.setHiddenEverywhere(kind.kind(), entry, true);
         idInputText = "";
         screen.refresh();
     }
@@ -164,12 +164,12 @@ public class HiddenPage extends Page {
 
     private List<Row> hiddenRows() {
         List<Row> rows = new ArrayList<>();
-        FilterMode mode = PfConfig.mode();
+        FilterMode mode = CoreConfig.mode();
         Component pausedTip = Component.translatable("filtercore.paused.tooltip", Component.translatable(mode.key()));
 
         List<KindMenu> kinds = ModuleRegistries.KINDS.all();
         boolean names = KindGroups.showNames(kinds);
-        List<KindGroups.Group> everywhere = KindGroups.of(kinds, PfConfig::hiddenEverywhere, PfConfig::disabledEverywhere);
+        List<KindGroups.Group> everywhere = KindGroups.of(kinds, CoreConfig::hiddenEverywhere, CoreConfig::disabledEverywhere);
         if (!everywhere.isEmpty()) {
             rows.add(section(Theme.caps("filtercore.hidden.section_everywhere", KindGroups.count(everywhere)), !mode.global, pausedTip));
             for (KindGroups.Group group : everywhere) {
@@ -178,18 +178,18 @@ public class HiddenPage extends Page {
                 for (String p : group.entries()) {
                     String name = group.menu().entryName(p);
                     rows.add(screen.entryRow(name, p, group.menu().entryColor(p), !mode.global,
-                        () -> PfConfig.isHiddenEverywhere(kind, p), on -> PfConfig.setEverywhereOn(kind, p, on),
-                        () -> PfConfig.setHiddenEverywhere(kind, p, false), null,
+                        () -> CoreConfig.isHiddenEverywhere(kind, p), on -> CoreConfig.setEverywhereOn(kind, p, on),
+                        () -> CoreConfig.setHiddenEverywhere(kind, p, false), null,
                         screen.modeButton(kind, name, to -> Scan.moveEverywhere(kind, p, to))));
                 }
             }
         }
 
-        List<Zone> zones = new ArrayList<>(PfConfig.zones());
+        List<Zone> zones = new ArrayList<>(CoreConfig.zones());
         zones.removeIf(z -> !z.hasEntries());
-        zones.sort(Comparator.comparing(z -> !PfConfig.isInCurrentWorld(z))); // this world's zones first
+        zones.sort(Comparator.comparing(z -> !CoreConfig.isInCurrentWorld(z))); // this world's zones first
         for (Zone zone : zones) {
-            boolean here = PfConfig.isInCurrentWorld(zone);
+            boolean here = CoreConfig.isInCurrentWorld(zone);
             rows.add(zoneSection(zone, here, !mode.zones, pausedTip));
             for (KindGroups.Group group : KindGroups.of(kinds, zone::on, zone::off)) {
                 FilterKind kind = group.menu().kind();
@@ -197,8 +197,8 @@ public class HiddenPage extends Page {
                 for (String p : group.entries()) {
                     String name = group.menu().entryName(p);
                     rows.add(screen.entryRow(name, p, group.menu().entryColor(p), !mode.zones,
-                        () -> zone.on(kind).contains(p), on -> PfConfig.setZoneEntryOn(zone, kind, p, on),
-                        () -> PfConfig.setHiddenInZone(zone, kind, p, false), here ? zone : null,
+                        () -> zone.on(kind).contains(p), on -> CoreConfig.setZoneEntryOn(zone, kind, p, on),
+                        () -> CoreConfig.setHiddenInZone(zone, kind, p, false), here ? zone : null,
                         screen.modeButton(kind, name, to -> Scan.moveInZone(zone, kind, p, to))));
                 }
             }
@@ -264,7 +264,7 @@ public class HiddenPage extends Page {
         boolean confirming = zone == confirmingDelete;
         row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "filtercore.confirm" : "filtercore.zone.delete"), ZONE_DELETE_WIDTH, () -> {
             if (confirmingDelete == zone) {
-                PfConfig.deleteZone(zone);
+                CoreConfig.deleteZone(zone);
                 confirmingDelete = null;
             } else {
                 confirmingDelete = zone;

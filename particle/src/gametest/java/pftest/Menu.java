@@ -1,6 +1,6 @@
 package pftest;
 
-import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.widget.Slider;
 import filtercore.gui.widget.TextField;
 import filtercore.gui.widget.Toggle;
@@ -25,7 +25,7 @@ final class Menu {
 
     /** Opens the menu on the page with id [page]. */
     static void open(String page) {
-        Game.run(() -> MC.setScreen(new ParticleFilterScreen(null, page)));
+        Game.run(() -> MC.setScreen(new FilterMenuScreen(null, page)));
         Game.ticks(2);
     }
 

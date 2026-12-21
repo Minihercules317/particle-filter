@@ -15,10 +15,10 @@ import java.util.List;
 
 /**
  * Settings opened with Config in the mod list, kept out of the menu so it stays uncluttered: the switches added to
- * {@link ModuleRegistries#SETTINGS} (today walking while a Particle Filter screen is open, and lines to zones). In a
+ * {@link ModuleRegistries#SETTINGS} (today walking while a menu screen is open, and lines to zones). In a
  * world it also opens the menu itself.
  */
-public class SettingsScreen extends PfScreen {
+public class SettingsScreen extends BaseScreen {
 
     /** Inset of the Back button from the window's top left, gap between it and the title, and space below the list. */
     private static final int PAD = 10;
@@ -60,7 +60,7 @@ public class SettingsScreen extends PfScreen {
         if (minecraft.level != null) {
             Row open = new Row(BUTTON_HEIGHT + 2 * SECTION_TEXT_Y, (g, x, y, rw, h, hovered) -> {});
             open.add(rowButton(Style.SECONDARY, Component.translatable("filtercore.settings.open_menu"), OPEN_MENU_WIDTH,
-                () -> minecraft.setScreen(new ParticleFilterScreen(this, null))), (w - OPEN_MENU_WIDTH) / 2);
+                () -> minecraft.setScreen(new FilterMenuScreen(this, null))), (w - OPEN_MENU_WIDTH) / 2);
             rows.add(open);
         }
         setRows(rows);

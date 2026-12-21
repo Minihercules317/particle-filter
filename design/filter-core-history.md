@@ -3,6 +3,10 @@
 Written by Claude (Claude Code), 2026-12-18. What each commit on `feature/filter-core` did and how it was verified, in
 detail. `design/HANDOFF.md` has the summary; read this only when a step's details matter.
 
+> Names: on 2026-12-21 `PfConfig` became `CoreConfig`, `PfScreen` `BaseScreen` and `ParticleFilterScreen`
+> `FilterMenuScreen`, and the core's logger "Particle Filter" became "Filter Core". This document keeps the names
+> of its time.
+
 ## Commits
 - `d013455` step 1.1: `world/WorldKey` (game-free current world and dimension, with change listeners) and
   `world/GameWorld` (reads them from the game). `ParticleFilter.init` registers the reactions in today's order:

@@ -166,17 +166,17 @@ tidied; 37 of 37 in-game tests on both versions, bench `check` passed. Not done 
 - 2026-12-19's history rewrite took three measured frame times (Render Filter numbers stay in the private repo) out of
   every commit before the branch was first pushed; commit hashes in these notes are the rewritten ones. The backup
   of the old history (`filter-core-prescrub`) was deleted 2026-12-21.
-- Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
+- Config sections are a static registry. A test that adds one must take it out (`CoreConfig.removeSection`, package-
   private), or every later parse in that JVM reads it and writes its defaults (that broke the golden tests once). Keep
-  section tests in `PfConfigSectionTest`, apart from the golden files.
-- `Zone.on(kind)` / `PfConfig.Data.on(kind)` for a kind with no entries yet adds an empty `Entries` in memory; `toJson`
+  section tests in `CoreConfigSectionTest`, apart from the golden files.
+- `Zone.on(kind)` / `CoreConfig.Data.on(kind)` for a kind with no entries yet adds an empty `Entries` in memory; `toJson`
   drops empty kinds before writing. The particle kind is matched by id (`Entries.PARTICLE_KIND = "particle"`): its
   lists are the 1.3.0 fields. A hand-written `"particle"` under `entries`/`everywhere` is merged into them on load.
 - `KindRules` is a static registry: a test's kind stays registered for later tests (harmless; it gets rebuilt too).
   Two `FilterKind`s with one id but different flags throw.
 - Static listener lists. Tests that add a listener must remove it afterwards: `onChange` and `onRulesChanged`
   return a remover. Tests that set a world must reset it with `WorldKey.set(null, null, null)`.
-- Unit tests get no `FilterRules` rebuild unless they register `PfConfig.onRulesChanged(FilterRules::rebuild)`
+- Unit tests get no `FilterRules` rebuild unless they register `CoreConfig.onRulesChanged(FilterRules::rebuild)`
   themselves.
 - Render Filter (branch `render`) exists only for 1.21.1-neoforge; its run folders are `run/render-1.21.1-neoforge`
   and `run/render-1.21.1-neoforge-bench` because Particle Filter's 1.21.1 build already uses `run/1.21.1-neoforge`.
@@ -212,7 +212,7 @@ tidied; 37 of 37 in-game tests on both versions, bench `check` passed. Not done 
 - `mise exec -- ./gradlew :particle:1.21.1-neoforge:runClientTest`, then `:particle:1.20.1-forge:runClientTest`. The
   log should say "30 of 30 passed".
 - Pixel compare for a GUI step (as in 1.3): a temporary `pftest/PixelTests` (in `particle/src/gametest/` since 3.4) registered in `Runner`, run with
-  `-Ponly=pixel` on the commit before and after. It sets the window to `new PfConfig.Window(140, 110, 500, 250)` so
+  `-Ponly=pixel` on the commit before and after. It sets the window to `new CoreConfig.Window(140, 110, 500, 250)` so
   the world shows above and left of it, makes zones at `(-2,93,3) 3×2×3`, `(3,92,3) 3×2×3`, `(6,92,3) 2×3×2`,
   `(7,90,-4) 3×3×3`, scans smoke at `(-5,94,4)` and flame at `(-1,94,4)` (flame hidden in the first zone), waits 100
   ticks for the particles to die, then screenshots each scene twice, 30 ticks after moving the mouse. Compare with

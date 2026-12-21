@@ -3,6 +3,10 @@
 Design for splitting Particle Filter into a shared core mod and filter mods built on it. Written by Claude
 (Claude Code) on 2026-12-18 from the owner's decisions below; update it as steps land.
 
+> Names: on 2026-12-21 `PfConfig` became `CoreConfig`, `PfScreen` `BaseScreen` and `ParticleFilterScreen`
+> `FilterMenuScreen`, and the core's logger "Particle Filter" became "Filter Core". This document keeps the names
+> of its time.
+
 ## Context
 Particle Filter 1.3.0 shipped on 2026-12-17. The owner wants one shared base for a family of filter mods
 (Particle Filter, Render Filter, later Sound Filter and Light Filter). Render Filter's prototype (a private repo

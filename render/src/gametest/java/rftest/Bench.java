@@ -6,10 +6,10 @@ import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import dev.engine_room.flywheel.api.backend.Backend;
 import dev.engine_room.flywheel.api.backend.BackendManager;
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.gui.GuideScreen;
-import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ScanPage;
 import filtercore.scan.ResultTree;
@@ -239,9 +239,9 @@ final class Bench {
         RenderFilter.clearZones();
         RenderFilter.setEnabled(false);
         Zone zone = Game.get(() -> {
-            Zone z = PfConfig.createZone(DEMO_A.getX(), DEMO_A.getY(), DEMO_A.getZ(),
+            Zone z = CoreConfig.createZone(DEMO_A.getX(), DEMO_A.getY(), DEMO_A.getZ(),
                 DEMO_B.getX() - DEMO_A.getX() + 1, DEMO_B.getY() - DEMO_A.getY() + 1, DEMO_B.getZ() - DEMO_A.getZ() + 1);
-            for (String type : RenderFilter.DEFAULT_TYPES) PfConfig.setHiddenInZone(z, RenderKinds.BLOCK_ENTITY, type, true);
+            for (String type : RenderFilter.DEFAULT_TYPES) CoreConfig.setHiddenInZone(z, RenderKinds.BLOCK_ENTITY, type, true);
             return z;
         });
         check("saved rules: Filter Core made the zone (setup)", zone != null);
@@ -254,10 +254,10 @@ final class Bench {
         check("saved rules: no wheel outside the zone was hidden", Game.get(() -> countHidden(false)) == 0);
         Game.screenshot("7-saved-zone");
 
-        Game.run(() -> PfConfig.setMode(FilterMode.EVERYWHERE));
+        Game.run(() -> CoreConfig.setMode(FilterMode.EVERYWHERE));
         Game.ticks(40);
         check("saved rules: Active rules without zones gives every wheel its visual back", FlywheelHook.hiddenVisuals() == 0);
-        Game.run(() -> PfConfig.setMode(FilterMode.ALL));
+        Game.run(() -> CoreConfig.setMode(FilterMode.ALL));
         Game.ticks(40);
         check("saved rules: Active rules with zones hides them again", FlywheelHook.hiddenVisuals() == inside);
 
@@ -268,7 +268,7 @@ final class Bench {
         check("saved rules: BlockEntityRenderer path skips the wheels in the zone", RenderFilter.rendererSkips > before);
         setBackend("DEFAULT");
 
-        Game.run(() -> PfConfig.deleteZone(zone));
+        Game.run(() -> CoreConfig.deleteZone(zone));
         Game.ticks(40);
         check("saved rules: deleting the zone gives every wheel its visual back", FlywheelHook.hiddenVisuals() == 0);
         RenderFilter.setEnabled(false);
@@ -313,7 +313,7 @@ final class Bench {
         check("scan: the mode button switches a row to Hide", Game.get(() -> Scan.ruleKind(Scan.tree().get(0))).equals(RenderKinds.BLOCK_ENTITY));
         Game.run(() -> Scan.setHere(Scan.tree().get(0), true));
         Game.ticks(60);
-        List<Zone> made = Game.get(() -> PfConfig.zones().stream().filter(z -> z.on(RenderKinds.BLOCK_ENTITY).contains("*")).toList());
+        List<Zone> made = Game.get(() -> CoreConfig.zones().stream().filter(z -> z.on(RenderKinds.BLOCK_ENTITY).contains("*")).toList());
         int inMade = Game.get(() -> (int) allWheels().stream().filter(pos -> Game.MC.level.getBlockEntity(pos) != null
             && made.stream().anyMatch(z -> z.contains(pos))).count());
         int empty = FlywheelHook.hiddenVisuals();
@@ -331,9 +331,9 @@ final class Bench {
         ResultTree.Node type = Game.get(() -> find(Scan.tree(), "create:water_wheel"));
         Game.run(() -> Scan.setEverywhere(type, true));
         Game.ticks(60);
-        check("scan: Everywhere in Freeze saves a frozen rule (" + Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY)) + ")",
-            Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).equals(List.of("create:water_wheel"))
-                && PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).isEmpty()));
+        check("scan: Everywhere in Freeze saves a frozen rule (" + Game.get(() -> CoreConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY)) + ")",
+            Game.get(() -> CoreConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).equals(List.of("create:water_wheel"))
+                && CoreConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).isEmpty()));
         check("scan: the saved frozen rule freezes the type and hides nothing (" + FlywheelHook.hiddenVisuals() + " empty visuals)",
             FlywheelHook.hiddenVisuals() == 0 && Game.get(() -> allWheels().stream().filter(pos -> !LARGE.contains(pos)).map(pos -> Game.MC.level.getBlockEntity(pos))
                 .filter(java.util.Objects::nonNull).allMatch(be -> RenderFilter.rules().freezes(be))));
@@ -344,16 +344,16 @@ final class Bench {
         menuScreenshot("8b-scan-page-frozen");
         hiddenPageScreenshot("8c-hidden-page-frozen");
         // The same at the menu's smallest size, where the mode buttons leave names the least room.
-        PfConfig.Window saved = Game.get(PfConfig::window);
-        Game.run(() -> PfConfig.setWindow(new PfConfig.Window(10, 10, 500, 250)));
+        CoreConfig.Window saved = Game.get(CoreConfig::window);
+        Game.run(() -> CoreConfig.setWindow(new CoreConfig.Window(10, 10, 500, 250)));
         menuScreenshot("8d-scan-page-frozen-small");
         hiddenPageScreenshot("8e-hidden-page-frozen-small");
-        Game.run(() -> PfConfig.setWindow(saved));
+        Game.run(() -> CoreConfig.setWindow(saved));
         Game.run(() -> Scan.cycleMode(find(Scan.tree(), "create:water_wheel")));
         Game.ticks(60);
-        check("scan: the mode button moves the rule to Hide (" + Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY)) + ")",
-            Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).equals(List.of("create:water_wheel"))
-                && PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
+        check("scan: the mode button moves the rule to Hide (" + Game.get(() -> CoreConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY)) + ")",
+            Game.get(() -> CoreConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).equals(List.of("create:water_wheel"))
+                && CoreConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
         int loaded = Game.get(() -> (int) allWheels().stream().filter(pos -> !LARGE.contains(pos) && Game.MC.level.getBlockEntity(pos) != null).count());
         check("scan: a type's Everywhere switch hides it in the whole world (" + FlywheelHook.hiddenVisuals() + " of " + loaded + ")",
             FlywheelHook.hiddenVisuals() == loaded);
@@ -375,7 +375,7 @@ final class Bench {
         Game.run(() -> Scan.cycleMode(find(Scan.tree(), "create:water_wheel")));
         check("scan: with nothing saved, the mode button just picks the mode", Game.get(() ->
             Scan.ruleKind(find(Scan.tree(), "create:water_wheel")).equals(RenderKinds.FROZEN_BLOCK_ENTITY)
-                && PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
+                && CoreConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
         Game.run(() -> Scan.setEverywhere(find(Scan.tree(), "create:water_wheel"), true));
         Game.ticks(40);
         long replays = Game.get(() -> RenderFreeze.replays);
@@ -387,13 +387,13 @@ final class Bench {
         check("scan: frozen wheels are listed as shown, not hidden", frozen != null && frozen.count() == near && frozen.hiddenCount() == 0);
         Game.run(() -> Scan.moveEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY, "create:water_wheel", RenderKinds.BLOCK_ENTITY));
         check("scan: the Hidden page's mode button moves an entry", Game.get(() ->
-            PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).equals(List.of("create:water_wheel"))
-                && PfConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
+            CoreConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).equals(List.of("create:water_wheel"))
+                && CoreConfig.hiddenEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY).isEmpty()));
         Game.run(() -> Scan.setEverywhere(find(Scan.tree(), "create:water_wheel"), false));
-        check("scan: switching it off deletes the rule", Game.get(() -> PfConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).isEmpty()));
+        check("scan: switching it off deletes the rule", Game.get(() -> CoreConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).isEmpty()));
         setBackend("DEFAULT");
         Game.run(() -> {
-            for (Zone zone : PfConfig.zones()) PfConfig.deleteZone(zone);
+            for (Zone zone : CoreConfig.zones()) CoreConfig.deleteZone(zone);
             Scan.reset();
             ScanSettings.setScanSeconds(ScanSettings.SECONDS.defaultValue());
             ScanSettings.setScanRadius(ScanSettings.RADIUS.defaultValue());
@@ -408,7 +408,7 @@ final class Bench {
     private static void menuScreenshot(String name) {
         Game.run(() -> {
             Game.MC.options.hideGui = false;
-            Game.MC.setScreen(new ParticleFilterScreen(null, ScanPage.ID));
+            Game.MC.setScreen(new FilterMenuScreen(null, ScanPage.ID));
         });
         Game.ticks(10);
         Game.screenshot(name);
@@ -425,7 +425,7 @@ final class Bench {
     private static void hiddenPageScreenshot(String name) {
         Game.run(() -> {
             Game.MC.options.hideGui = false;
-            Game.MC.setScreen(new ParticleFilterScreen(null, HiddenPage.ID));
+            Game.MC.setScreen(new FilterMenuScreen(null, HiddenPage.ID));
         });
         Game.ticks(10);
         Game.screenshot(name);

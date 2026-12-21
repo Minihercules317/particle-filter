@@ -1,7 +1,7 @@
 package filtercore.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.render.MenuState;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -11,7 +11,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 /**
- * Walking while a Particle Filter screen is open, when switched on in the settings ({@link PfConfig#walkInMenu}).
+ * Walking while a Filter Core screen is open, when switched on in the settings ({@link CoreConfig#walkInMenu}).
  * The loaders report movement keys as released while any screen is open, so the player's input reads the keys
  * itself instead (see {@code KeyboardInputMixin}), and the screen leaves those keys alone. Not while typing in a
  * box, where the keys are letters.
@@ -22,7 +22,7 @@ public final class MenuWalking {
 
     /** True while movement keys should move the player instead of reaching the screen. */
     public static boolean active() {
-        return PfConfig.walkInMenu() && MenuState.isOpen() && !MenuState.isTyping();
+        return CoreConfig.walkInMenu() && MenuState.isOpen() && !MenuState.isTyping();
     }
 
     /** Move, jump and sneak: the keys walking takes over. */

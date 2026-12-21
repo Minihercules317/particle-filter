@@ -6,10 +6,10 @@ import filtercore.api.MenuPage;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.SettingSwitch;
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.filter.KindRules;
-import filtercore.gui.ParticleFilterScreen;
-import filtercore.gui.PfScreen;
+import filtercore.gui.FilterMenuScreen;
+import filtercore.gui.BaseScreen;
 import filtercore.gui.SettingsScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ScanPage;
@@ -66,26 +66,26 @@ public final class FilterCore {
     public static void init(Path configDir) {
         // On a change of world or dimension, in this order: zones saved under a world's old key move to it, the rules
         // are compiled for the zones there, and the menu forgets its last page (only for another world).
-        WorldKey.onChange(PfConfig::onWorldChange);
+        WorldKey.onChange(CoreConfig::onWorldChange);
         WorldKey.onChange(change -> KindRules.rebuildAll());
         WorldKey.onChange(change -> {
-            if (change.worldChanged()) ParticleFilterScreen.forgetLastPage();
+            if (change.worldChanged()) FilterMenuScreen.forgetLastPage();
         });
         // Scan results point at places in one dimension, so a change of world or dimension drops them.
         WorldKey.onChange(change -> Scan.reset());
-        PfConfig.onZoneEditedByHand(Scan::stopFitting);
+        CoreConfig.onZoneEditedByHand(Scan::stopFitting);
         ScanSettings.register();
-        PfConfig.onRulesChanged(KindRules::rebuildAll);
-        PfScreen.registerMenuState();
-        PfConfig.setTagSource(KindRules::tags);
+        CoreConfig.onRulesChanged(KindRules::rebuildAll);
+        BaseScreen.registerMenuState();
+        CoreConfig.setTagSource(KindRules::tags);
         // A save that fails (the file held open by another program, say) is retried; the player hears of it once.
-        PfConfig.onSaveFailed(() -> {
+        CoreConfig.onSaveFailed(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) mc.player.displayClientMessage(Component.translatable("filtercore.save_failed",
                 CONFIG_FILE).withStyle(ChatFormatting.RED), false);
         });
         // The core's own file; on the first start it is read from Particle Filter's, which is left for 1.3.0.
-        PfConfig.load(configDir.resolve(CONFIG_NAME), configDir.resolve("particlefilter.json"));
+        CoreConfig.load(configDir.resolve(CONFIG_NAME), configDir.resolve("particlefilter.json"));
 
         // All unbound by default.
         for (KeyMapping key : new KeyMapping[]{OPEN_MENU, TOGGLE_OUTLINES, CYCLE_MODE, SHOW_ALL}) {
@@ -96,7 +96,7 @@ public final class FilterCore {
         ModuleRegistries.TICK.add(ModuleRegistries.FIRST, Scan::tick);
         // Changes kept unsaved while a screen was open (a zone name, a slider drag) are written once it is closed.
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, () -> {
-            if (!MenuState.isOpen()) PfConfig.flush();
+            if (!MenuState.isOpen()) CoreConfig.flush();
         });
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, FilterCore::openPendingScreen);
         ModuleRegistries.TICK.add(ModuleRegistries.CORE, FilterCore::handleKeys);
@@ -106,9 +106,9 @@ public final class FilterCore {
         ModuleRegistries.PAGES.add(ModuleRegistries.CORE, new MenuPage(HiddenPage.ID, "filtercore.tab.hidden", HiddenPage::new));
         ModuleRegistries.PAGES.add(ModuleRegistries.CORE, new MenuPage(ZonesPage.ID, "filtercore.tab.zones", ZonesPage::new));
         ModuleRegistries.SETTINGS.add(ModuleRegistries.CORE,
-            new SettingSwitch("filtercore.settings.walk", PfConfig::walkInMenu, PfConfig::setWalkInMenu));
+            new SettingSwitch("filtercore.settings.walk", CoreConfig::walkInMenu, CoreConfig::setWalkInMenu));
         ModuleRegistries.SETTINGS.add(ModuleRegistries.CORE,
-            new SettingSwitch("filtercore.settings.tracers", PfConfig::zoneTracers, PfConfig::setZoneTracers));
+            new SettingSwitch("filtercore.settings.tracers", CoreConfig::zoneTracers, CoreConfig::setZoneTracers));
         for (String section : new String[]{"filtercore.guide.hidden", "filtercore.guide.zones", "filtercore.guide.rules"}) {
             ModuleRegistries.GUIDE.add(ModuleRegistries.CORE, section);
         }
@@ -120,10 +120,10 @@ public final class FilterCore {
      */
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal(COMMAND)
-            .executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, null)))
+            .executes(ctx -> openNextTick(() -> new FilterMenuScreen(null, null)))
             .then(Commands.literal("scan").executes(ctx -> openNextTick(FilterCore::scanAndOpen)))
-            .then(Commands.literal("hidden").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, HiddenPage.ID))))
-            .then(Commands.literal("zones").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, ZonesPage.ID)))));
+            .then(Commands.literal("hidden").executes(ctx -> openNextTick(() -> new FilterMenuScreen(null, HiddenPage.ID))))
+            .then(Commands.literal("zones").executes(ctx -> openNextTick(() -> new FilterMenuScreen(null, ZonesPage.ID)))));
     }
 
     /**
@@ -137,7 +137,7 @@ public final class FilterCore {
     /** Starts a scan at the crosshair and opens the Scan page, which fills in when the scan finishes. */
     public static Screen scanAndOpen() {
         Scan.start();
-        return new ParticleFilterScreen(null, ScanPage.ID);
+        return new FilterMenuScreen(null, ScanPage.ID);
     }
 
     /** The settings opened with Config in the loader's mod list; in a world they also open the menu. */
@@ -168,7 +168,7 @@ public final class FilterCore {
 
     private static void handleKeys() {
         Minecraft mc = Minecraft.getInstance();
-        while (OPEN_MENU.consumeClick()) mc.setScreen(new ParticleFilterScreen(null, null));
+        while (OPEN_MENU.consumeClick()) mc.setScreen(new FilterMenuScreen(null, null));
         while (TOGGLE_OUTLINES.consumeClick()) {
             ZoneRenderer.alwaysShow = !ZoneRenderer.alwaysShow;
             if (mc.player != null) mc.player.displayClientMessage(Component.translatable(ZoneRenderer.alwaysShow
@@ -176,8 +176,8 @@ public final class FilterCore {
         }
         updateShowAll(mc);
         while (CYCLE_MODE.consumeClick()) {
-            FilterMode mode = PfConfig.mode().next();
-            PfConfig.setMode(mode);
+            FilterMode mode = CoreConfig.mode().next();
+            CoreConfig.setMode(mode);
             if (mc.player != null) mc.player.displayClientMessage(Component.translatable("filtercore.mode.changed",
                 Component.translatable(mode.key()).withStyle(ChatFormatting.AQUA)), true);
         }
@@ -196,7 +196,7 @@ public final class FilterCore {
             mc.player.displayClientMessage(Component.translatable("filtercore.show_all.on").withStyle(ChatFormatting.AQUA), true);
         } else if (changed) {
             mc.player.displayClientMessage(Component.translatable("filtercore.mode.changed",
-                Component.translatable(PfConfig.mode().key()).withStyle(ChatFormatting.AQUA)), true);
+                Component.translatable(CoreConfig.mode().key()).withStyle(ChatFormatting.AQUA)), true);
         }
     }
 }

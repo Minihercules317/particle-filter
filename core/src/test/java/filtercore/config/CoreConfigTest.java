@@ -18,13 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Reading config/particlefilter.json, including files written by older versions. */
-class PfConfigTest {
+class CoreConfigTest {
 
     // ---- reading files ----
 
     @Test
     void emptyObjectGetsEveryDefault() {
-        PfConfig.Data data = PfConfig.parse("{}");
+        CoreConfig.Data data = CoreConfig.parse("{}");
 
         assertEquals(List.of(), data.hiddenParticles);
         assertNull(data.hiddenBlocks);
@@ -40,18 +40,18 @@ class PfConfigTest {
     @Test
     void emptyFileGivesNothing() {
         // load() then keeps the defaults it started with.
-        assertNull(PfConfig.parse(""));
+        assertNull(CoreConfig.parse(""));
     }
 
     @Test
     void brokenJsonIsAnError() {
-        assertThrows(JsonSyntaxException.class, () -> PfConfig.parse("{\"hiddenParticles\": [\"minecraft:smoke\""));
+        assertThrows(JsonSyntaxException.class, () -> CoreConfig.parse("{\"hiddenParticles\": [\"minecraft:smoke\""));
     }
 
     @Test
     void oldestFormatWithRadiusZones() {
         // The first build (commit fc72b78) stored each zone as a cube of radius r around (x, y, z).
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"],
               "hiddenBlocks": ["minecraft:stone"],
@@ -75,7 +75,7 @@ class PfConfigTest {
     @Test
     void version120Format() {
         // 1.2.0 had boxes and the Active rules mode, but no switched-off entries, colors or scan lengths.
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"],
               "hiddenBlocks": ["#minecraft:logs", "create:*"],
@@ -100,7 +100,7 @@ class PfConfigTest {
     @Test
     void unknownModeFallsBackToAll() {
         // e.g. a mode added by a newer version
-        assertEquals(FilterMode.ALL, PfConfig.parse("{\"mode\": \"SOMETHING_NEW\"}").mode);
+        assertEquals(FilterMode.ALL, CoreConfig.parse("{\"mode\": \"SOMETHING_NEW\"}").mode);
     }
 
     @Test
@@ -110,9 +110,9 @@ class PfConfigTest {
             {"hiddenParticles": ["minecraft:smoke"], "addedLater": 5, "renderfilter": {"budget": [1, 2.50]},
              "zones": [{"id": "a", "locked": true, "particles": ["minecraft:flame"]}]}
             """;
-        PfConfig.Data data = PfConfig.parse(json);
+        CoreConfig.Data data = CoreConfig.parse(json);
 
-        String saved = PfConfig.toJson(data);
+        String saved = CoreConfig.toJson(data);
         JsonObject tree = JsonParser.parseString(saved).getAsJsonObject();
 
         assertEquals(List.of("minecraft:smoke"), data.hiddenParticles);
@@ -121,17 +121,17 @@ class PfConfigTest {
         JsonObject zone = tree.getAsJsonArray("zones").get(0).getAsJsonObject();
         assertEquals("true", zone.get("locked").toString());
         assertEquals("[\"minecraft:flame\"]", zone.get("particles").toString());
-        assertEquals(saved, PfConfig.toJson(PfConfig.parse(saved)));
+        assertEquals(saved, CoreConfig.toJson(CoreConfig.parse(saved)));
     }
 
     @Test
     void membersReplacedByNewerOnesAreNotWrittenAgain() {
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {"diagnosticSeconds": 20, "hiddenBlocks": ["minecraft:stone"], "disabledBlocks": [],
              "zones": [{"id": "a", "radius": 2}]}
             """);
 
-        String saved = PfConfig.toJson(data);
+        String saved = CoreConfig.toJson(data);
 
         // diagnosticSeconds: development builds of 1.3.0 had a separate Diagnostic page with its own scan length.
         for (String gone : List.of("diagnosticSeconds", "hiddenBlocks", "disabledBlocks", "radius")) {
@@ -141,7 +141,7 @@ class PfConfigTest {
 
     @Test
     void entryBothOnAndOffStaysOn() {
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"], "disabledParticles": ["minecraft:smoke", "minecraft:flame"],
               "hiddenBlocks": ["minecraft:stone"], "disabledBlocks": ["minecraft:stone"]
@@ -155,7 +155,7 @@ class PfConfigTest {
     @Test
     void nullEntriesAndZonesAreDropped() {
         // Gson reads a trailing comma in a list as one more null, so a hand edit makes these easily.
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {
               "hiddenParticles": ["minecraft:smoke",], "disabledParticles": [null, "minecraft:flame"],
               "hiddenBlocks": ["minecraft:stone", null],
@@ -173,7 +173,7 @@ class PfConfigTest {
     @Test
     void zoneCopiedInTheFileGetsItsOwnId() {
         // Zones are looked up by id, so a copy pasted in the file must not share the original's.
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {"zones": [{"id": "a", "name": "First"}, {"id": "a", "name": "Copy"}, {"id": "b"}, {"id": "a"}]}
             """);
 
@@ -186,7 +186,7 @@ class PfConfigTest {
 
     @Test
     void blockEntriesBecomeEntriesForEverythingMadeFromThem() {
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {
               "hiddenParticles": ["*@minecraft:dirt"],
               "hiddenBlocks": ["minecraft:stone", " geore:* ", "#c:ores", "minecraft:dirt", ""],
@@ -202,14 +202,14 @@ class PfConfigTest {
 
     @Test
     void invalidBlockEntryIsKeptAsWrittenSoItCanBeDeleted() {
-        PfConfig.Data data = PfConfig.parse("{\"hiddenBlocks\": [\"Minecraft:Stone\"]}");
+        CoreConfig.Data data = CoreConfig.parse("{\"hiddenBlocks\": [\"Minecraft:Stone\"]}");
 
         assertEquals(List.of("*@Minecraft:Stone"), data.hiddenParticles);
     }
 
     @Test
     void blockListsAreNotWrittenAgain() {
-        String saved = PfConfig.toJson(PfConfig.parse("{\"hiddenBlocks\": [\"minecraft:stone\"], \"disabledBlocks\": []}"));
+        String saved = CoreConfig.toJson(CoreConfig.parse("{\"hiddenBlocks\": [\"minecraft:stone\"], \"disabledBlocks\": []}"));
 
         assertFalse(saved.contains("hiddenBlocks"), saved);
         assertFalse(saved.contains("disabledBlocks"), saved);
@@ -218,14 +218,14 @@ class PfConfigTest {
 
     @Test
     void windowReadsBackAndAnEmptyOneIsDropped() {
-        assertEquals(new PfConfig.Window(10, 20, 500, 300),
-            PfConfig.parse("{\"window\": {\"x\": 10, \"y\": 20, \"width\": 500, \"height\": 300}}").window);
-        assertNull(PfConfig.parse("{\"window\": {\"x\": 10}}").window);
+        assertEquals(new CoreConfig.Window(10, 20, 500, 300),
+            CoreConfig.parse("{\"window\": {\"x\": 10, \"y\": 20, \"width\": 500, \"height\": 300}}").window);
+        assertNull(CoreConfig.parse("{\"window\": {\"x\": 10}}").window);
     }
 
     @Test
     void configScreenSettingsReadBack() {
-        PfConfig.Data data = PfConfig.parse("{\"walkInMenu\": true, \"zoneTracers\": true}");
+        CoreConfig.Data data = CoreConfig.parse("{\"walkInMenu\": true, \"zoneTracers\": true}");
 
         assertTrue(data.walkInMenu);
         assertTrue(data.zoneTracers);
@@ -233,7 +233,7 @@ class PfConfigTest {
 
     @Test
     void savedFileReadsBackTheSame() {
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"], "disabledParticles": ["minecraft:flame"],
               "zones": [{"id": "a", "x": 3, "y": 4, "z": 5, "width": 2, "height": 2, "length": 2, "color": 3}],
@@ -241,9 +241,9 @@ class PfConfigTest {
             }
             """);
 
-        String saved = PfConfig.toJson(data);
+        String saved = CoreConfig.toJson(data);
 
-        assertEquals(saved, PfConfig.toJson(PfConfig.parse(saved)));
+        assertEquals(saved, CoreConfig.toJson(CoreConfig.parse(saved)));
     }
 
     // ---- files from 1.3.0, the last particle-only version ----
@@ -317,7 +317,7 @@ class PfConfigTest {
     void version130FileIsSavedAgainExactlyAsItWas() {
         // Particle entries stay where 1.3.0 reads them, and nothing new is written while no other kind has entries,
         // so going back to 1.3.0 keeps every rule.
-        assertEquals(FILE_130, PfConfig.toJson(PfConfig.parse(FILE_130)));
+        assertEquals(FILE_130, CoreConfig.toJson(CoreConfig.parse(FILE_130)));
     }
 
     // ---- entries of other kinds ----
@@ -327,31 +327,31 @@ class PfConfigTest {
     @Test
     void otherKindsAreSavedBesideTheVersion130FieldsAndReadBack() {
         // Kinds no installed mod adds are kept too: the config never asks which kinds exist.
-        PfConfig.Data data = PfConfig.parse(FILE_130);
+        CoreConfig.Data data = CoreConfig.parse(FILE_130);
         data.on(PLAIN).add("create:belt");
         data.off(PLAIN).add("create:*");
         data.zones.get(0).on(PLAIN).add("mekanism:*");
 
-        String saved = PfConfig.toJson(data);
-        PfConfig.Data read = PfConfig.parse(saved);
+        String saved = CoreConfig.toJson(data);
+        CoreConfig.Data read = CoreConfig.parse(saved);
 
         assertEquals(List.of("create:belt"), read.on(PLAIN));
         assertEquals(List.of("create:*"), read.off(PLAIN));
         assertEquals(List.of("mekanism:*"), read.zones.get(0).on(PLAIN));
         assertEquals(List.of("minecraft:smoke", "geore:*", "*@#c:ores"), read.hiddenParticles);
         assertEquals(List.of("minecraft:flame", "minecraft:block@minecraft:stone"), read.zones.get(0).particles);
-        assertEquals(saved, PfConfig.toJson(read));
+        assertEquals(saved, CoreConfig.toJson(read));
     }
 
     @Test
     void otherKindsHaveTheirOwnMembersSoVersion130SkipsThem() {
-        PfConfig.Data data = PfConfig.parse("{}");
+        CoreConfig.Data data = CoreConfig.parse("{}");
         data.on(PLAIN).add("create:belt");
         Zone zone = new Zone();
         zone.on(PLAIN).add("mekanism:*");
         data.zones.add(zone);
 
-        JsonObject saved = JsonParser.parseString(PfConfig.toJson(data)).getAsJsonObject();
+        JsonObject saved = JsonParser.parseString(CoreConfig.toJson(data)).getAsJsonObject();
 
         assertEquals("[\"create:belt\"]", saved.getAsJsonObject("everywhere").getAsJsonObject("plain").get("on").toString());
         assertEquals("[]", saved.get("hiddenParticles").toString());
@@ -362,7 +362,7 @@ class PfConfigTest {
 
     @Test
     void kindsWithNothingListedAreNotWritten() {
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {"everywhere": {"plain": {"on": [], "off": []}}, "zones": [{"id": "a", "entries": {"plain": {}}}]}
             """);
         data.on(PLAIN).add("create:belt");
@@ -370,7 +370,7 @@ class PfConfigTest {
         data.zones.get(0).on(PLAIN).add("create:belt");
         data.zones.get(0).on(PLAIN).remove("create:belt");
 
-        String saved = PfConfig.toJson(data);
+        String saved = CoreConfig.toJson(data);
 
         assertFalse(saved.contains("everywhere"), saved);
         assertFalse(saved.contains("entries"), saved);
@@ -378,12 +378,12 @@ class PfConfigTest {
 
     @Test
     void everywhereParticleEntriesListedByKindJoinTheVersion130Lists() {
-        PfConfig.Data data = PfConfig.parse("""
+        CoreConfig.Data data = CoreConfig.parse("""
             {"hiddenParticles": ["minecraft:smoke"], "everywhere": {"particle": {"on": ["minecraft:flame"]}}}
             """);
 
         assertEquals(List.of("minecraft:smoke", "minecraft:flame"), data.hiddenParticles);
-        assertFalse(PfConfig.toJson(data).contains("everywhere"));
+        assertFalse(CoreConfig.toJson(data).contains("everywhere"));
     }
 
     // ---- outline colors ----
@@ -402,7 +402,7 @@ class PfConfigTest {
         Zone a = zone("w", 0, 5);
         Zone b = zone("w", 100, 5);
 
-        PfConfig.assignColors(List.of(a, b));
+        CoreConfig.assignColors(List.of(a, b));
 
         assertEquals(5, a.color);
         assertEquals(5, b.color); // far apart, so sharing a color is fine
@@ -413,7 +413,7 @@ class PfConfigTest {
         Zone a = zone("w", 0, 2);
         Zone b = zone("w", 4, 2);
 
-        PfConfig.assignColors(List.of(a, b));
+        CoreConfig.assignColors(List.of(a, b));
 
         assertEquals(2, a.color);
         assertNotEquals(2, b.color);
@@ -425,7 +425,7 @@ class PfConfigTest {
         Zone b = zone("w", 100, 1);
         Zone c = zone("w", 200, null);
 
-        PfConfig.assignColors(List.of(a, b, c));
+        CoreConfig.assignColors(List.of(a, b, c));
 
         assertEquals(2, c.color);
     }
@@ -435,7 +435,7 @@ class PfConfigTest {
         Zone a = zone("w", 0, Zone.COLOR_COUNT);
         Zone b = zone("w", 100, -1);
 
-        PfConfig.assignColors(List.of(a, b));
+        CoreConfig.assignColors(List.of(a, b));
 
         assertEquals(0, a.color);
         assertEquals(1, b.color);
@@ -446,7 +446,7 @@ class PfConfigTest {
         Zone a = zone("other", 0, 0);
         Zone b = zone("w", 0, 0);
 
-        PfConfig.assignColors(List.of(a, b));
+        CoreConfig.assignColors(List.of(a, b));
 
         assertEquals(0, b.color); // same place and color, but a different world
     }
@@ -470,7 +470,7 @@ class PfConfigTest {
         middle.setBox(0, 0, 0, Zone.COLOR_COUNT, 1, 1);
         zones.add(middle);
 
-        PfConfig.assignColors(zones);
+        CoreConfig.assignColors(zones);
 
         assertEquals(1, middle.color);
     }

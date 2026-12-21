@@ -1,6 +1,6 @@
 package filtercore.api;
 
-import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.page.Page;
 
 import java.util.function.Function;
@@ -13,4 +13,4 @@ import java.util.function.Function;
  * Only the core adds pages so far: a page is drawn with the core's own screen classes, which aren't part of the API. A
  * module's own page needs those made into API first.
  */
-public record MenuPage(String id, String titleKey, Function<ParticleFilterScreen, Page> factory) {}
+public record MenuPage(String id, String titleKey, Function<FilterMenuScreen, Page> factory) {}

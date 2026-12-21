@@ -3,7 +3,7 @@ package filtercore.gui;
 import filtercore.api.MenuPage;
 import filtercore.api.ModuleRegistries;
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.gui.page.Page;
 import filtercore.gui.widget.FlatButton;
 import filtercore.gui.widget.FlatButton.Style;
@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The Particle Filter window: a sidebar with the pages and the Active rules switch, a header, and the current page.
+ * The menu window ("Filter" in the game): a sidebar with the pages and the Active rules switch, a header, and the current page.
  * Pages are the ones added to {@link ModuleRegistries#PAGES}, in that order; today's are in {@code gui.page}:
  * - Scan: record which particles spawn around what you're looking at, both those still appearing and those your rules
  *   hide, and hide them everywhere or in zones there
@@ -35,7 +35,7 @@ import java.util.Map;
  * - Zones: the zones in this world, to edit, delete or create
  * The page last shown is reopened until the player leaves the world or server.
  */
-public class ParticleFilterScreen extends PfScreen {
+public class FilterMenuScreen extends BaseScreen {
 
     private static final int SIDEBAR_WIDTH = 124;
     private static final int PAD = 12;
@@ -106,7 +106,7 @@ public class ParticleFilterScreen extends PfScreen {
     private int modesTop;
     private final Map<String, FlatButton> navButtons = new HashMap<>();
     /** Where the player put the window, or null for the default: centered, at the default size. */
-    private PfConfig.Window placed = PfConfig.window();
+    private CoreConfig.Window placed = CoreConfig.window();
 
     /** What dragging with the left button does: nothing, moves the window, or resizes it from an edge or the corner. */
     private enum Drag { NONE, MOVE, RIGHT, BOTTOM, CORNER }
@@ -124,7 +124,7 @@ public class ParticleFilterScreen extends PfScreen {
     /**
      * The menu on the page with id [page]; null (or an id no page has) opens the page last shown, or else the first.
      */
-    public ParticleFilterScreen(Screen parent, String page) {
+    public FilterMenuScreen(Screen parent, String page) {
         super(Component.translatable("filtercore.title"), parent);
         for (MenuPage p : ModuleRegistries.PAGES.all()) {
             pages.put(p.id(), p.factory().apply(this));
@@ -187,7 +187,7 @@ public class ParticleFilterScreen extends PfScreen {
             wy = (height - wh) / 2;
             return;
         }
-        PfConfig.Window fitted = fitted(placed);
+        CoreConfig.Window fitted = fitted(placed);
         wx = fitted.x();
         wy = fitted.y();
         ww = fitted.width();
@@ -195,10 +195,10 @@ public class ParticleFilterScreen extends PfScreen {
     }
 
     /** Where [window] goes on this screen: between the smallest size and the screen's size, and kept on screen. */
-    private PfConfig.Window fitted(PfConfig.Window window) {
+    private CoreConfig.Window fitted(CoreConfig.Window window) {
         int w = clamp(window.width(), minWidth(), width);
         int h = clamp(window.height(), minHeight(), height);
-        return new PfConfig.Window(clamp(window.x(), 0, width - w), clamp(window.y(), 0, height - h), w, h);
+        return new CoreConfig.Window(clamp(window.x(), 0, width - w), clamp(window.y(), 0, height - h), w, h);
     }
 
     /** The smallest size, or less on a screen too small for it, as the default size allows. */
@@ -256,7 +256,7 @@ public class ParticleFilterScreen extends PfScreen {
             lastBackgroundClick = 0;
             drag = Drag.NONE; // the first click's move ends here, so letting go doesn't save the old place again
             placed = null;
-            PfConfig.setWindow(null);
+            CoreConfig.setWindow(null);
             refresh();
             return true;
         }
@@ -277,11 +277,11 @@ public class ParticleFilterScreen extends PfScreen {
         if (drag == Drag.RIGHT || drag == Drag.CORNER) w = clamp(w + dx, minWidth(), width - x);
         if (drag == Drag.BOTTOM || drag == Drag.CORNER) h = clamp(h + dy, minHeight(), height - y);
         // Resizing keeps the top left corner where it is; moving is kept on screen when the window is placed.
-        PfConfig.Window next = new PfConfig.Window(x, y, w, h);
+        CoreConfig.Window next = new CoreConfig.Window(x, y, w, h);
         if (!next.equals(placed)) {
             placed = next;
             // Pushed against a screen edge, the window stays where it is: nothing to lay out again.
-            if (!relayout && fitted(next).equals(new PfConfig.Window(wx, wy, ww, wh))) return true;
+            if (!relayout && fitted(next).equals(new CoreConfig.Window(wx, wy, ww, wh))) return true;
             relayout = true;
             dragChanged = true;
             lastBackgroundClick = 0; // a click right after a drag isn't the second half of a double click
@@ -299,8 +299,8 @@ public class ParticleFilterScreen extends PfScreen {
             refresh();
         }
         // Saved as fitted to this screen, so it reopens where it was seen.
-        placed = new PfConfig.Window(wx, wy, ww, wh);
-        PfConfig.setWindow(placed);
+        placed = new CoreConfig.Window(wx, wy, ww, wh);
+        CoreConfig.setWindow(placed);
         return true;
     }
 
@@ -330,9 +330,9 @@ public class ParticleFilterScreen extends PfScreen {
         int optionY = modesTop;
         for (FilterMode mode : modes) {
             button(Style.OPTION, Component.translatable(mode.key()), x, optionY, w, OPTION_HEIGHT, () -> {
-                PfConfig.setMode(mode);
+                CoreConfig.setMode(mode);
                 refresh();
-            }).selected(mode == PfConfig.mode()).tooltip(Component.translatable(mode.key() + ".tooltip"));
+            }).selected(mode == CoreConfig.mode()).tooltip(Component.translatable(mode.key() + ".tooltip"));
             optionY += OPTION_HEIGHT + SIDEBAR_GAP;
         }
     }
@@ -420,7 +420,7 @@ public class ParticleFilterScreen extends PfScreen {
     }
 
     // ---------------------------------------------------------------- For pages
-    // The pages live in another package, so the screen state they use is made public here. PfScreen's helpers are
+    // The pages live in another package, so the screen state they use is made public here. BaseScreen's helpers are
     // public already.
 
     public Font font() {

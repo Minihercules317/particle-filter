@@ -1,12 +1,12 @@
 package filtercore.gui.page;
 
 import filtercore.api.ModuleRegistries;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import filtercore.gui.KindGroups;
-import filtercore.gui.ParticleFilterScreen;
-import filtercore.gui.PfScreen.Piece;
+import filtercore.gui.FilterMenuScreen;
+import filtercore.gui.BaseScreen.Piece;
 import filtercore.gui.Theme;
 import filtercore.gui.ZoneEditScreen;
 import filtercore.gui.widget.FlatButton.Style;
@@ -19,9 +19,9 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-import static filtercore.gui.PfScreen.CARD_RADIUS;
-import static filtercore.gui.PfScreen.LINE;
-import static filtercore.gui.PfScreen.textHeight;
+import static filtercore.gui.BaseScreen.CARD_RADIUS;
+import static filtercore.gui.BaseScreen.LINE;
+import static filtercore.gui.BaseScreen.textHeight;
 
 /** The zones in this world, to edit, delete or create. */
 public class ZonesPage extends Page {
@@ -47,7 +47,7 @@ public class ZonesPage extends Page {
     /** The page's id, to open the menu on it. */
     public static final String ID = "zones";
 
-    public ZonesPage(ParticleFilterScreen screen) {
+    public ZonesPage(FilterMenuScreen screen) {
         super(screen);
     }
 
@@ -59,7 +59,7 @@ public class ZonesPage extends Page {
     /** Zones in this world. */
     @Override
     public String badge() {
-        return Integer.toString(PfConfig.zonesHere().size());
+        return Integer.toString(CoreConfig.zonesHere().size());
     }
 
     @Override
@@ -83,7 +83,7 @@ public class ZonesPage extends Page {
         var minecraft = screen.minecraft();
         screen.headerButton(Style.PRIMARY, Component.translatable("filtercore.zones.new"), () -> {
             if (minecraft.player == null) return;
-            Zone zone = PfConfig.createZone(minecraft.player.blockPosition());
+            Zone zone = CoreConfig.createZone(minecraft.player.blockPosition());
             if (zone != null) minecraft.setScreen(new ZoneEditScreen(screen, zone));
         }).tooltip(Component.translatable("filtercore.zones.new.tooltip"));
 
@@ -94,7 +94,7 @@ public class ZonesPage extends Page {
         int editX = deleteX - BUTTON_GAP - EDIT_WIDTH;
         // Name and details wrap in the space left of the buttons; the buttons stay centered as the row grows.
         int textWidth = editX - TEXT_GAP - TEXT_X;
-        for (Zone zone : PfConfig.zonesHere()) {
+        for (Zone zone : CoreConfig.zonesHere()) {
             var name = screen.wrap(zone.name, textWidth);
             var details = screen.wrapPieces(List.of(
                 new Piece(zone.sizeText(), Theme.TEXT_DIM),
@@ -118,7 +118,7 @@ public class ZonesPage extends Page {
             boolean confirming = zone == confirmingDelete;
             row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "filtercore.confirm" : "filtercore.delete"), DELETE_WIDTH, () -> {
                 if (confirmingDelete == zone) {
-                    PfConfig.deleteZone(zone);
+                    CoreConfig.deleteZone(zone);
                     confirmingDelete = null;
                 } else {
                     confirmingDelete = zone;

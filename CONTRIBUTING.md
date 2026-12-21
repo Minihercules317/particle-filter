@@ -196,12 +196,12 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
 
 - `FilterCore`: the core's setup. Loads the config, registers `/filter`, its own keybinds, its pages and settings.
 - `loader/`: entry points for NeoForge and Forge.
-- `config/`: the saved rules, zones and settings in `config/filtercore.json`. `PfConfig` reads and writes the file and
+- `config/`: the saved rules, zones and settings in `config/filtercore.json`. `CoreConfig` reads and writes the file and
   holds the rules and zones; `Zone` is one zone.
 - `filter/`: `KindRules` compiles each kind's saved rules into a fast, read-only form.
 - `scan/`: the scan. `Scan` runs it and keeps the results; `ResultTree` sorts them into folders; `FittedZones` and
   `ZoneFit` work out the zones that Here makes.
-- `gui/`: the menu. `ParticleFilterScreen` is the menu window (sidebar, header, current page), `PfScreen` the base
+- `gui/`: the menu. `FilterMenuScreen` is the menu window (sidebar, header, current page), `BaseScreen` the base
   class every core screen shares, `gui/page/` the Scan, Hidden and Zones pages, `ZoneEditScreen` the zone editor,
   `GuideScreen` the help, `SettingsScreen` the settings opened from the mod list, `Theme` the colours,
   `widget/` the buttons, switches and lists.
@@ -240,11 +240,11 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
 ### The menu
 
 - **Never rebuild a screen while the player is typing in a number box or dragging a slider.** The box would lose focus
-  and a half-typed value would snap back. Rebuild only the list (`PfScreen.replaceRows`), or wait until they're done
-  (`PfScreen.isTyping`, `PfScreen.isDraggingSlider`).
+  and a half-typed value would snap back. Rebuild only the list (`BaseScreen.replaceRows`), or wait until they're done
+  (`BaseScreen.isTyping`, `BaseScreen.isDraggingSlider`).
 - The window can be moved and resized, from 500 × 250 up to the whole screen. Pages lay out only from the window's
   content area, so a new layout must work at every size; check it at the smallest.
-- Text wraps rather than being cut off with "…" (`PfScreen.wrap`, `drawLines`). Only button labels, page titles and
+- Text wraps rather than being cut off with "…" (`BaseScreen.wrap`, `drawLines`). Only button labels, page titles and
   lines with a tooltip showing the full text may be shortened.
 - Drawing runs every frame, so work that compares rules with scan results is remembered until its inputs change, not
   redone each frame.

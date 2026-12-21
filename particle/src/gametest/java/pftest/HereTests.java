@@ -1,6 +1,6 @@
 package pftest;
 
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -29,19 +29,19 @@ final class HereTests {
     private HereTests() {}
 
     private static int zones() {
-        return Game.get(() -> PfConfig.zonesHere().size());
+        return Game.get(() -> CoreConfig.zonesHere().size());
     }
 
     /** The zone containing [pos], or null. */
     private static Zone zoneAt(BlockPos pos) {
-        return Game.get(() -> PfConfig.zonesHere().stream().filter(z -> z.contains(pos)).findFirst().orElse(null));
+        return Game.get(() -> CoreConfig.zonesHere().stream().filter(z -> z.contains(pos)).findFirst().orElse(null));
     }
 
     /** A zone around [pos] hiding [entries], as if made before the scan. */
     private static Zone olderZone(BlockPos pos, String... entries) {
         return Game.get(() -> {
-            Zone zone = PfConfig.createZone(pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1, 3, 3, 3);
-            for (String entry : entries) PfConfig.setHiddenInZone(zone, ParticlePattern.KIND, entry, true);
+            Zone zone = CoreConfig.createZone(pos.getX() - 1, pos.getY() - 1, pos.getZ() - 1, 3, 3, 3);
+            for (String entry : entries) CoreConfig.setHiddenInZone(zone, ParticlePattern.KIND, entry, true);
             return zone;
         });
     }
@@ -68,7 +68,7 @@ final class HereTests {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5), spawn(ParticleTypes.FLAME, C, 3));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here(SMOKE));
-            Game.run(() -> PfConfig.deleteZone(zoneAt(B)));
+            Game.run(() -> CoreConfig.deleteZone(zoneAt(B)));
             for (int i = 0; i < 3; i++) {
                 Menu.open(ScanPage.ID);
                 Menu.click(Menu.here(FLAME));
@@ -84,7 +84,7 @@ final class HereTests {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5), spawn(ParticleTypes.FLAME, C, 3));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here(SMOKE));
-            Game.run(() -> PfConfig.setZoneEntryOn(zoneAt(B), ParticlePattern.KIND, SMOKE, false));
+            Game.run(() -> CoreConfig.setZoneEntryOn(zoneAt(B), ParticlePattern.KIND, SMOKE, false));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here(FLAME));
             Menu.click(Menu.here(FLAME));
@@ -111,7 +111,7 @@ final class HereTests {
             Game.run(() -> {
                 Scan.stopFitting(edited); // as the zone editor does
                 edited.width = 5;
-                PfConfig.deleteZone(zoneAt(B));
+                CoreConfig.deleteZone(zoneAt(B));
             });
             Menu.open(ScanPage.ID);
             Check.equal("smoke's switch", "partly on", here(SMOKE));
@@ -177,7 +177,7 @@ final class HereTests {
             scan(spawn(ParticleTypes.SMOKE, A, 10), spawn(ParticleTypes.SMOKE, B, 5), spawn(ParticleTypes.FLAME, C, 3));
             Menu.open(ScanPage.ID);
             if (!Menu.here(SMOKE).value()) Menu.click(Menu.here(SMOKE));
-            Game.run(() -> PfConfig.setHiddenInZone(older, ParticlePattern.KIND, SMOKE, false));
+            Game.run(() -> CoreConfig.setHiddenInZone(older, ParticlePattern.KIND, SMOKE, false));
             Menu.open(ScanPage.ID);
             Menu.click(Menu.here(FLAME));
             Check.that("smoke is hidden again where its entry was deleted", !Game.hides(ParticleTypes.SMOKE, A));

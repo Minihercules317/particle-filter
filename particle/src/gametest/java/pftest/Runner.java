@@ -1,7 +1,7 @@
 package pftest;
 
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -95,18 +95,18 @@ final class Runner {
         Menu.close();
         Game.run(() -> {
             Scan.reset();
-            PfConfig.batch(() -> {
-                for (Zone zone : List.copyOf(PfConfig.zones())) PfConfig.deleteZone(zone);
-                PfConfig.showEverywhere(ParticlePattern.KIND, entry -> true);
-                PfConfig.setMode(FilterMode.ALL);
+            CoreConfig.batch(() -> {
+                for (Zone zone : List.copyOf(CoreConfig.zones())) CoreConfig.deleteZone(zone);
+                CoreConfig.showEverywhere(ParticlePattern.KIND, entry -> true);
+                CoreConfig.setMode(FilterMode.ALL);
                 ScanSettings.setScanSeconds(1);
                 ScanSettings.setScanRadius(ScanSettings.RADIUS.max());
                 ScanSettings.setSourceDistance(ScanSettings.SOURCE_DISTANCE.defaultValue());
                 ScanSettings.setMaxZones(ScanSettings.MAX_ZONES.defaultValue());
                 ScanSettings.setMergePercent(ScanSettings.MERGE_PERCENT.defaultValue());
                 ScanSettings.setZoneOptionsOpen(false);
-                PfConfig.setWindow(null);
-                PfConfig.setWalkInMenu(false);
+                CoreConfig.setWindow(null);
+                CoreConfig.setWalkInMenu(false);
             });
         });
         Game.standOn(Spots.FIRST);

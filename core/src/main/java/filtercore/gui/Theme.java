@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.Locale;
 
-/** Colors and drawing helpers for the flat, dark look shared by every Particle Filter screen. */
+/** Colors and drawing helpers for the flat, dark look shared by every Filter Core screen. */
 public final class Theme {
 
     // Surfaces, darkest first. The window is slightly see-through so zone outlines show behind it.

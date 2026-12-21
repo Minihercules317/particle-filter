@@ -23,9 +23,9 @@ import net.neoforged.neoforge.client.ClientCommandHandler;
 *///?}
 import filtercore.api.ModuleRegistries;
 import filtercore.config.FilterMode;
-import filtercore.config.PfConfig;
+import filtercore.config.CoreConfig;
 import filtercore.gui.MenuWalking;
-import filtercore.gui.ParticleFilterScreen;
+import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ZonesPage;
 import particlefilter.filter.ParticlePattern;
@@ -63,7 +63,7 @@ final class BasicTests {
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }
-        Game.run(() -> PfConfig.load(Game.configFile()));
+        Game.run(() -> CoreConfig.load(Game.configFile()));
     }
 
     /** Runs /reload on [server], which reloads its data packs and sends the client their tags. */
@@ -73,8 +73,8 @@ final class BasicTests {
 
     static void register() {
         test(MOVED_ZONES, () -> {
-            Check.equal("the zone's world", List.of(Game.WORLD_FOLDER), Game.get(() -> PfConfig.zones().stream().map(z -> z.world).toList()));
-            Check.equal("zones in this world", 1, Game.get(() -> PfConfig.zonesHere().size()));
+            Check.equal("the zone's world", List.of(Game.WORLD_FOLDER), Game.get(() -> CoreConfig.zones().stream().map(z -> z.world).toList()));
+            Check.equal("zones in this world", 1, Game.get(() -> CoreConfig.zonesHere().size()));
             Check.that("the zone doesn't hide smoke", Game.hides(ParticleTypes.SMOKE, new net.minecraft.core.BlockPos(0, 101, 0)));
         });
 
@@ -105,7 +105,7 @@ final class BasicTests {
             Menu.click(Menu.fields().get(0));
             Menu.type(tag);
             Menu.key(GLFW.GLFW_KEY_ENTER);
-            Check.equal("rules", List.of("*@" + tag), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
+            Check.equal("rules", List.of("*@" + tag), Game.get(() -> List.copyOf(CoreConfig.hiddenEverywhere(ParticlePattern.KIND))));
             Check.that("ore dust still appears", Game.hides(IRON_ORE, A));
             Check.that("stone dust is hidden too", !Game.hides(STONE, A));
         });
@@ -122,7 +122,7 @@ final class BasicTests {
             int packFormat = 15;
             *///?}
             TagKey<Block> ores = TagKey.create(Registries.BLOCK, ResourceLocation.tryParse(tag));
-            Game.run(() -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@#" + tag, true));
+            Game.run(() -> CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@#" + tag, true));
             Check.that("ore dust still appears", Game.hides(IRON_ORE, A));
             Check.that("stone dust is hidden before the reload", !Game.hides(STONE, A));
 
@@ -153,16 +153,16 @@ final class BasicTests {
         });
 
         test("a renamed zone keeps its name in the file", () -> {
-            Game.run(() -> PfConfig.createZone(0, 100, 0, 3, 3, 3));
+            Game.run(() -> CoreConfig.createZone(0, 100, 0, 3, 3, 3));
             Menu.open(ZonesPage.ID);
             Menu.click(Menu.labelled("filtercore.edit"));
             Menu.click(Menu.fields().get(0));
             Menu.key(GLFW.GLFW_KEY_END);
             Menu.type(" of mine");
             Menu.close();
-            Check.equal("the name", "Zone 1 of mine", Game.get(() -> PfConfig.zones().get(0).name));
-            Game.run(() -> PfConfig.load(Game.configFile())); // as a restart would
-            Check.equal("the name after loading the file", "Zone 1 of mine", Game.get(() -> PfConfig.zones().get(0).name));
+            Check.equal("the name", "Zone 1 of mine", Game.get(() -> CoreConfig.zones().get(0).name));
+            Game.run(() -> CoreConfig.load(Game.configFile())); // as a restart would
+            Check.equal("the name after loading the file", "Zone 1 of mine", Game.get(() -> CoreConfig.zones().get(0).name));
         });
 
         test("Toggle block saves and removes its rule while Active rules is Zones only", () -> {
@@ -171,21 +171,21 @@ final class BasicTests {
             Game.run(() -> {
                 toggle.setKey(f9);
                 KeyMapping.resetMapping();
-                PfConfig.setMode(FilterMode.ZONES);
+                CoreConfig.setMode(FilterMode.ZONES);
             });
             Game.run(() -> KeyMapping.click(f9));
             Game.ticks(2);
-            Check.equal("rules after the first press", List.of("*@minecraft:stone"), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
+            Check.equal("rules after the first press", List.of("*@minecraft:stone"), Game.get(() -> List.copyOf(CoreConfig.hiddenEverywhere(ParticlePattern.KIND))));
             Game.run(() -> KeyMapping.click(f9));
             Game.ticks(2);
-            Check.equal("rules after the second press", List.of(), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
+            Check.equal("rules after the second press", List.of(), Game.get(() -> List.copyOf(CoreConfig.hiddenEverywhere(ParticlePattern.KIND))));
         });
 
         test("/filter opens the menu on the page asked for", () -> {
             for (String page : List.of(HiddenPage.ID, ZonesPage.ID)) {
                 Check.that("the game doesn't know /filter " + page, Game.get(() -> ClientCommandHandler.runCommand("filter " + page)));
                 Game.ticks(2);
-                Check.equal("the page shown", page, Game.get(() -> Game.MC.screen instanceof ParticleFilterScreen menu ? menu.pageId() : null));
+                Check.equal("the page shown", page, Game.get(() -> Game.MC.screen instanceof FilterMenuScreen menu ? menu.pageId() : null));
                 Menu.close();
             }
         });
@@ -201,7 +201,7 @@ final class BasicTests {
         });
 
         test("settings are saved in the core's own file, never in Particle Filter's old one", () -> {
-            Game.run(() -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:lava", true));
+            Game.run(() -> CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, "minecraft:lava", true));
             Check.that("filtercore.json doesn't have the new rule", Game.savedConfig().contains("\"minecraft:lava\""));
             Check.that("particlefilter.json was written", java.nio.file.Files.notExists(Game.configFile().resolveSibling("particlefilter.json")));
         });
@@ -214,7 +214,7 @@ final class BasicTests {
         });
 
         test("walking in the menu leaves other mods' movement hooks running", () -> {
-            Game.run(() -> PfConfig.setWalkInMenu(true));
+            Game.run(() -> CoreConfig.setWalkInMenu(true));
             Menu.open(ScanPage.ID);
             Check.that("walking in the menu isn't on (setup)", Game.get(MenuWalking::active));
             long before = TestHooks.movementTicksEnded;

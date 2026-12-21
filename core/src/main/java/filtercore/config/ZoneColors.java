@@ -2,7 +2,7 @@ package filtercore.config;
 
 /**
  * The colors zones are drawn in, in the world and in the menu, and the blending that brightens or dims them. Beside
- * {@link Zone}, whose {@code color} is an index into {@link #PALETTE} chosen by {@code PfConfig.assignColors}.
+ * {@link Zone}, whose {@code color} is an index into {@link #PALETTE} chosen by {@code CoreConfig.assignColors}.
  */
 public final class ZoneColors {
 

@@ -119,7 +119,7 @@ public final class Zone {
         return x + ", " + y + ", " + z;
     }
 
-    /** [kind]'s entries switched on, which this zone hides. Changes go through {@link PfConfig}. */
+    /** [kind]'s entries switched on, which this zone hides. Changes go through {@link CoreConfig}. */
     public List<String> on(FilterKind kind) {
         return Entries.isParticles(kind) ? particles : kindEntries(kind).on;
     }
