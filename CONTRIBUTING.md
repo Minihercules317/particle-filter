@@ -203,9 +203,9 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
 - `scan/`: the scan. `Scan` runs it and keeps the results; `ResultTree` sorts them into folders; `FittedZones` and
   `ZoneFit` work out the zones that Here makes.
 - `gui/`: the menu. `FilterMenuScreen` is the menu window (sidebar, header, current page), `BaseScreen` the base
-  class every core screen shares, `gui/page/` the Scan, Hidden and Zones pages, `ZoneEditScreen` the zone editor,
-  `GuideScreen` the help, `SettingsScreen` the settings opened from the mod list, `Theme` the colours,
-  `widget/` the buttons, switches and lists.
+  class every core screen shares, `gui/page/` the Scan, Hidden and Zones pages (the Scan page's controls and texts are
+  in `ScanControls` and `ScanTexts`), `ZoneEditScreen` the zone editor, `GuideScreen` the help, `SettingsScreen` the
+  settings opened from the mod list, `Theme` the colours, `widget/` the buttons, switches and lists.
 - `render/`: zone outlines drawn in the world.
 - `world/`: which world and dimension the player is in.
 - `mixin/`: one small hook, for walking while the menu is open.

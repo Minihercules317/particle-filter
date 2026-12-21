@@ -1,8 +1,6 @@
 package filtercore.gui.page;
 
 import filtercore.api.FilterKind;
-import filtercore.api.KindMenu;
-import filtercore.api.ModuleRegistries;
 import filtercore.api.RuleMode;
 import filtercore.api.Scanner;
 import filtercore.config.CoreConfig;
@@ -10,7 +8,6 @@ import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import filtercore.api.EntryPattern;
 import filtercore.filter.KindRules;
-import filtercore.gui.ModNames;
 import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.BaseScreen;
 import filtercore.gui.Theme;
@@ -18,7 +15,6 @@ import filtercore.gui.ZoneEditScreen;
 import filtercore.gui.widget.FlatButton;
 import filtercore.gui.widget.FlatButton.Style;
 import filtercore.gui.widget.ScrollPanel.Row;
-import filtercore.gui.widget.Slider;
 import filtercore.gui.widget.Toggle;
 import filtercore.render.Outline;
 import filtercore.render.ZoneRenderer;
@@ -28,7 +24,6 @@ import filtercore.scan.ResultTree;
 import filtercore.scan.Scan;
 import filtercore.api.ScanResult;
 import filtercore.scan.ScanSettings;
-import filtercore.scan.ZoneFit;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
@@ -37,7 +32,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.IntConsumer;
 
 import static filtercore.gui.BaseScreen.CARD_DOT_X;
 import static filtercore.gui.BaseScreen.CARD_RADIUS;
@@ -45,19 +39,30 @@ import static filtercore.gui.BaseScreen.CARD_TEXT_X;
 import static filtercore.gui.BaseScreen.COMPACT_HEIGHT;
 import static filtercore.gui.BaseScreen.DOT_SIZE;
 import static filtercore.gui.BaseScreen.SMALL_BUTTON_HEIGHT;
+import static filtercore.gui.page.ScanTexts.everywhereTooltip;
+import static filtercore.gui.page.ScanTexts.folderTooltip;
+import static filtercore.gui.page.ScanTexts.growTooltip;
+import static filtercore.gui.page.ScanTexts.hereTooltip;
+import static filtercore.gui.page.ScanTexts.label;
+import static filtercore.gui.page.ScanTexts.modeTooltip;
+import static filtercore.gui.page.ScanTexts.rowKey;
+import static filtercore.gui.page.ScanTexts.rowTooltip;
+import static filtercore.gui.page.ScanTexts.scanButtonLabel;
+import static filtercore.gui.page.ScanTexts.scanTooltip;
+import static filtercore.gui.page.ScanTexts.scannerOf;
+import static filtercore.gui.page.ScanTexts.status;
+import static filtercore.gui.page.ScanTexts.text;
+import static filtercore.gui.page.ScanTexts.zoneCountText;
 
 /**
  * Records what is around what you're looking at, for every kind a module scans ({@link Scanner}: particles that spawn,
  * block entities and entities drawn...), both what still shows and what your rules hide, to hide it everywhere or in
  * zones there.
  *
- * Texts: the page's own are the only scanner's while there is one, so a module alone reads as before, and the core's
- * ({@code filtercore.scan.*}) with several ({@link #text}); a row's are its kind's scanner's ({@link #rowKey}).
- *
  * Below the header: the scan's length and radius, then a Zone options switch that shows the settings for the zones Here
- * fits (how close spots count as one source, how many zones a particle gets, when zones merge) and the number of zones
- * beside each Here switch. Below those, the results with Everywhere and Here switches, then a line saying where Here
- * hides particles, with buttons to pick that zone and edit it.
+ * fits ({@link ScanControls}) and the number of zones beside each Here switch. Below those, the results with Everywhere
+ * and Here switches, then a line saying where Here hides particles, with buttons to pick that zone and edit it. The
+ * texts and tooltips are {@link ScanTexts}'.
  */
 public class ScanPage extends Page {
 
@@ -66,29 +71,10 @@ public class ScanPage extends Page {
     private static final int COLUMNS = 2;
     /** Width of the scan button in the header. */
     private static final int SCAN_BUTTON_WIDTH = 80;
-    /** Height of a line of controls below the header, with the gap below it. */
-    private static final int CONTROL_ROW = SMALL_BUTTON_HEIGHT + 4;
     /** Space from the last line of controls to the list, for the column labels. */
     private static final int LABELS_SPACE = 20;
     /** How far the column labels sit above the list. */
     private static final int COLUMN_LABELS_ABOVE = 12;
-    /** Width of the number spinners. */
-    private static final int SPINNER_WIDTH = 62;
-    /** Gap between a control's label and the control. */
-    private static final int LABEL_GAP = 6;
-    /** Gap between a control and the unit or value after it ("seconds"). */
-    private static final int UNIT_GAP = 5;
-    /** Gap between controls sharing a line. */
-    private static final int GROUP_GAP = 14;
-    /** Narrowest and widest the radius slider gets; it takes the room left on its line between them. */
-    private static final int RADIUS_SLIDER_MIN = 40;
-    private static final int RADIUS_SLIDER_MAX = 100;
-    /** Width of the merge slider. */
-    private static final int MERGE_SLIDER_WIDTH = 80;
-    /** Room left and right of the Zone options label inside its button. */
-    private static final int OPTIONS_PAD = 6;
-    /** Text top inside a line of controls. */
-    private static final int CONTROL_TEXT_Y = (SMALL_BUTTON_HEIGHT - 8) / 2;
 
     /** Space above a result row's name, and the same below. */
     private static final int RESULT_TEXT_Y = 7;
@@ -133,10 +119,8 @@ public class ScanPage extends Page {
     private record Hover(ResultTree.Node node, int revision, int generation, ResultTree.Coverage here, List<Zone> hiding) {}
     private Hover hover;
     private FlatButton editZoneButton;
-    private Slider radiusSlider;
-    private Slider mergeSlider;
-    /** The Zone options laid out in [init]: where each label, control and unit or value sits. */
-    private final List<PlacedOption> options = new ArrayList<>();
+    /** The length, radius and Zone options between the header and the results. */
+    private final ScanControls controls;
     /** Top of the list, below the controls and the column labels; set in [init]. */
     private int listTop;
     /** Row hovered this frame (the list paints before {@link #render}), for the Here line and outlines. */
@@ -149,6 +133,7 @@ public class ScanPage extends Page {
 
     public ScanPage(FilterMenuScreen screen) {
         super(screen);
+        controls = new ScanControls(screen);
     }
 
     @Override
@@ -164,34 +149,12 @@ public class ScanPage extends Page {
 
     @Override
     public Component subtitle() {
-        List<ScanResult> results = Scan.results();
-        if (Scan.isRunning()) {
-            return Component.translatable(text("status_running"), Scan.targetName(), Scan.radius());
-        } else if (Scan.target() != null) {
-            int found = results.size();
-            long hidden = results.stream().filter(ScanResult::allHidden).count();
-            if (hidden > 0) {
-                return Component.translatable(found == 1 ? text("status_done_hidden_one") : text("status_done_hidden"),
-                    found, Scan.targetName(), hidden);
-            }
-            return Component.translatable(found == 1 ? text("status_done_one") : text("status_done"), found, Scan.targetName());
-        }
-        return Component.translatable(text("status_idle"));
+        return status();
     }
 
     @Override
     public int actionsWidth() {
         return SCAN_BUTTON_WIDTH;
-    }
-
-    private Component buttonLabel() {
-        return Scan.isRunning()
-            ? Component.translatable(text("running"), Scan.secondsLeft())
-            : Component.translatable(text("button"));
-    }
-
-    private static Component scanTooltip() {
-        return Component.translatable(text("button.tooltip"), ScanSettings.scanRadius(), ScanSettings.scanSeconds());
     }
 
     /** Unlike the other pages, clears every outline: rows and notices set them while hovered, then {@link #render}. */
@@ -218,48 +181,24 @@ public class ScanPage extends Page {
                 listedScanGeneration = generation;
             }
             scanButton.active = !Scan.isRunning() && !Scan.scanners().isEmpty();
-            scanButton.setMessage(buttonLabel());
+            scanButton.setMessage(scanButtonLabel());
         } else if (Scan.isRunning()) {
-            scanButton.setMessage(buttonLabel());
+            scanButton.setMessage(scanButtonLabel());
         }
     }
 
     @Override
     public void init() {
-        int cx = screen.cx(), cw = screen.cw(), bodyTop = screen.bodyTop(), bodyBottom = screen.bodyBottom();
+        int cx = screen.cx(), cw = screen.cw(), bodyBottom = screen.bodyBottom();
         editZoneButton = null;
-        mergeSlider = null;
-        scanButton = screen.headerButton(Style.PRIMARY, buttonLabel(), () -> {
+        scanButton = screen.headerButton(Style.PRIMARY, scanButtonLabel(), () -> {
             Scan.start();
             screen.refresh();
         }).tooltip(scanTooltip());
         // Without a filter's scanner a scan could find nothing; the empty page says why.
         scanButton.active = !Scan.isRunning() && !Scan.scanners().isEmpty();
 
-        // Length and radius, always shown.
-        screen.addSpinner(durationSpinnerX(), bodyTop, SPINNER_WIDTH, ScanSettings.scanSeconds(), ScanSettings.SECONDS.min(), ScanSettings.SECONDS.max(),
-            Component.translatable(text("duration.tooltip"), ScanSettings.SECONDS.min(), ScanSettings.SECONDS.max()), seconds -> {
-                ScanSettings.setScanSeconds(seconds);
-                scanButton.tooltip(scanTooltip());
-            });
-        radiusSlider = screen.addRenderableWidget(new Slider(radiusSliderX(), bodyTop + (SMALL_BUTTON_HEIGHT - Slider.HEIGHT) / 2,
-            radiusSliderWidth(), ScanSettings.scanRadius(), ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max(),
-            Component.translatable(text("radius")), blocks -> {
-                ScanSettings.setScanRadius(blocks);
-                scanButton.tooltip(scanTooltip());
-            }).tooltip(Component.translatable(text("radius.tooltip"), ScanSettings.RADIUS.min(), ScanSettings.RADIUS.max())));
-
-        // Zone options: a switch, and the settings below it while open.
-        boolean open = ScanSettings.zoneOptionsOpen();
-        Component optionsLabel = Component.translatable(open ? text("options_open") : text("options_closed"));
-        int optionsY = bodyTop + CONTROL_ROW;
-        screen.button(Style.GHOST, optionsLabel, cx, optionsY, screen.font().width(optionsLabel) + 2 * OPTIONS_PAD, SMALL_BUTTON_HEIGHT, () -> {
-            ScanSettings.setZoneOptionsOpen(!ScanSettings.zoneOptionsOpen());
-            screen.refresh();
-        }).tooltip(Component.translatable(text("options.tooltip")));
-        int lastRowY = optionsY;
-        options.clear();
-        if (open) lastRowY = addOptions(optionsY + CONTROL_ROW);
+        int lastRowY = controls.init(() -> scanButton.tooltip(scanTooltip()), () -> screen.replaceRows(rows()));
         listTop = lastRowY + SMALL_BUTTON_HEIGHT + LABELS_SPACE;
 
         screen.addPanel(cx, listTop, cw, listBottom() - listTop, 3);
@@ -293,157 +232,6 @@ public class ScanPage extends Page {
     /** Bottom of the result list, above the Here line and its buttons. */
     private int listBottom() {
         return screen.bodyBottom() - LIST_FOOTER;
-    }
-
-    // ---------------------------------------------------------------- Length and radius: one line below the header
-
-    private int durationSpinnerX() {
-        return screen.cx() + screen.font().width(Component.translatable(text("duration"))) + LABEL_GAP;
-    }
-
-    private int radiusLabelX() {
-        int durationRight = durationSpinnerX() + SPINNER_WIDTH + UNIT_GAP + screen.font().width(Component.translatable(text("duration_unit")));
-        return durationRight + GROUP_GAP;
-    }
-
-    private int radiusSliderX() {
-        return radiusLabelX() + screen.font().width(Component.translatable(text("radius"))) + LABEL_GAP;
-    }
-
-    /** The room left before the value at the line's right end, kept between the narrowest and widest slider. */
-    private int radiusSliderWidth() {
-        int widestValue = screen.font().width(radiusText(ScanSettings.RADIUS.max()));
-        int room = screen.cx() + screen.cw() - widestValue - UNIT_GAP - radiusSliderX();
-        return Math.max(RADIUS_SLIDER_MIN, Math.min(RADIUS_SLIDER_MAX, room));
-    }
-
-    private static Component radiusText(int blocks) {
-        return Component.translatable(blocks == 1 ? text("radius_value_one") : text("radius_value"), blocks);
-    }
-
-    private void renderLengthAndRadius(GuiGraphics g) {
-        var font = screen.font();
-        int textY = screen.bodyTop() + CONTROL_TEXT_Y;
-        Theme.text(g, font, Component.translatable(text("duration")), screen.cx(), textY, Theme.TEXT_DIM);
-        Theme.text(g, font, Component.translatable(text("duration_unit")), durationSpinnerX() + SPINNER_WIDTH + UNIT_GAP, textY, Theme.TEXT_DIM);
-        Theme.text(g, font, Component.translatable(text("radius")), radiusLabelX(), textY, Theme.TEXT_DIM);
-        int blocks = radiusSlider != null ? radiusSlider.intValue() : ScanSettings.scanRadius();
-        Theme.text(g, font, radiusText(blocks), radiusSliderX() + radiusSliderWidth() + UNIT_GAP, textY, Theme.TEXT);
-    }
-
-    // ---------------------------------------------------------------- Zone options
-
-    /** One of the Zone options: its label's and unit's text names ({@link #text}; no unit for the merge value) and its control's width. */
-    private record Option(String labelKey, int controlWidth, String unitKey) {}
-
-    /** An option placed at (x, y): label at x, control after it. */
-    private record PlacedOption(Option option, int x, int y) {}
-
-    private static final Option SOURCE_DISTANCE = new Option("source_distance", SPINNER_WIDTH, "source_distance_unit");
-    private static final Option MAX_ZONES = new Option("max_zones", SPINNER_WIDTH, "max_zones_unit");
-    private static final Option MERGE = new Option("merge", MERGE_SLIDER_WIDTH, null);
-
-    private int controlX(PlacedOption placed) {
-        return placed.x + screen.font().width(Component.translatable(text(placed.option.labelKey))) + LABEL_GAP;
-    }
-
-    /** Width of an option with its label and unit or widest value. */
-    private int optionWidth(Option option) {
-        var font = screen.font();
-        int after = option.unitKey != null ? font.width(Component.translatable(text(option.unitKey))) : font.width(percentText(ScanSettings.MERGE_PERCENT.max()));
-        return font.width(Component.translatable(text(option.labelKey))) + LABEL_GAP + option.controlWidth + UNIT_GAP + after;
-    }
-
-    /**
-     * Lays out the Zone options from [top], side by side while they fit the page's width and on further lines after,
-     * and adds their controls. Returns the top of the last line.
-     */
-    private int addOptions(int top) {
-        int x = screen.cx(), y = top, right = screen.cx() + screen.cw();
-        for (Option option : List.of(SOURCE_DISTANCE, MAX_ZONES, MERGE)) {
-            int width = optionWidth(option);
-            if (x > screen.cx() && x + width > right) {
-                x = screen.cx();
-                y += CONTROL_ROW;
-            }
-            options.add(new PlacedOption(option, x, y));
-            x += width + GROUP_GAP;
-        }
-        for (PlacedOption placed : options) {
-            int controlX = controlX(placed);
-            if (placed.option == SOURCE_DISTANCE) {
-                addSpinner(controlX, placed.y, ScanSettings.sourceDistance(), ScanSettings.SOURCE_DISTANCE.min(), ScanSettings.SOURCE_DISTANCE.max(),
-                    Component.translatable(text("source_distance.tooltip"), ScanSettings.SOURCE_DISTANCE.min(), ScanSettings.SOURCE_DISTANCE.max()),
-                    Scan::setSourceDistance);
-            } else if (placed.option == MAX_ZONES) {
-                addSpinner(controlX, placed.y, ScanSettings.maxZones(), ScanSettings.MAX_ZONES.min(), ScanSettings.MAX_ZONES.max(),
-                    Component.translatable(text("max_zones.tooltip"), ScanSettings.MAX_ZONES.min(), ScanSettings.MAX_ZONES.max()),
-                    Scan::setMaxZones);
-            } else {
-                // Zones follow the slider live; only the list is rebuilt, so the slider keeps its drag and focus.
-                mergeSlider = screen.addRenderableWidget(new Slider(controlX, placed.y + (SMALL_BUTTON_HEIGHT - Slider.HEIGHT) / 2,
-                    MERGE_SLIDER_WIDTH, ScanSettings.mergePercent(), ScanSettings.MERGE_PERCENT.min(), ScanSettings.MERGE_PERCENT.max(),
-                    Component.translatable(text("merge")), percent -> {
-                        Scan.setMergePercent(percent);
-                        screen.replaceRows(rows());
-                    }).live(percent -> {
-                        Scan.previewMergePercent(percent);
-                        screen.replaceRows(rows());
-                    }).tooltip(Component.translatable(text("merge.tooltip"), Zone.MAX_SIZE)));
-            }
-        }
-        return y;
-    }
-
-    /**
-     * A spinner whose new value regroups the zones. Only the list is rebuilt, for its notices and counts, so the number
-     * box keeps its focus while typing.
-     */
-    private void addSpinner(int x, int y, int value, int min, int max, Component tooltip, IntConsumer onValue) {
-        screen.addSpinner(x, y, SPINNER_WIDTH, value, min, max, tooltip, v -> {
-            onValue.accept(v);
-            screen.replaceRows(rows());
-        });
-    }
-
-    private static String percentText(int percent) {
-        return percent + "%";
-    }
-
-    private void renderOptionLabels(GuiGraphics g) {
-        var font = screen.font();
-        for (PlacedOption placed : options) {
-            int textY = placed.y + CONTROL_TEXT_Y;
-            Theme.text(g, font, Component.translatable(text(placed.option.labelKey)), placed.x, textY, Theme.TEXT_DIM);
-            int afterX = controlX(placed) + placed.option.controlWidth + UNIT_GAP;
-            if (placed.option.unitKey != null) {
-                Theme.text(g, font, Component.translatable(text(placed.option.unitKey)), afterX, textY, Theme.TEXT_DIM);
-            } else {
-                int percent = mergeSlider != null ? mergeSlider.intValue() : ScanSettings.mergePercent();
-                Theme.text(g, font, percentText(percent), afterX, textY, Theme.TEXT);
-            }
-        }
-    }
-
-    // ---------------------------------------------------------------- Texts
-
-    /**
-     * The language key of the page's own text [name]: the only scanner's while there is one, so a module alone reads as
-     * before, else the core's.
-     */
-    private static String text(String name) {
-        List<Scanner> scanners = Scan.scanners();
-        return scanners.size() == 1 ? scanners.get(0).key(name) : "filtercore.scan." + name;
-    }
-
-    /** The language key of a row's text [name], from the scanner of its [kind]. */
-    private static String rowKey(FilterKind kind, String name) {
-        Scanner scanner = Scan.scanner(kind);
-        return scanner != null ? scanner.key(name) : "filtercore.scan." + name;
-    }
-
-    private static Scanner scannerOf(ResultTree.Node node) {
-        return Scan.scanner(node.kind);
     }
 
     // ---------------------------------------------------------------- Results: a tree of folders
@@ -582,15 +370,11 @@ public class ScanPage extends Page {
      * the next mode. Locked while rules it doesn't own decide its mode.
      */
     private FlatButton modeButton(ResultTree.Node node, RuleMode mode) {
-        String name = node.isFolder() ? rulesText(node) : scannerOf(node).name(node.name);
         boolean locked = Scan.modeLocked(node);
-        Component tip = Component.translatable(mode.tooltipKey(), name);
-        if (locked) tip = Component.empty().append(tip).append("\n").append(Component.translatable("filtercore.scan.mode_locked.tooltip"));
-        else tip = Component.empty().append(tip).append("\n").append(Component.translatable("filtercore.scan.mode_switch.tooltip"));
         FlatButton button = screen.rowButton(Style.SECONDARY, Component.translatable(mode.labelKey()), BaseScreen.MODE_WIDTH, () -> {
             Scan.cycleMode(node);
             screen.refreshNextTick();
-        }).tooltip(tip);
+        }).tooltip(modeTooltip(node, mode, locked));
         button.active = !locked;
         return button;
     }
@@ -603,83 +387,6 @@ public class ScanPage extends Page {
         }).partial(coverage.state() == ResultTree.State.PARTIAL);
         toggle.active = !coverage.locked();
         return toggle.tooltip(tooltip);
-    }
-
-    /**
-     * How a row reads: a kind's name, a mod's name, "Made from GeOre blocks", a key, or inside an id's folder its
-     * source.
-     */
-    private static String label(ResultTree.Node node, ResultTree.Role parent) {
-        Scanner scanner = scannerOf(node);
-        return switch (node.role) {
-            case KIND -> Component.translatable(kindNameKey(node.kind)).getString();
-            case MOD -> ModNames.of(node.name);
-            case MOD_SOURCES -> Component.translatable(rowKey(node.kind, "group.made_from"), ModNames.of(node.name)).getString();
-            case SOURCE_MOD -> Component.translatable(rowKey(node.kind, "group.mod_blocks"), ModNames.of(node.name)).getString();
-            case OTHER -> Component.translatable(rowKey(node.kind, "group.other")).getString();
-            case ID -> scanner.name(node.name);
-            case LEAF -> {
-                String source = EntryPattern.sourceOf(node.name);
-                boolean underId = parent == ResultTree.Role.ID || parent == ResultTree.Role.SOURCE_MOD;
-                yield source != null && underId ? scanner.sourceName(source) : scanner.name(node.name);
-            }
-        };
-    }
-
-    /** The language key of [kind]'s name in the menu ({@link KindMenu#nameKey}), or its id if no menu is added. */
-    private static String kindNameKey(FilterKind kind) {
-        for (KindMenu menu : ModuleRegistries.KINDS.all()) if (menu.kind().equals(kind)) return menu.nameKey();
-        return kind.id();
-    }
-
-    /** What a folder holds and what its switches hide. */
-    private static Component folderTooltip(ResultTree.Node node, ResultTree.Role parent) {
-        if (node.role == ResultTree.Role.OTHER) return Component.translatable(rowKey(node.kind, "group_other.tooltip"), node.leaves.size(), node.count);
-        if (node.role == ResultTree.Role.KIND) {
-            return Component.translatable(rowKey(node.kind, "heading.tooltip"), label(node, parent), node.leaves.size(), node.count, rulesText(node));
-        }
-        return Component.translatable(rowKey(node.kind, "group.tooltip"), label(node, parent), node.leaves.size(), node.count, rulesText(node));
-    }
-
-    /** The entries a folder's switches add, by name: "All GeOre particles, Everything made from GeOre blocks". */
-    private static String rulesText(ResultTree.Node node) {
-        Scanner scanner = scannerOf(node);
-        return String.join(", ", node.rules.stream().map(scanner::entryName).toList());
-    }
-
-    private static Component lockedTooltip(ResultTree.Node node, String columnKey, ResultTree.Coverage coverage) {
-        Scanner scanner = scannerOf(node);
-        return Component.translatable(rowKey(node.kind, columnKey), String.join(", ", coverage.lockedBy().stream().map(scanner::entryName).toList()));
-    }
-
-    private static Component everywhereTooltip(ResultTree.Node node, ResultTree.Coverage coverage) {
-        if (coverage.locked()) return lockedTooltip(node, "locked_everywhere.tooltip", coverage);
-        if (!node.isFolder()) return Component.translatable(rowKey(node.kind, "everywhere.tooltip"), scannerOf(node).name(node.name));
-        return Component.translatable(rowKey(node.kind, "group_everywhere.tooltip"), rulesText(node));
-    }
-
-    /** What Here's switch does for [node]: hide it in Here's zone, or in zones fitted to it, and how many. */
-    private static Component hereTooltip(ResultTree.Node node, ResultTree.Coverage coverage) {
-        if (coverage.locked()) return lockedTooltip(node, "locked_here.tooltip", coverage);
-        String name = node.isFolder() ? rulesText(node) : scannerOf(node).name(node.name);
-        Zone zone = Scan.hereZone();
-        if (zone != null) return Component.translatable(rowKey(node.kind, node.isFolder() ? "group_zone.tooltip" : "zone.tooltip"), name, zone.name);
-        String key = rowKey(node.kind, node.isFolder() ? "group_here_fitted.tooltip" : "here_fitted.tooltip");
-        return Component.empty().append(Component.translatable(key, name)).append("\n").append(zoneCountText(node, coverage));
-    }
-
-    /** How many zones Here hides [node] in, or would if switched on. */
-    private static Component zoneCountText(ResultTree.Node node, ResultTree.Coverage here) {
-        int count = Scan.hereZoneCount(node);
-        String name = node.isFolder() ? rulesText(node) : scannerOf(node).name(node.name);
-        String key = rowKey(node.kind, here.state() == ResultTree.State.ON ? "here_count_on" : "here_count_new");
-        return count == 1 ? Component.translatable(key + "_one", name) : Component.translatable(key, name, count);
-    }
-
-    /** A key's tooltip, from its kind's scanner ({@link Scanner#tooltip}). */
-    private static Component rowTooltip(ResultTree.Node node) {
-        ScanResult result = Scan.result(node.kind, node.name);
-        return result == null ? Component.empty() : scannerOf(node).tooltip(result);
     }
 
     // ---------------------------------------------------------------- Notices
@@ -722,12 +429,6 @@ public class ScanPage extends Page {
         return screen.panel().contentWidth() - NOTICE_GAP;
     }
 
-    /** Tooltip of a Grow to fit button: the zone's size now and after, and a warning if it hits the size limit. */
-    private static Component growTooltip(FilterKind kind, Zone zone, ZoneFit.Box grown) {
-        Component tip = Component.translatable(rowKey(kind, "grow.tooltip"), zone.name, zone.sizeText(), grown.sizeText());
-        return grown.capped() ? Component.empty().append(tip).append("\n").append(Component.translatable(rowKey(kind, "grow.capped"), Zone.MAX_SIZE)) : tip;
-    }
-
     // ---------------------------------------------------------------- Drawing
 
     /** The zone Edit zone opens: Here's zone, or the one zone the latest scan made. Null if there isn't exactly one. */
@@ -741,8 +442,7 @@ public class ScanPage extends Page {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY) {
         int cx = screen.cx(), cw = screen.cw();
-        renderLengthAndRadius(g);
-        renderOptionLabels(g);
+        controls.render(g);
         ResultTree.Node hovered = hoveredNode;
         hoveredNode = null;
         boolean notice = noticeHovered;
