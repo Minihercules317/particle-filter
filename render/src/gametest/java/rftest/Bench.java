@@ -18,6 +18,8 @@ import filtercore.api.ScanResult;
 import filtercore.scan.ScanSettings;
 import filtercore.world.GameWorld;
 import net.minecraft.core.BlockPos;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
@@ -91,7 +93,7 @@ final class Bench {
             Game.run(() -> Game.MC.options.hideGui = true);
             String only = System.getProperty("rfbench.only", "");
             boolean all = only.isEmpty();
-            boolean wheels = all || only.contains("check") || only.matches(".*(^|,)perf.*");
+            boolean wheels = all || only.contains("check") || only.contains("leaving") || only.matches(".*(^|,)perf.*");
             boolean mixed = all || only.contains("mixed") || only.contains("freeze") || only.contains("fly");
             if (mixed) Mixed.build();
             if (wheels) build();
@@ -108,6 +110,7 @@ final class Bench {
             if (all || only.contains("mixedperf")) Mixed.perf();
             if (only.contains("freeze")) Mixed.freeze(); // prototype; not in a full run
             if (only.contains("fly")) Mixed.fly();
+            if (all || only.contains("check") || only.contains("leaving")) leavingChecks(); // last: it leaves the world
         } catch (Throwable t) {
             LOGGER.error("The bench broke", t);
             OUT.add("BROKEN  " + t);
@@ -153,6 +156,31 @@ final class Bench {
     }
 
     // ------------------------------------------------------------------ Checks
+
+    /**
+     * The mod list's Config button opens the settings, and leaving the world lets go of it and of every frozen copy
+     * (they used to stay in memory until something frozen was drawn in the next world). Last, since it leaves.
+     */
+    private static void leavingChecks() {
+        check("the mod list's Config button opens the settings", Game.get(() -> ModList.get().getModContainerById("renderfilter")
+            .flatMap(mod -> mod.getCustomExtension(IConfigScreenFactory.class)).isPresent()));
+        if (!SHADERS) setBackend("off");
+        RenderFilter.clearZones();
+        RenderFilter.addZone(DEMO_A, DEMO_B);
+        RenderFilter.setTypes(List.of(), List.of(), List.of("create:water_wheel"));
+        RenderFilter.setEnabled(true);
+        long replays = Game.get(() -> RenderFreeze.replays);
+        Game.ticks(60);
+        check("leaving: wheels in the zone were drawn from frozen copies (setup)",
+            Game.get(() -> RenderFreeze.holdsAnything() && RenderFreeze.replays > replays));
+        Game.run(() -> {
+            Game.MC.level.disconnect();
+            Game.MC.disconnect();
+        });
+        Game.waitFor("leaving the world", 60, () -> Game.MC.level == null);
+        Game.ticks(5);
+        check("leaving: the world and its frozen copies are let go", !Game.get(RenderFreeze::holdsAnything));
+    }
 
     private static void checks() {
         if (SHADERS) {

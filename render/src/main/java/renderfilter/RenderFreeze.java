@@ -117,6 +117,21 @@ public final class RenderFreeze {
         SHADOW_QUEUE.clear();
     }
 
+    /**
+     * The client's world is going (leaving it, or another dimension): frees its recordings and lets go of the world,
+     * which would otherwise stay in memory, uploads and all, until something frozen is drawn in the next one. Render
+     * thread (the game's: the loader unloads the client's world there).
+     */
+    public static void worldUnloaded() {
+        clear();
+        level = null;
+    }
+
+    /** For the bench: true while a world or any recording is still held. */
+    public static boolean holdsAnything() {
+        return level != null || !FROZEN.isEmpty() || !SECTIONS.isEmpty();
+    }
+
     /** Every frame: frees the uploaded buffers of objects not drawn for a while (unloaded, out of view). */
     public static void onFrame() {
         now = System.nanoTime();

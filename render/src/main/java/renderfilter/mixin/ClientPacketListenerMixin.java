@@ -15,6 +15,6 @@ public abstract class ClientPacketListenerMixin {
 
     @Inject(method = "handleBlockEntityData", at = @At("TAIL"))
     private void renderfilter$dataChanged(ClientboundBlockEntityDataPacket packet, CallbackInfo ci) {
-        RenderFreeze.changed(Minecraft.getInstance().level, packet.getPos(), packet.getTag().hashCode());
+        RenderFreeze.changed(Minecraft.getInstance().level, packet.getPos(), java.util.Objects.hashCode(packet.getTag()));
     }
 }

@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import filtercore.api.Core;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.Rules;
 import net.minecraft.ChatFormatting;
@@ -21,10 +22,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -81,8 +85,10 @@ public final class RenderFilter {
     private static Consumer<RenderProfiler.Report> profileDone;
     private static int ticks;
 
-    public RenderFilter() {
+    public RenderFilter(ModContainer container) {
         // Runs after Filter Core's constructor (ordering AFTER in mods.toml), which reads what this adds.
+        // The mod list's Config button opens the core's settings, as Filter Core's and Particle Filter's do.
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> Core.configScreen(parent));
         ModuleRegistries.KINDS.add(RenderKinds.BLOCK_ENTITY_MENU);
         ModuleRegistries.KINDS.add(RenderKinds.FROZEN_BLOCK_ENTITY_MENU);
         ModuleRegistries.KINDS.add(RenderKinds.ENTITY_MENU);
@@ -96,6 +102,9 @@ public final class RenderFilter {
             FrameStats.onFrame();
             RenderProfiler.onFrame();
             RenderFreeze.onFrame();
+        });
+        NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, e -> {
+            if (e.getLevel().isClientSide()) RenderFreeze.worldUnloaded();
         });
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, e -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
