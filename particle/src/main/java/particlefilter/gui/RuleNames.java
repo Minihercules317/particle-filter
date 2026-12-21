@@ -24,12 +24,6 @@ public final class RuleNames {
         return Component.translatable("particlefilter.rule.made_from", particlePart(pattern), blockPart(pattern)).getString();
     }
 
-    /** True if [entry] stands for a group of particles rather than one. */
-    public static boolean isGroup(String entry) {
-        EntryPattern pattern = ParticlePattern.parse(entry);
-        return pattern != null && !pattern.isExact();
-    }
-
     private static String particlePart(EntryPattern pattern) {
         if (pattern.anyId()) return Component.translatable("particlefilter.rule.everything").getString();
         String namespace = pattern.idNamespace();

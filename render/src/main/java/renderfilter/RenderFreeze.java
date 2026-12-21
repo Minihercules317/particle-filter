@@ -101,6 +101,9 @@ public final class RenderFreeze {
 
     private record Draw(VertexBuffer buffer, Matrix4f pose) {}
 
+    /** Scratch for each draw's model-view matrix (render thread only). */
+    private static final Matrix4f MODEL_VIEW = new Matrix4f();
+
     /** The rules changed (any thread): frozen objects may now be hidden or drawn as usual, so drop every recording. */
     public static void rulesChanged() {
         rulesChanged = true;
@@ -396,7 +399,7 @@ public final class RenderFreeze {
             }
         }
         sections.clear();
-        Matrix4f mv = new Matrix4f();
+        Matrix4f mv = MODEL_VIEW;
         for (Map.Entry<RenderType, List<Draw>> e : byType.entrySet()) {
             RenderType type = e.getKey();
             type.setupRenderState();
@@ -461,13 +464,18 @@ public final class RenderFreeze {
             }
         }
 
+        private static boolean containsSame(List<RenderType> types, RenderType type) {
+            for (RenderType t : types) if (t == type) return true;
+            return false;
+        }
+
         /** Merges every member's recording into one buffer per render type and uploads them. */
         void merge() {
             close();
             List<RenderType> typeList = new ArrayList<>();
             // By identity: Iris wraps render types in objects that equal the type they wrap.
             for (Frozen f : members) {
-                for (RenderType t : f.types) if (typeList.stream().noneMatch(u -> u == t)) typeList.add(t);
+                for (RenderType t : f.types) if (!containsSame(typeList, t)) typeList.add(t);
             }
             types = typeList.toArray(RenderType[]::new);
             ByteBufferBuilder[] bytes = new ByteBufferBuilder[types.length];

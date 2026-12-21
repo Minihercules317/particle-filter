@@ -53,10 +53,6 @@ public class FlatButton extends AbstractButton {
         return this;
     }
 
-    public boolean isSelected() {
-        return selected;
-    }
-
     /** Small text on the right, such as a count. */
     public FlatButton badge(String badge) {
         this.badge = badge;
@@ -66,11 +62,6 @@ public class FlatButton extends AbstractButton {
     public FlatButton tooltip(Component tooltip) {
         setTooltip(Tooltip.create(tooltip));
         setTooltipDelay(TOOLTIP_DELAY);
-        return this;
-    }
-
-    public FlatButton enabled(boolean enabled) {
-        active = enabled;
         return this;
     }
 
