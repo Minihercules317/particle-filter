@@ -78,9 +78,8 @@ public final class Zone {
     }
 
     public boolean contains(double px, double py, double pz) {
-        return px >= minX() && px < minX() + width
-            && py >= minY() && py < minY() + height
-            && pz >= minZ() && pz < minZ() + length;
+        int minX = minX(), minY = minY(), minZ = minZ();
+        return ZoneBounds.contains(minX, minY, minZ, minX + width, minY + height, minZ + length, px, py, pz);
     }
 
     public boolean contains(BlockPos pos) {

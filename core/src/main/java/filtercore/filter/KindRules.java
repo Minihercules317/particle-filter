@@ -1,5 +1,6 @@
 package filtercore.filter;
 
+import filtercore.config.ZoneBounds;
 import filtercore.api.FilterKind;
 import filtercore.api.Rules;
 import filtercore.api.ResolvedRules;
@@ -81,7 +82,7 @@ public final class KindRules implements Rules {
 
     record ZoneBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, EntrySet rules) {
         boolean contains(double x, double y, double z) {
-            return x >= minX && x < maxX && y >= minY && y < maxY && z >= minZ && z < maxZ;
+            return ZoneBounds.contains(minX, minY, minZ, maxX, maxY, maxZ, x, y, z);
         }
     }
 

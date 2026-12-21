@@ -1,5 +1,6 @@
 package filtercore.api;
 
+import filtercore.config.ZoneBounds;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -27,7 +28,7 @@ public record ResolvedRules<T>(Set<T> everywhere, List<Zone<T>> zones) {
     /** A zone's box, in block coordinates, and what it hides. */
     public record Zone<T>(int minX, int minY, int minZ, int maxX, int maxY, int maxZ, Set<T> hidden) {
         public boolean contains(double x, double y, double z) {
-            return x >= minX && x < maxX && y >= minY && y < maxY && z >= minZ && z < maxZ;
+            return ZoneBounds.contains(minX, minY, minZ, maxX, maxY, maxZ, x, y, z);
         }
     }
 
