@@ -71,10 +71,10 @@ Keybinds (unbound by default, under Controls → Filter): Open Filter Menu, Scan
 
 The **Config** button in the Mods list opens two more settings (both off by default) and, in a world, a button to the menu:
 
-- **Walk while the menu is open:** move, jump and sneak with your usual keys while a Particle Filter screen is open, except while typing in a box. To sprint, close the menu.
+- **Walk while the menu is open:** move, jump and sneak with your usual keys while the menu is open, except while typing in a box. To sprint, close the menu.
 - **Lines to zones:** a line from your crosshair to the center of each zone, in the zone's outline color, whenever outlines show. The lines show through blocks.
 
-Settings are stored in `config/particlefilter.json`.
+Settings are stored in `config/filtercore.json` (`config/particlefilter.json` up to 1.3.0, read once when updating).
 
 ## Compatibility
 
@@ -123,6 +123,10 @@ Requires JDK 21; Gradle downloads JDK 17 for the Forge 1.20.1 build itself. The 
 ```
 
 The jars are written to `build/libs/<version>/`, each mod under its own version. `./gradlew :particle:1.21.1-neoforge:runClient` (or `:particle:1.20.1-forge:runClient`) starts a development client with both mods.
+
+## Contributing
+
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, build and test, where things are in the code, the project's conventions and how authorship is credited.
 
 ## License
 

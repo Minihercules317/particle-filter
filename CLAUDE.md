@@ -5,6 +5,10 @@ A client-side Minecraft mod, built from one source for NeoForge 1.21.1 (Java 21)
 
 A third mod is being built on the core in the same repo: Render Filter (`renderfilter`, branch `render`, NeoForge 1.21.1 only, needs Flywheel 1.x), which hides the rendering of chosen block entity and entity types everywhere or in zones, and profiles what each type costs to draw. Unreleased; step 4 of `design/filter-core.md`. Its proof of concept and findings came from the private repo `~/Work/render-filter`.
 
+## Two guides
+- `CONTRIBUTING.md` is the guide for human contributors: setup, building, the three kinds of tests, a map of the mods and the API boundary, the conventions that matter, a glossary and how authorship is credited. Point people there for anything a human needs, and keep it in step when a command, convention, name or term it describes changes.
+- This file is the agents' detailed reference; it may go deeper than `CONTRIBUTING.md` but must not contradict it.
+
 ## Rules (for Claude)
 - **AI disclosure stays prominent.** Claude writes all code; the owner contributed the idea, design decisions, testing, media and icon, never code. Keep that in the README ("Who did what"), mod metadata, release notes and store pages. Never overstate the owner's coding role.
 - **Broad wording.** User-facing text must cover any source of unwanted particles (lag, clutter, visibility), not just machines or one modpack.
