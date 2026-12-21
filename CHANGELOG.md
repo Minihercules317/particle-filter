@@ -2,6 +2,10 @@
 
 All code in this project is written by Claude (Anthropic's AI model); see the README's "Who did what" section.
 
+## Unreleased
+
+- If another mod's particle code fails in a way that disconnects you instead of crashing the game, Particle Filter keeps working afterwards. Before, some particles could go unfiltered, or be named after the wrong block, until you restarted the game
+
 ## 1.4.0
 
 Particle Filter now runs on **Filter Core**, a separate mod holding the menu, zones and rules, so other filter mods can share them: one menu and one set of zones for all of them. Install Filter Core 1.0.0 or newer beside Particle Filter; the CurseForge app does it for you.

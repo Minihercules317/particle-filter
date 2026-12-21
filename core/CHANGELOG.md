@@ -8,6 +8,8 @@ All code in this project is written by Claude (Anthropic's AI model); see the RE
 - Rules for a block tag (`*@#c:ores`) now follow the game's tags when they change, after `/reload` or when a server sends new ones. Before, they kept using the old tags until you changed a rule or switched worlds
 - A scan finishing while you type a number on the Scan page no longer resets the box you're typing in
 - Hovering a row of a big scan result no longer redoes the same work every frame, which could make the menu stutter with many zones
+- Walking with the menu open no longer stops other mods that change how you move (auto-walk, controller support and the like) from working while the menu is open
+- In singleplayer, the check for zones saved under a world's old name now runs once when you join, not every tick
 
 ## 1.0.0
 
