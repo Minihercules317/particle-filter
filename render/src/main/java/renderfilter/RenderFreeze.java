@@ -37,35 +37,26 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Frozen but visible (prototype): a frozen block entity's renderer runs once, every vertex it writes is recorded
- * relative to the block, and from then on each frame replays the recording into the frame's buffers instead of running
- * the renderer. The object stays on screen, without its animation, at the cost of copying its vertices.
+ * Frozen but visible: a frozen block entity's renderer runs once, and every vertex it writes is recorded relative to the
+ * block. The recordings of a chunk section's frozen objects are merged and uploaded to the graphics card, one buffer per
+ * render type ({@link Section}), and drawn from there after the block entities ({@link #flush}), so nothing is written per
+ * frame and a run of cables is one draw. The object stays on screen, without its animation. (Writing the recording into
+ * the frame's buffers each frame instead saved nothing: the cost is writing vertices, not working them out.)
  *
- * <p>The vertices still go through the game's own buffers, so shader packs (Iris: its formats, programs and shadow
- * pass) treat them like any other block entity's. What a recording doesn't hold: anything a renderer draws outside the
- * buffer source it is given (deferred to later in the frame, or drawn on its own); such a renderer draws nothing while
- * recorded nothing, so it is left to run as usual.
+ * <p>The draws use the recorded render types' own state, so shader packs (Iris: its formats, programs and shadow pass)
+ * treat them like any other block entity's; under Iris, the shadow pass's draws are made at the end of its block entities
+ * ({@code IrisShadowMixin}). What a recording doesn't hold: anything a renderer draws outside the buffer source it is
+ * given (deferred to later in the frame, or drawn on its own); such a renderer is left to run as usual.
  *
- * <p>A recording is made again when the block's state, its light or the camera's distance band changes (renderers may
- * draw less from far away), or when the server sends the block entity new data. Render thread only.
- *
- * <p>Two ways to draw a recording, to compare: {@link #gpu} off, its vertices are written into the frame's buffers
- * again (the renderer's own work skipped, the writing and upload not); on, the recordings of a chunk section's frozen
- * objects are merged and uploaded to the graphics card, one buffer per render type ({@link Section}), and drawn from
- * there after the block entities ({@link #flush}), so nothing is written per frame and a run of cables is one draw;
- * under Iris, the shadow pass's draws are made at the end of its block entities ({@code IrisShadowMixin}). A section is
- * merged again when one of its objects is recorded again or removed (at once) or relit (at most every
- * {@link #RELIGHT_NS}).
+ * <p>A recording is made again when the block's state or the camera's distance band changes (renderers may draw less from
+ * far away), or when the server sends the block entity new data; a change of light is patched into it. A section is merged
+ * again when one of its objects is recorded again or removed (at once) or relit (at most every {@link #RELIGHT_NS}).
+ * Render thread only.
  */
 public final class RenderFreeze {
 
     private static final Map<BlockEntity, Frozen> FROZEN = new IdentityHashMap<>();
     private static boolean recording;
-    /**
-     * Draw recordings from uploaded buffers; off ({@code -Drenderfilter.freezeReplay=true}), write them into the frame's
-     * buffers again, which the bench showed saves nothing (kept to compare).
-     */
-    public static boolean gpu = !Boolean.getBoolean("renderfilter.freezeReplay");
     /** Chunk sections with frozen objects, by {@link SectionPos#asLong}. */
     private static final Map<Long, Section> SECTIONS = new java.util.HashMap<>();
     /** This frame's sections to draw, main pass and Iris's shadow pass, each with its pose. */
@@ -110,7 +101,6 @@ public final class RenderFreeze {
     private static long recordNs, mergeNs;
     /** How far apart (blocks, or normal length) two recordings' positions may be and still count as the same picture. */
     private static final float SAME_TOLERANCE = 1e-3f;
-    private static int lightSamples;
     private static final long RELIGHT_NS = 2_000_000_000L;
 
     private record Draw(VertexBuffer buffer, Matrix4f pose) {}
@@ -221,7 +211,7 @@ public final class RenderFreeze {
         if (known != null && !known.stale && known.state == be.getBlockState() && (frameId + known.stagger & 7) != 0) {
             known.lastFrame = now;
             if (known.ops.length == 0) return drawBlank(known);
-            if (gpu && known.section != null) return drawFromSection(known, be, poseStack);
+            if (known.section != null) return drawFromSection(known, be, poseStack);
         }
         BlockEntityRenderer<BlockEntity> renderer = dispatcher.getRenderer(be);
         if (renderer == null || !be.getType().isValid(be.getBlockState())) return false;
@@ -241,12 +231,6 @@ public final class RenderFreeze {
             // The light changed (a lamp or furnace nearby, the light engine catching up): the copy's own light values
             // are patched and uploaded again, without running the renderer, at most every RELIGHT_NS.
             lightChanges++;
-            if (lightSamples < 40) {
-                lightSamples++;
-                RenderFilter.LOGGER.info("Freeze: light changed at {} ({}): block light {} -> {}, sky light {} -> {}", pos,
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(be.getType()),
-                    frozen.light >> 4 & 15, light >> 4 & 15, frozen.light >> 20 & 15, light >> 20 & 15);
-            }
             if (now - frozen.relitAt >= RELIGHT_NS) {
                 frozen.relight(light);
                 frozen.relitAt = now;
@@ -256,24 +240,14 @@ public final class RenderFreeze {
         if (unchanged && (frozen.light == light || now - frozen.relitAt < RELIGHT_NS)) {
             frozen.lastFrame = now;
             if (frozen.ops.length == 0) return drawBlank(frozen);
-            if (gpu && frozen.section != null) return drawFromSection(frozen, be, poseStack);
-            RenderProfiler.enter(be.getType(), be, x, y, z);
-            {
-                frozen.replay(poseStack.last(), buffers);
-            }
-            RenderProfiler.exit();
-            replays++;
-            return true;
+            return drawFromSection(frozen, be, poseStack);
         }
         // Over this frame's budget: a new object is drawn as usual, a changed one from its old copy, until a later frame.
         if (recordNs >= RECORD_BUDGET_NS) {
             recDeferred++;
             if (frozen == null || frozen.ops.length == 0) return false;
             frozen.lastFrame = now;
-            if (gpu && frozen.section != null) return drawFromSection(frozen, be, poseStack);
-            if (gpu) return false;
-            frozen.replay(poseStack.last(), buffers);
-            return true;
+            return drawFromSection(frozen, be, poseStack);
         }
         if (frozen == null) recNew++;
         else if (frozen.stale) recData++;
@@ -322,7 +296,7 @@ public final class RenderFreeze {
             made.dataHash = frozen.stale ? frozen.nextDataHash : frozen.dataHash;
         }
         FROZEN.put(be, made);
-        if (gpu && made.ops.length > 0) {
+        if (made.ops.length > 0) {
             Section sec = SECTIONS.computeIfAbsent(SectionPos.asLong(pos), Section::new);
             sec.members.add(made);
             sec.dirty = true;
@@ -562,10 +536,22 @@ public final class RenderFreeze {
 
     private static final int GET = 0, VERTEX = 1, COLOR = 2, UV = 3, UV1 = 4, UV2 = 5, NORMAL = 6, BULK = 7;
 
+    /** How many ints the operation [op] takes in a recording, itself included. */
+    private static int length(int op) {
+        return switch (op) {
+            case GET -> 2;
+            case COLOR -> 3;
+            case UV, UV1, UV2 -> 4;
+            case VERTEX, NORMAL -> 5;
+            case BULK -> 13;
+            default -> throw new IllegalStateException("bad op " + op);
+        };
+    }
+
     private static final class Frozen {
         final BlockEntity be;
         final BlockPos pos;
-        /** The merged section it is drawn from (uploaded mode, recordings with vertices only). */
+        /** The merged section it is drawn from (recordings with vertices only). */
         Section section;
         BlockState state;
         int band;
@@ -607,14 +593,7 @@ public final class RenderFreeze {
             int[] a = ops, b = other.ops;
             for (int i = 0; i < a.length; ) {
                 if (a[i] != b[i]) return false;
-                int len = switch (a[i]) {
-                    case GET -> 2;
-                    case COLOR -> 3;
-                    case UV, UV1, UV2 -> 4;
-                    case VERTEX, NORMAL -> 5;
-                    case BULK -> 13;
-                    default -> throw new IllegalStateException("bad op " + a[i]);
-                };
+                int len = length(a[i]);
                 for (int j = i + 1; j < i + len; j++) {
                     boolean fuzzy = switch (a[i]) {
                         case VERTEX, NORMAL -> j >= i + 2;
@@ -632,23 +611,12 @@ public final class RenderFreeze {
         void relight(int newLight) {
             int oldU = light & 0xFFFF, oldV = light >>> 16 & 0xFFFF;
             int[] o = ops;
-            for (int i = 0; i < o.length; ) {
-                switch (o[i]) {
-                    case GET -> i += 2;
-                    case COLOR -> i += 3;
-                    case UV, UV1 -> i += 4;
-                    case UV2 -> {
-                        if (o[i + 2] == oldU && o[i + 3] == oldV) {
-                            o[i + 2] = newLight & 0xFFFF;
-                            o[i + 3] = newLight >>> 16 & 0xFFFF;
-                        }
-                        i += 4;
-                    }
-                    case BULK -> {
-                        if (o[i + 9] == light) o[i + 9] = newLight;
-                        i += 13;
-                    }
-                    default -> i += 5; // VERTEX, NORMAL
+            for (int i = 0; i < o.length; i += length(o[i])) {
+                if (o[i] == UV2 && o[i + 2] == oldU && o[i + 3] == oldV) {
+                    o[i + 2] = newLight & 0xFFFF;
+                    o[i + 3] = newLight >>> 16 & 0xFFFF;
+                } else if (o[i] == BULK && o[i + 9] == light) {
+                    o[i + 9] = newLight;
                 }
             }
             light = newLight;
@@ -665,33 +633,27 @@ public final class RenderFreeze {
             VertexConsumer[] out = new VertexConsumer[consumers];
             int got = 0;
             int[] o = ops;
-            for (int i = 0; i < o.length; ) {
+            for (int i = 0; i < o.length; i += length(o[i])) {
                 switch (o[i]) {
                     case GET -> {
                         out[got++] = buffers.getBuffer(types[o[i + 1]]);
-                        i += 2;
                     }
                     case VERTEX -> {
                         float x = f(o[i + 2]), y = f(o[i + 3]), z = f(o[i + 4]);
                         out[o[i + 1]].addVertex(m00 * x + m10 * y + m20 * z + m30, m01 * x + m11 * y + m21 * z + m31, m02 * x + m12 * y + m22 * z + m32);
-                        i += 5;
                     }
                     case COLOR -> {
                         int c = o[i + 2];
                         out[o[i + 1]].setColor(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24);
-                        i += 3;
                     }
                     case UV -> {
                         out[o[i + 1]].setUv(f(o[i + 2]), f(o[i + 3]));
-                        i += 4;
                     }
                     case UV1 -> {
                         out[o[i + 1]].setUv1(o[i + 2], o[i + 3]);
-                        i += 4;
                     }
                     case UV2 -> {
                         out[o[i + 1]].setUv2(o[i + 2], o[i + 3]);
-                        i += 4;
                     }
                     case NORMAL -> {
                         float x = f(o[i + 2]), y = f(o[i + 3]), z = f(o[i + 4]);
@@ -703,7 +665,6 @@ public final class RenderFreeze {
                             nz /= len;
                         }
                         out[o[i + 1]].setNormal(nx, ny, nz);
-                        i += 5;
                     }
                     case BULK -> {
                         float x = f(o[i + 2]), y = f(o[i + 3]), z = f(o[i + 4]);
@@ -717,7 +678,6 @@ public final class RenderFreeze {
                         }
                         out[o[i + 1]].addVertex(m00 * x + m10 * y + m20 * z + m30, m01 * x + m11 * y + m21 * z + m31, m02 * x + m12 * y + m22 * z + m32,
                             o[i + 5], f(o[i + 6]), f(o[i + 7]), o[i + 8], o[i + 9], nx, ny, nz);
-                        i += 13;
                     }
                     default -> throw new IllegalStateException("bad op " + o[i]);
                 }
@@ -772,12 +732,7 @@ public final class RenderFreeze {
                     drew = true;
                     break;
                 }
-                i += switch (op) {
-                    case GET -> 2;
-                    case COLOR -> 3;
-                    case UV, UV1, UV2 -> 4;
-                    default -> 5;
-                };
+                i += length(op);
             }
             if (unusable || !drew || ops.size() > MAX_INTS) {
                 return new Frozen(be, state, light, band, new int[0], new RenderType[0], 0, !unusable && !drew);

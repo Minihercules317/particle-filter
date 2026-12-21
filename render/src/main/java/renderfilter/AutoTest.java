@@ -323,7 +323,7 @@ public final class AutoTest {
 
             List<Comparison> results = new ArrayList<>();
             results.add(compare("everything with a renderer nearby (all types)", List.of("*"), List.of("*"), List.of(), profile.totalRendererMs(), o, start));
-            // Freezing (prototype): every block entity drawn from a recording; entities can't be frozen.
+            // Freezing: every block entity drawn from a recording; entities can't be frozen.
             results.add(compare("frozen: every block entity nearby", List.of(), List.of(), List.of("*"), profile.totalRendererMs(), o, start));
             int picked = 0;
             for (RenderProfiler.Row row : profile.rows()) {
@@ -394,7 +394,7 @@ public final class AutoTest {
         lines.add("blocks of the same setting, so a saving smaller than the noise means nothing. \"profiler\" is the CPU time the");
         lines.add("profiler gave that type; under shaders the real saving is usually larger.");
         lines.add("");
-        lines.add("Freezing (prototype): " + onClient(RenderFilter::status));
+        lines.add("Freezing: " + onClient(RenderFilter::status));
         lines.add("Conditions: " + profile.header());
         lines.add(String.format(Locale.ROOT, "Camera at %.1f %.1f %.1f; zone %d blocks around it; %d blocks of %d s per comparison, %d s settle after each switch.",
             at.x, at.y, at.z, o.radius(), o.blocks(), o.blockSeconds(), o.settleSeconds()));

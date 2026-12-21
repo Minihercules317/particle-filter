@@ -80,7 +80,7 @@ public final class RenderFilter {
     private static boolean enabled = true;
     private static final Set<String> BLOCK_TYPES = new LinkedHashSet<>(DEFAULT_TYPES);
     private static final Set<String> ENTITY_TYPES = new LinkedHashSet<>();
-    /** Block entity types drawn frozen (prototype: test rules only). */
+    /** Block entity types drawn frozen (test rules). */
     private static final Set<String> FROZEN_TYPES = new LinkedHashSet<>();
     private static final List<AABB> ZONES = new ArrayList<>();
     private static volatile RenderRules rules = RenderRules.NONE;
@@ -213,7 +213,7 @@ public final class RenderFilter {
         setTypes(blockPatterns, entityPatterns, List.of());
     }
 
-    /** Adds a frozen block entity type pattern (prototype): drawn from a recording in the test zones. */
+    /** Adds a frozen block entity type pattern: drawn from a recording in the test zones. */
     public static void addFrozen(String pattern) {
         testing = true;
         FROZEN_TYPES.add(pattern);
@@ -299,7 +299,7 @@ public final class RenderFilter {
                 + " matched); entity types " + ENTITY_TYPES + " (" + rules.entityTypes().size() + " matched); frozen block entity types " + FROZEN_TYPES
                 + " (" + rules.frozen().anywhere().size() + " matched; " + RenderFreeze.size() + " recorded, "
                 + RenderFreeze.ints() * 4 / 1024 + " KiB; recorded " + RenderFreeze.records + " times, replayed "
-                + RenderFreeze.replays + ", left to the renderer " + RenderFreeze.passed + "; " + (RenderFreeze.gpu ? "uploaded" : "written again")
+                + RenderFreeze.replays + ", left to the renderer " + RenderFreeze.passed
                 + "; recorded because new " + RenderFreeze.recNew + ", state " + RenderFreeze.recState
                 + ", distance " + RenderFreeze.recBand + ", data " + RenderFreeze.recData + "; light changed " + RenderFreeze.lightChanges
                 + " times, copies relit " + RenderFreeze.recLight + "; sections merged " + RenderFreeze.merges + ", section draws "

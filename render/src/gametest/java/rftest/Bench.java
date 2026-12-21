@@ -48,6 +48,9 @@ import java.util.Locale;
  */
 final class Bench {
 
+    /** Stands in for another filter's kind, such as Particle Filter's. */
+    private static final filtercore.api.FilterKind OTHER_KIND = new filtercore.api.FilterKind("other", false, false);
+
     private static final Logger LOGGER = LoggerFactory.getLogger("rfbench");
     private static final long LIMIT_MS = 50 * 60 * 1000;
 
@@ -385,6 +388,23 @@ final class Bench {
         info("Renderer path, frozen everywhere: copies drawn in 3 s " + drawn + ", " + describe(frozen));
         check("scan: with the renderer path, a saved frozen rule draws the wheels from copies (" + drawn + " in 3 s)", drawn > 0);
         check("scan: frozen wheels are listed as shown, not hidden", frozen != null && frozen.count() == near && frozen.hiddenCount() == 0);
+        // A change that isn't one to the frozen types (another filter's rule, a zone's name typed) leaves the copies alone.
+        long recordedNew = Game.get(() -> RenderFreeze.recNew);
+        Zone named = Game.get(() -> CoreConfig.createZone(0, 0, 0, 1, 1, 1));
+        for (String name : List.of("N", "Na", "Nam", "Name")) {
+            Game.run(() -> {
+                named.name = name;
+                CoreConfig.changed();
+                CoreConfig.setHiddenEverywhere(OTHER_KIND, "other:" + name.toLowerCase(java.util.Locale.ROOT), true);
+            });
+            Game.ticks(5);
+        }
+        long recordedAgain = Game.get(() -> RenderFreeze.recNew) - recordedNew;
+        check("scan: naming a zone and other filters' rules keep the frozen copies (" + recordedAgain + " made anew)", recordedAgain == 0);
+        Game.run(() -> {
+            CoreConfig.deleteZone(named);
+            CoreConfig.showEverywhere(OTHER_KIND, e -> true);
+        });
         Game.run(() -> Scan.moveEverywhere(RenderKinds.FROZEN_BLOCK_ENTITY, "create:water_wheel", RenderKinds.BLOCK_ENTITY));
         check("scan: the Hidden page's mode button moves an entry", Game.get(() ->
             CoreConfig.hiddenEverywhere(RenderKinds.BLOCK_ENTITY).equals(List.of("create:water_wheel"))

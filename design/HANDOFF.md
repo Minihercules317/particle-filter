@@ -153,6 +153,31 @@ that is only the combination (`leaving`'s setup expects the camera at the wheel 
 Open for the owner: the test in ATM10; Render Filter's first version number (0.1.0 now); creating the CurseForge
 project; README section and "Who did what" for Render Filter at release.
 
+Then (2026-12-21, owner: "reality check what it says and use your judgement to fix and change what makes sense"), an
+independent audit's 19 findings were checked, before the owner's ATM10 test. Done:
+- A kind's compiled rules stay the same object while they are unchanged, and the tag answers until the tags change, so
+  a particle rule or a zone's name no longer drops Render Filter's frozen copies (bench: 180 redone by four edits
+  before, none now). It is in Filter Core: release a new core before or with Render Filter.
+- `CoreConfig.batch` tells the rules listeners once; `Theme.rect` draws its rows together (menu draw time on both
+  versions about halved, from at most 0.7 ms a frame).
+- Changing an entry's mode is one move (`CoreConfig.moveEverywhere`, `moveInZone`). It fixed a bug: a switched-off group
+  moved to the other mode deleted the narrower entries there that were still on.
+- Mining particles a block's mod draws itself are named with the block (`addBlockHitEffects`).
+- `RenderFreeze`: the replay-per-frame path (`freezeReplay`), its light logging and three copies of the operation lengths
+  gone. Unused `ZoneFit.fit`/`grow` and the recorder's `typed` gone; the icon is a palette PNG, pixel for pixel the same.
+Checked and left, so they needn't be raised again:
+- Dev tools in Render Filter's jar: 29 KB, unreachable without the JVM argument, and `/renderfilter test` in the pack
+  and the private driver use them.
+- True but too small to notice: `Registry.all()` sorting, `GameWorld.update`'s path each tick, the menu's per-frame
+  counts and tooltips (the whole menu now draws in under 0.3 ms), `FittedZones`' three stamps.
+- Riskier than what they win: delayed saves (a crash would lose changes), typed particles marked at `createParticle`'s
+  own `add` call (another mod redirecting that call would break it; the nested case only counts a particle twice in a
+  scan or checks it once more by class name), the movement event instead of the core's mixin (works and is tested).
+- For later: one config layout for every kind (when the format has to change anyway), Gradle's daemon and cache, a
+  shared build script, splitting `RenderFreeze` into files, `ScanResult.nearest` (frozen API, unread).
+Verified: `build`, `runClientTest` 41 of 41 on both versions, pixel compare identical but for the sky's shading, bench `check`
+and `mixed,freeze` all passed (new check: unrelated changes keep the frozen copies).
+
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
    in the private repo). Owner, 2026-12-19: "yes keep going with freezing" (before `/filter` and 4.5): merge a chunk

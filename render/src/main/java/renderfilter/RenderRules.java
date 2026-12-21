@@ -108,8 +108,8 @@ public record RenderRules(ResolvedRules<BlockEntityType<?>> blocks, ResolvedRule
     }
 
     /**
-     * True if [be] is drawn from a recording instead of by its renderer ({@link RenderFreeze}); prototype, test rules
-     * only. Hiding wins over freezing.
+     * True if [be] is drawn from a recording instead of by its renderer ({@link RenderFreeze}).
+     * Hiding wins over freezing.
      */
     public boolean freezes(BlockEntity be) {
         BlockPos pos = be.getBlockPos();
