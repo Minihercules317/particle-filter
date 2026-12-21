@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -142,5 +143,44 @@ class KindRulesTest {
         CoreConfig.setHiddenEverywhere(new FilterKind("late", false, false), "create:*", true);
 
         assertTrue(KindRules.of(new FilterKind("late", false, false)).hides("create:belt", "create:belt", 0, 0, 0));
+    }
+
+    @Test
+    void aKindKeepsItsCompiledRulesWhenAChangeLeavesThemAsTheyWere() throws IOException {
+        // Render Filter drops every frozen copy when it gets new rules, so other changes mustn't make any.
+        cleanUp.add(CoreConfig.onRulesChanged(KindRules::rebuildAll));
+        CoreConfig.load(dir.resolve("filtercore.json"));
+        WorldKey.set("World", "minecraft:overworld");
+        Zone zone = CoreConfig.createZone(0, 0, 0, 4, 4, 4);
+        CoreConfig.setHiddenInZone(zone, PLAIN, "create:*", true);
+        CoreConfig.setHiddenEverywhere(PLAIN, "mekanism:*", true);
+        KindRules plain = KindRules.of(PLAIN);
+        KindRules.Snapshot before = plain.snapshot();
+
+        CoreConfig.setHiddenEverywhere(PARTICLES, "minecraft:smoke", true);
+        assertSame(before, plain.snapshot(), "another kind's rule");
+        zone.name = "Renamed";
+        CoreConfig.changed();
+        assertSame(before, plain.snapshot(), "a zone's name");
+
+        zone.setBox(0, 0, 0, 7, 4, 4);
+        CoreConfig.changed();
+        assertNotSame(before, plain.snapshot(), "a zone's size");
+        assertTrue(plain.hides("create:belt", "create:belt", 6, 1, 1));
+    }
+
+    @Test
+    void changedTagsAlwaysMakeNewRules() throws IOException {
+        // The entries read the same, but "#tag" ones may answer differently.
+        cleanUp.add(CoreConfig.onRulesChanged(KindRules::rebuildAll));
+        CoreConfig.load(dir.resolve("filtercore.json"));
+        CoreConfig.setHiddenEverywhere(PARTICLES, "*@#c:ores", true);
+        KindRules.Snapshot before = KindRules.of(PARTICLES).snapshot();
+        EntryPattern.TagCheck tagsBefore = KindRules.tags();
+
+        KindRules.tagsChanged();
+
+        assertNotSame(before, KindRules.of(PARTICLES).snapshot());
+        assertNotSame(tagsBefore, KindRules.tags());
     }
 }

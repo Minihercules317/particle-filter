@@ -149,7 +149,7 @@ public final class KindRules implements Rules {
     }
 
     /**
-     * [kind]'s rules, compiled from the config at once the first time they are asked for and again on every
+     * [kind]'s rules, compiled from the config at once the first time they are asked for and brought up to date by every
      * {@link #rebuildAll}. Asking again for the same kind gives the same rules.
      */
     public static KindRules of(FilterKind kind) {
@@ -172,16 +172,28 @@ public final class KindRules implements Rules {
         });
     }
 
-    /** Recompiles every kind's rules, leaving out what the current {@link FilterMode} switches off. */
+    /**
+     * Compiles every kind's rules again, leaving out what the current {@link FilterMode} switches off. A kind whose rules
+     * come out the same keeps its snapshot: another kind's rule or a zone's name isn't a change to it.
+     */
     public static synchronized void rebuildAll() {
-        TagCheck fresh = new GameTags();
-        tags = fresh;
-        for (KindRules rules : KINDS.values()) rules.rebuild(fresh);
+        if (tags == TagCheck.NONE) tags = new GameTags();
+        for (KindRules rules : KINDS.values()) rules.rebuild(tags);
+    }
+
+    /**
+     * The game's block tags may have changed (new tags, another world): forgets the answers remembered from them and
+     * compiles every kind's rules again. Every kind gets a new snapshot, as "#tag" entries may answer differently.
+     */
+    public static synchronized void tagsChanged() {
+        tags = new GameTags();
+        rebuildAll();
     }
 
     private void rebuild(TagCheck tags) {
         FilterMode mode = showAll ? FilterMode.NONE : CoreConfig.mode();
-        snapshot = compile(kind, mode, CoreConfig.hiddenEverywhere(kind), mode.zones ? CoreConfig.zonesHere() : List.of(), tags);
+        Snapshot compiled = compile(kind, mode, CoreConfig.hiddenEverywhere(kind), mode.zones ? CoreConfig.zonesHere() : List.of(), tags);
+        if (!compiled.equals(snapshot)) snapshot = compiled;
     }
 
     public static boolean isShowingAll() {
@@ -222,8 +234,9 @@ public final class KindRules implements Rules {
     }
 
     /**
-     * The rules as last compiled. Each rebuild replaces it with a new object, so a module that keeps its own form of the
-     * rules (as {@link ResolvedRules}) can tell they changed by comparing it with the one it last saw.
+     * The rules as last compiled. A rebuild replaces it with a new object only when the rules or the tags changed, so a
+     * module that keeps its own form of the rules (as {@link ResolvedRules}) can tell by comparing it with the one it
+     * last saw.
      */
     public Snapshot snapshot() {
         return snapshot;

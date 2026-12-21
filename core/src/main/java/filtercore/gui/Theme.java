@@ -74,6 +74,23 @@ public final class Theme {
     /** Like {@link #rect}, rounding only the left and/or right corners, for shapes that meet another edge. */
     public static void rect(GuiGraphics g, int x, int y, int w, int h, int radius, int color, boolean roundLeft, boolean roundRight) {
         int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        if (r == 0) {
+            g.fill(x, y, x + w, y + h, color);
+            return;
+        }
+        together(g, () -> rows(g, x, y, w, h, r, color, roundLeft, roundRight));
+    }
+
+    /**
+     * Runs [fills] as one draw; on its own every {@code GuiGraphics.fill} is one. Not to be nested: the inner call's end
+     * would end the outer one's too.
+     */
+    @SuppressWarnings("deprecation") // the game's own way to draw a tooltip's background, and the only one there is
+    private static void together(GuiGraphics g, Runnable fills) {
+        g.drawManaged(fills);
+    }
+
+    private static void rows(GuiGraphics g, int x, int y, int w, int h, int r, int color, boolean roundLeft, boolean roundRight) {
         for (int i = 0; i < r; i++) {
             int inset = r - (int) Math.floor(Math.sqrt(r * r - (r - i) * (r - i)));
             int left = x + (roundLeft ? inset : 0);

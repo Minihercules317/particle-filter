@@ -8,7 +8,8 @@ import java.util.Map;
  * One kind's rules as they apply right now: its Everywhere entries and the entries of the zones in the player's world,
  * with Active rules and Show All taken into account. The core compiles them again whenever the saved rules, the world
  * or Active rules change; {@link #snapshot} is the latest compiled set, which never changes once made, so a hot path
- * reads it once and a module can tell a new one from the old by identity.
+ * reads it once and a module can tell a new one from the old by identity. While a kind's rules stay the same (another
+ * kind's changed, or a zone's name), it is the same object.
  *
  * Keys and ids follow {@link EntryPattern}: [id] is the thing's own id, [key] that id with "@source" after it for kinds
  * that have a source part (otherwise the same as [id]).

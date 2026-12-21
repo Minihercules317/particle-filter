@@ -65,6 +65,10 @@ public final class CoreConfig {
     private static boolean saveBlocked;
     /** While above 0, saves wait: see {@link #batch} and {@link #unsaved}. */
     private static int saveHolds;
+    /** While above 0, the rules listeners wait: see {@link #batch}. */
+    private static int batches;
+    /** The rules changed inside a {@link #batch}. */
+    private static boolean rulesPending;
     /** A save was asked for while saves were held, or the last save failed: the file is behind the settings. */
     private static boolean savePending;
     /** True from a failed save until one works again. */
@@ -89,7 +93,8 @@ public final class CoreConfig {
 
     /**
      * Calls [listener] after the rules, zones or Active rules change: on {@link #load} and on every {@link #changed},
-     * in the order listeners were added. Other settings don't call it. Returns what removes it again.
+     * in the order listeners were added; for changes made in a {@link #batch}, once at its end. Other settings don't
+     * call it. Returns what removes it again.
      */
     public static Runnable onRulesChanged(Runnable listener) {
         rulesListeners.add(listener);
@@ -131,6 +136,11 @@ public final class CoreConfig {
     }
 
     private static void rulesChanged() {
+        if (batches > 0) {
+            rulesPending = true;
+            return;
+        }
+        rulesPending = false;
         for (Runnable listener : rulesListeners) listener.run();
     }
 
@@ -139,17 +149,23 @@ public final class CoreConfig {
         return revision;
     }
 
-    /** Runs [changes], writing the file once at the end instead of after each change. */
+    /**
+     * Runs [changes], writing the file and telling the {@link #onRulesChanged} listeners once at the end instead of after
+     * each change, so the compiled rules never show a change half made.
+     */
     public static void batch(Runnable changes) {
         saveHolds++;
+        batches++;
         try {
             changes.run();
         } finally {
+            batches--;
             saveHolds--;
             if (saveHolds == 0 && savePending) {
                 savePending = false;
                 save();
             }
+            if (batches == 0 && rulesPending) rulesChanged();
         }
     }
 
@@ -326,6 +342,21 @@ public final class CoreConfig {
         changed();
     }
 
+    /**
+     * Moves [entry] from one kind's lists to [kind]'s, [on] and [off], switched on or off as it was. Switched off it hides
+     * nothing, so it doesn't drop narrower entries as adding it with {@link #hide} would.
+     */
+    private static void move(List<String> fromOn, List<String> fromOff, String entry, FilterKind kind, List<String> on, List<String> off) {
+        boolean wasOn = fromOn.remove(entry);
+        if (!fromOff.remove(entry) && !wasOn) return; // deleted meanwhile
+        if (wasOn) {
+            hide(kind, on, off, entry);
+        } else {
+            if (!on.contains(entry) && !off.contains(entry)) off.add(entry);
+            changed();
+        }
+    }
+
     // ---- hidden everywhere ----
 
     /** [kind]'s entries hidden everywhere, switched on. */
@@ -369,6 +400,12 @@ public final class CoreConfig {
     public static void setEverywhereOn(FilterKind kind, String entry, boolean on) {
         if (EntryPattern.isZoneOnly(kind, entry)) return;
         setOn(data.on(kind), data.off(kind), entry, on);
+    }
+
+    /** Moves an Everywhere entry of [from] to [to], switched on or off as it was. A zone-only entry stays. */
+    public static void moveEverywhere(FilterKind from, String entry, FilterKind to) {
+        if (EntryPattern.isZoneOnly(to, entry)) return;
+        move(data.on(from), data.off(from), entry, to, data.on(to), data.off(to));
     }
 
     // ---- zones ----
@@ -480,6 +517,11 @@ public final class CoreConfig {
 
     public static void setZoneEntryOn(Zone zone, FilterKind kind, String entry, boolean on) {
         setOn(zone.on(kind), zone.off(kind), entry, on);
+    }
+
+    /** Moves [zone]'s entry of [from] to [to], switched on or off as it was. */
+    public static void moveInZone(Zone zone, FilterKind from, String entry, FilterKind to) {
+        move(zone.on(from), zone.off(from), entry, to, zone.on(to), zone.off(to));
     }
 
     // ---- outline colors ----

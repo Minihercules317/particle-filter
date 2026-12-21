@@ -2,7 +2,6 @@ package filtercore.scan;
 
 import filtercore.config.Zone;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -11,85 +10,10 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Zones made by Here: the smallest block box around the recorded spawn points, with no margin. */
 class ZoneFitTest {
-
-    private static AABB point(double x, double y, double z) {
-        return new AABB(x, y, z, x, y, z);
-    }
-
-    @Test
-    void oneSpawnPointFitsItsBlock() {
-        ZoneFit.Box box = ZoneFit.fit(null, List.of(point(5.5, 64.2, -3.7)));
-
-        assertEquals(new ZoneFit.Box(5, 64, -4, 1, 1, 1, false), box);
-    }
-
-    @Test
-    void pointOnABlocksLowerFaceNeedsOnlyThatBlock() {
-        ZoneFit.Box box = ZoneFit.fit(null, List.of(point(5.0, 64.0, 5.0)));
-
-        assertEquals(new ZoneFit.Box(5, 64, 5, 1, 1, 1, false), box);
-    }
-
-    @Test
-    void spawnBoxEndingOnAFaceReachesIntoTheNextBlock() {
-        // Zones hold [min, max), so a spawn at x = 6.0 is in block 6.
-        ZoneFit.Box box = ZoneFit.fit(null, List.of(new AABB(5.2, 64.5, 5.5, 6.0, 64.5, 5.5)));
-
-        assertEquals(new ZoneFit.Box(5, 64, 5, 2, 1, 1, false), box);
-    }
-
-    @Test
-    void severalPointsGetTheSmallestBoxHoldingAll() {
-        ZoneFit.Box box = ZoneFit.fit(null, List.of(point(5.5, 64.5, 0.5), point(7.9, 66.1, 0.5), point(6.0, 64.5, 2.3)));
-
-        assertEquals(new ZoneFit.Box(5, 64, 0, 3, 3, 3, false), box);
-    }
-
-    @Test
-    void negativeCoordinatesRoundDown() {
-        ZoneFit.Box box = ZoneFit.fit(null, List.of(point(-0.5, -60.5, -0.1), point(0.5, -60.5, 0.1)));
-
-        assertEquals(new ZoneFit.Box(-1, -61, -1, 2, 1, 2, false), box);
-    }
-
-    @Test
-    void noSpawnsGivesTheFallbackBlock() {
-        ZoneFit.Box box = ZoneFit.fit(new BlockPos(10, 20, -30), List.of());
-
-        assertEquals(new ZoneFit.Box(10, 20, -30, 1, 1, 1, false), box);
-    }
-
-    @Test
-    void noSpawnsAndNoFallbackGivesNothing() {
-        assertNull(ZoneFit.fit(null, List.of()));
-    }
-
-    @Test
-    void fallbackIsIgnoredWhenThereAreSpawns() {
-        ZoneFit.Box box = ZoneFit.fit(new BlockPos(100, 100, 100), List.of(point(5.5, 64.5, 5.5)));
-
-        assertEquals(new ZoneFit.Box(5, 64, 5, 1, 1, 1, false), box);
-    }
-
-    @Test
-    void sideOfExactlyMaxSizeIsNotCapped() {
-        ZoneFit.Box box = ZoneFit.fit(null, List.of(point(0.5, 64.5, 0.5), point(Zone.MAX_SIZE - 0.5, 64.5, 0.5)));
-
-        assertEquals(new ZoneFit.Box(0, 64, 0, Zone.MAX_SIZE, 1, 1, false), box);
-    }
-
-    @Test
-    void tooLongASideKeepsItsMiddle() {
-        // Blocks 0..299 are 300 long; the middle 256 start 22 blocks in.
-        ZoneFit.Box box = ZoneFit.fit(null, List.of(point(0.5, 64.5, 0.5), point(299.5, 64.5, 0.5)));
-
-        assertEquals(new ZoneFit.Box(22, 64, 0, Zone.MAX_SIZE, 1, 1, true), box);
-    }
 
     @Test
     void boxContainsBoxesInsideItAndItself() {
@@ -113,58 +37,32 @@ class ZoneFitTest {
         assertEquals(60, box.volume());
     }
 
-    // ---- grow: an existing zone also covering new spawn points ----
+    // ---- growNear: only spots joined to the zone ----
 
     private static final ZoneFit.Box ZONE = new ZoneFit.Box(0, 64, 0, 4, 3, 4, false);
+    private static final int NEAR = 2;
+    /** Far enough to take in every spot of a test, for what happens at the size limit. */
+    private static final int ANYWHERE = 1000;
 
     @Test
-    void growWithSpawnsInsideChangesNothing() {
-        ZoneFit.Box grown = ZoneFit.grow(ZONE, List.of(point(0.5, 64.5, 0.5), point(3.9, 66.9, 3.9)));
-
-        assertTrue(grown.sameBlocks(ZONE));
-    }
-
-    @Test
-    void growWithNoSpawnsChangesNothing() {
-        assertTrue(ZoneFit.grow(ZONE, List.of()).sameBlocks(ZONE));
-    }
-
-    @Test
-    void growReachesSpawnsOutsideOnEverySide() {
-        ZoneFit.Box grown = ZoneFit.grow(ZONE, List.of(point(-1.5, 63.5, 1.5), point(5.5, 67.5, 4.0)));
+    void growNearReachesSpotsOnEverySide() {
+        ZoneFit.Box grown = ZoneFit.growNear(ZONE, List.of(new BlockPos(-2, 63, 1), new BlockPos(5, 67, 4)), NEAR);
 
         assertEquals(new ZoneFit.Box(-2, 63, 0, 8, 5, 5, false), grown);
     }
 
     @Test
-    void growNeverShrinks() {
-        // Only one corner has spawns; the rest of the zone stays.
-        ZoneFit.Box grown = ZoneFit.grow(ZONE, List.of(point(0.5, 64.5, 0.5)));
-
-        assertTrue(grown.sameBlocks(ZONE));
-        assertTrue(ZoneFit.grow(ZONE, List.of(point(10.5, 64.5, 0.5))).contains(ZONE));
-    }
-
-    @Test
-    void growOnTheUpperFaceTakesTheNextBlock() {
-        // The zone holds x in [0, 4); a spawn at x = 4.0 is in block 4.
-        ZoneFit.Box grown = ZoneFit.grow(ZONE, List.of(point(4.0, 64.5, 0.5)));
-
-        assertEquals(5, grown.width());
-    }
-
-    @Test
-    void growPastTheLimitKeepsTheWholeZone() {
-        // Spawns 400 blocks east: the side is cut to 256, but the zone at 0..3 stays inside.
-        ZoneFit.Box grown = ZoneFit.grow(ZONE, List.of(point(400.5, 64.5, 0.5)));
+    void growNearPastTheLimitKeepsTheWholeZone() {
+        // A spot 400 blocks east: the side is cut to 256, but the zone at 0..3 stays inside.
+        ZoneFit.Box grown = ZoneFit.growNear(ZONE, List.of(new BlockPos(400, 64, 0)), ANYWHERE);
 
         assertEquals(new ZoneFit.Box(0, 64, 0, Zone.MAX_SIZE, 3, 4, true), grown);
     }
 
     @Test
-    void growPastTheLimitOnBothSidesKeepsTheMiddleAroundTheZone() {
+    void growNearPastTheLimitOnBothSidesKeepsTheMiddleAroundTheZone() {
         // Blocks -200..203 are 404 long; their middle 256 start at -126, which still holds the zone.
-        ZoneFit.Box grown = ZoneFit.grow(ZONE, List.of(point(-199.5, 64.5, 0.5), point(203.5, 64.5, 0.5)));
+        ZoneFit.Box grown = ZoneFit.growNear(ZONE, List.of(new BlockPos(-200, 64, 0), new BlockPos(203, 64, 0)), ANYWHERE);
 
         assertEquals(new ZoneFit.Box(-126, 64, 0, Zone.MAX_SIZE, 3, 4, true), grown);
         assertTrue(grown.contains(ZONE));
@@ -174,15 +72,11 @@ class ZoneFitTest {
     void zoneAlreadyAtTheLimitStaysPut() {
         ZoneFit.Box full = new ZoneFit.Box(0, 64, 0, Zone.MAX_SIZE, 3, 4, false);
 
-        ZoneFit.Box grown = ZoneFit.grow(full, List.of(point(300.5, 64.5, 0.5)));
+        ZoneFit.Box grown = ZoneFit.growNear(full, List.of(new BlockPos(300, 64, 0)), ANYWHERE);
 
         assertTrue(grown.sameBlocks(full));
         assertTrue(grown.capped());
     }
-
-    // ---- growNear: only spots joined to the zone ----
-
-    private static final int NEAR = 2;
 
     @Test
     void growNearTakesInSpotsNextToTheZone() {
@@ -237,6 +131,17 @@ class ZoneFitTest {
     @Test
     void noBlocksNoSources() {
         assertEquals(List.of(), ZoneFit.sources(Map.of(), 6));
+    }
+
+    @Test
+    void sourceOfExactlyMaxSizeIsNotCapped() {
+        assertEquals(new ZoneFit.Box(0, 64, 0, Zone.MAX_SIZE, 1, 1, false), ZoneFit.sources(blocks(0, Zone.MAX_SIZE - 1), 300).get(0).box());
+    }
+
+    @Test
+    void tooLongASourceKeepsItsMiddle() {
+        // Blocks 0..299 are 300 long; the middle 256 start 22 blocks in.
+        assertEquals(new ZoneFit.Box(22, 64, 0, Zone.MAX_SIZE, 1, 1, true), ZoneFit.sources(blocks(0, 299), 300).get(0).box());
     }
 
     @Test

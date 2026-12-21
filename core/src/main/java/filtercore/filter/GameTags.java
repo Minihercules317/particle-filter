@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Block tags from the game's registry, remembered per block and tag until the rules are compiled again. Nothing touches
+ * Block tags from the game's registry, remembered per block and tag until they may have changed ({@link KindRules#tagsChanged}). Nothing touches
  * the registry until a "#tag" entry is checked, so compiling rules without tag entries works without the game.
  */
 final class GameTags implements TagCheck {

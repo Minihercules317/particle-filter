@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -58,6 +59,30 @@ class ConfigFileTest {
         CoreConfig.setWindow(new CoreConfig.Window(9, 0, 500, 250));
         CoreConfig.setWalkInMenu(true);
         assertEquals(3, calls[0], "settings that aren't rules");
+    }
+
+    @Test
+    void batchTellsTheRulesListenersOnceAtItsEnd() throws IOException {
+        CoreConfig.load(dir.resolve("filtercore.json"));
+        int[] calls = {0};
+        cleanUp.add(CoreConfig.onRulesChanged(() -> calls[0]++));
+
+        CoreConfig.batch(() -> {
+            CoreConfig.setHiddenEverywhere(TestKinds.PARTICLE, "minecraft:smoke", true);
+            CoreConfig.batch(() -> CoreConfig.setHiddenEverywhere(TestKinds.PARTICLE, "minecraft:flame", true));
+            assertEquals(0, calls[0], "while the outer batch runs");
+        });
+        assertEquals(1, calls[0], "at its end");
+
+        CoreConfig.batch(() -> CoreConfig.setWalkInMenu(true));
+        assertEquals(1, calls[0], "a batch that changed no rule");
+        CoreConfig.unsaved(CoreConfig::changed);
+        assertEquals(2, calls[0], "a live preview applies at once");
+        assertThrows(IllegalStateException.class, () -> CoreConfig.batch(() -> {
+            CoreConfig.setHiddenEverywhere(TestKinds.PARTICLE, "minecraft:lava", true);
+            throw new IllegalStateException("half way");
+        }));
+        assertEquals(3, calls[0], "what a failed batch changed still applies");
     }
 
     @Test

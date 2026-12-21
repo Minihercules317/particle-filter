@@ -276,24 +276,14 @@ public final class Scan {
 
     /** Moves the Everywhere entry [entry] of [from] to [to] (another mode), switched on or off as it was. */
     public static void moveEverywhere(FilterKind from, String entry, FilterKind to) {
-        boolean on = CoreConfig.isHiddenEverywhere(from, entry);
-        CoreConfig.batch(() -> {
-            CoreConfig.setHiddenEverywhere(from, entry, false);
-            CoreConfig.setHiddenEverywhere(to, entry, true);
-            if (!on) CoreConfig.setEverywhereOn(to, entry, false);
-            FittedZones.changeKind(from, to, entry::equals);
-        });
+        CoreConfig.moveEverywhere(from, entry, to);
+        FittedZones.changeKind(from, to, entry::equals);
     }
 
     /** Moves [zone]'s entry [entry] of [from] to [to] (another mode), switched on or off as it was. */
     public static void moveInZone(Zone zone, FilterKind from, String entry, FilterKind to) {
-        boolean on = zone.on(from).contains(entry);
-        CoreConfig.batch(() -> {
-            CoreConfig.setHiddenInZone(zone, from, entry, false);
-            CoreConfig.setHiddenInZone(zone, to, entry, true);
-            if (!on) CoreConfig.setZoneEntryOn(zone, to, entry, false);
-            FittedZones.changeKind(from, to, entry::equals);
-        });
+        CoreConfig.moveInZone(zone, from, entry, to);
+        FittedZones.changeKind(from, to, entry::equals);
     }
 
     /** [node]'s current mode, or null if its kind has none. */
@@ -340,24 +330,12 @@ public final class Scan {
         EntryPattern.TagCheck tags = KindRules.tags();
         Predicate<String> owned = e -> ResultTree.owns(node, e, tags);
         CoreConfig.batch(() -> {
-            for (String e : CoreConfig.hiddenEverywhere(from)) if (owned.test(e)) {
-                CoreConfig.setHiddenEverywhere(from, e, false);
-                CoreConfig.setHiddenEverywhere(to, e, true);
-            }
-            for (String e : CoreConfig.disabledEverywhere(from)) if (owned.test(e)) {
-                CoreConfig.setHiddenEverywhere(from, e, false);
-                CoreConfig.setHiddenEverywhere(to, e, true);
-                CoreConfig.setEverywhereOn(to, e, false);
+            for (List<String> entries : List.of(CoreConfig.hiddenEverywhere(from), CoreConfig.disabledEverywhere(from))) {
+                for (String e : entries) if (owned.test(e)) CoreConfig.moveEverywhere(from, e, to);
             }
             for (Zone zone : zonesAround(node)) {
-                for (String e : List.copyOf(zone.on(from))) if (owned.test(e)) {
-                    CoreConfig.setHiddenInZone(zone, from, e, false);
-                    CoreConfig.setHiddenInZone(zone, to, e, true);
-                }
-                for (String e : List.copyOf(zone.off(from))) if (owned.test(e)) {
-                    CoreConfig.setHiddenInZone(zone, from, e, false);
-                    CoreConfig.setHiddenInZone(zone, to, e, true);
-                    CoreConfig.setZoneEntryOn(zone, to, e, false);
+                for (List<String> entries : List.of(List.copyOf(zone.on(from)), List.copyOf(zone.off(from)))) {
+                    for (String e : entries) if (owned.test(e)) CoreConfig.moveInZone(zone, from, e, to);
                 }
             }
             FittedZones.changeKind(from, to, owned);
@@ -470,7 +448,7 @@ public final class Scan {
     /** Marks the scanned block, where new zones start, before anything is switched on. */
     public static AABB newZonePreview() {
         if (target == null) return null;
-        return ZoneFit.fit(target, List.of()).aabb();
+        return new AABB(target);
     }
 
     /** Changes how far apart spots may be and still count as one source, and regroups the latest scan's zones. */

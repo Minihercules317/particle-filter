@@ -55,59 +55,10 @@ public final class ZoneFit {
     private ZoneFit() {}
 
     /**
-     * Smallest box holding every spawn box, each side at most 256 blocks. A point on a block's lower face belongs to
-     * that block (zones hold [min, max)), so a point at x = 5.0 needs block 5 only. With no spawn boxes it is just
-     * the [fallback] block, or null without one.
-     */
-    public static Box fit(BlockPos fallback, Collection<AABB> spawns) {
-        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
-        int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
-        if (spawns.isEmpty() && fallback != null) {
-            x0 = x1 = fallback.getX();
-            y0 = y1 = fallback.getY();
-            z0 = z1 = fallback.getZ();
-        }
-        for (AABB s : spawns) {
-            x0 = Math.min(x0, floor(s.minX));
-            y0 = Math.min(y0, floor(s.minY));
-            z0 = Math.min(z0, floor(s.minZ));
-            x1 = Math.max(x1, floor(s.maxX));
-            y1 = Math.max(y1, floor(s.maxY));
-            z1 = Math.max(z1, floor(s.maxZ));
-        }
-        if (x0 == Integer.MAX_VALUE) return null;
-        int[] x = axis(x0, x1);
-        int[] y = axis(y0, y1);
-        int[] z = axis(z0, z1);
-        return new Box(x[0], y[0], z[0], x[1], y[1], z[1], x[2] + y[2] + z[2] > 0);
-    }
-
-    /**
-     * Smallest box holding [box] and every spawn box: what a zone grows to so it also covers [spawns]. It never loses
-     * a block of [box]; a side that would pass 256 blocks keeps [box] and as much of the middle of the rest as fits.
-     * Spawn points on a block's lower face belong to that block, as in {@link #fit}.
-     */
-    public static Box grow(Box box, Collection<AABB> spawns) {
-        int x0 = box.minX, y0 = box.minY, z0 = box.minZ;
-        int x1 = box.minX + box.width - 1, y1 = box.minY + box.height - 1, z1 = box.minZ + box.length - 1;
-        for (AABB s : spawns) {
-            x0 = Math.min(x0, floor(s.minX));
-            y0 = Math.min(y0, floor(s.minY));
-            z0 = Math.min(z0, floor(s.minZ));
-            x1 = Math.max(x1, floor(s.maxX));
-            y1 = Math.max(y1, floor(s.maxY));
-            z1 = Math.max(z1, floor(s.maxZ));
-        }
-        int[] x = axis(x0, x1, box.minX, box.minX + box.width - 1);
-        int[] y = axis(y0, y1, box.minY, box.minY + box.height - 1);
-        int[] z = axis(z0, z1, box.minZ, box.minZ + box.length - 1);
-        return new Box(x[0], y[0], z[0], x[1], y[1], z[1], x[2] + y[2] + z[2] > 0);
-    }
-
-    /**
      * [box] grown to take in each block of [blocks] that lies at most [near] blocks outside it, then each block that
      * close to what it took in, and so on: spots joined to the box, but not a separate group farther away. Never
-     * loses a block of [box]; past 256 blocks a side is cut as in {@link #grow}.
+     * loses a block of [box]; a side that would pass 256 blocks keeps [box] and as much of the middle of the rest as
+     * fits.
      */
     public static Box growNear(Box box, Collection<BlockPos> blocks, int near) {
         int x0 = box.minX, y0 = box.minY, z0 = box.minZ;
@@ -142,7 +93,8 @@ public final class ZoneFit {
     /**
      * Splits the blocks a particle spawned in (with how many spawned in each) into sources: blocks at most [distance]
      * apart on every axis are one source, directly or through other blocks, so with distance 6, blocks at x 0, 6 and
-     * 12 are one source but 0 and 12 alone are two. Busiest first. A box is cut to 256 blocks a side like {@link #fit}.
+     * 12 are one source but 0 and 12 alone are two. Busiest first. A box longer than
+     * 256 blocks on a side keeps the middle of it.
      */
     public static List<Source> sources(Map<BlockPos, Integer> counts, int distance) {
         List<BlockPos> blocks = new ArrayList<>(counts.keySet());
@@ -286,9 +238,5 @@ public final class ZoneFit {
         if (a[2] == 0) return a;
         a[0] = Math.max(keepHi - Zone.MAX_SIZE + 1, Math.min(keepLo, a[0]));
         return a;
-    }
-
-    private static int floor(double v) {
-        return (int) Math.floor(v);
     }
 }

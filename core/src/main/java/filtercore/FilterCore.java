@@ -67,7 +67,7 @@ public final class FilterCore {
         // On a change of world or dimension, in this order: zones saved under a world's old key move to it, the rules
         // are compiled for the zones there, and the menu forgets its last page (only for another world).
         WorldKey.onChange(CoreConfig::onWorldChange);
-        WorldKey.onChange(change -> KindRules.rebuildAll());
+        WorldKey.onChange(change -> KindRules.tagsChanged());
         WorldKey.onChange(change -> {
             if (change.worldChanged()) FilterMenuScreen.forgetLastPage();
         });
@@ -131,7 +131,7 @@ public final class FilterCore {
      * answer by the new tags. Called by the loaders on the client thread when the client has them.
      */
     public static void tagsChanged() {
-        KindRules.rebuildAll();
+        KindRules.tagsChanged();
     }
 
     /** Starts a scan at the crosshair and opens the Scan page, which fills in when the scan finishes. */

@@ -12,6 +12,8 @@ All code in this project is written by Claude (Anthropic's AI model); see the RE
 - In singleplayer, the check for zones saved under a world's old name now runs once when you join, not every tick
 - On 1.20.1, a button or switch scrolled half out of a list no longer shows its tooltip when the mouse is over the part that's cut off
 - Dragging the menu window against the edge of the screen no longer rebuilds the whole menu every frame
+- The menu takes about half as long to draw
+- Changing one filter's rules, or naming a zone, no longer makes the other filters start over with theirs.
 
 ## 1.0.0
 
