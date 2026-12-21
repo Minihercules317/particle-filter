@@ -91,8 +91,18 @@ all in Filter Core, written up for players under `## Unreleased` in `core/CHANGE
 open and tell the player once if they keep failing; `b8253ec` "#tag" rules follow `/reload` and re-sent tags;
 `89aa87c` a scan ending no longer rebuilds the Scan page under a number box being typed in, and the hovered row's
 zones are no longer worked out every frame. Verified: unit tests on both versions, `runClientTest` 33 of 33 on both
-(two new in-game tests, each failing without its fix), `build`. The review's smaller findings (5–8) and the optional
-tidying are not done.
+(two new in-game tests, each failing without its fix), `build`.
+
+An outside review the owner ran the same day (19 claims) was checked against the code and the game's sources; the
+10 real ones were fixed or judged not worth it (list and reasons in the review notes, "Outside review"):
+`45c5183` the old zone key is looked up only when the world changes (finding 6); `25b48a9` walking in the menu no
+longer cancels the movement tick, and the particle hook's flags live in `SpawnContext`, cleared every tick (finding 7);
+`2a37ff2` Render Filter frees frozen copies on world unload and has a Config button; `65facff` docs, with player
+lines under `## Unreleased` in both changelogs. Verified: `build`, `runClientTest` 35 of 35 on both versions, Render
+Filter's `runBench -Ponly=check` all passed; the new tests and bench checks each fail without their fix. Left on
+purpose: saving off the main thread and the particle hot path's allocations (measure first), Render Filter's per-frame
+allocations in freezing and scanning (small, before its release). Findings 5 and 8 and the optional tidying are not
+done.
 
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
