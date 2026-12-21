@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticlePattern;
+import particlefilter.filter.SpawnContext;
 import particlefilter.filter.SpawnObservers;
 import particlefilter.gui.ParticleKindMenu;
 import particlefilter.scan.ParticleScanner;
@@ -61,6 +62,8 @@ public final class ParticleFilter {
         ModuleRegistries.KEYS.add(TOGGLE_BLOCK);
         // After the core's tick work, as before the split: its keys came after saving and commands' screens.
         ModuleRegistries.TICK.add(AFTER_CORE, ParticleFilter::handleKeys);
+        // A particle call that threw leaves the engine hook's state behind; it is cleared every tick.
+        ModuleRegistries.TICK.add(SpawnContext::reset);
         ModuleRegistries.COMMANDS.add(ParticleFilter::registerCommands);
         ModuleRegistries.GUIDE.add("particlefilter.guide.scan");
         ModuleRegistries.GUIDE.add("particlefilter.guide.hide");

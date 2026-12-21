@@ -2,7 +2,10 @@ package pftest;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.particle.TerrainParticle;
 import net.minecraft.client.player.KeyboardInput;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.client.server.IntegratedServer;
@@ -21,10 +24,12 @@ import net.neoforged.neoforge.client.ClientCommandHandler;
 import filtercore.api.ModuleRegistries;
 import filtercore.config.FilterMode;
 import filtercore.config.PfConfig;
+import filtercore.gui.MenuWalking;
 import filtercore.gui.ParticleFilterScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ZonesPage;
 import particlefilter.filter.ParticlePattern;
+import particlefilter.filter.SpawnObservers;
 import filtercore.gui.page.ScanPage;
 import filtercore.scan.Scan;
 
@@ -206,6 +211,61 @@ final class BasicTests {
             // was loaded and applied: Mixin merges the hook into KeyboardInput under a name holding the handler's.
             Check.that("KeyboardInput has no walking hook", java.util.Arrays.stream(KeyboardInput.class.getDeclaredMethods())
                 .anyMatch(method -> method.getName().contains("filtercore$walkInMenu")));
+        });
+
+        test("walking in the menu leaves other mods' movement hooks running", () -> {
+            Game.run(() -> PfConfig.setWalkInMenu(true));
+            Menu.open(ScanPage.ID);
+            Check.that("walking in the menu isn't on (setup)", Game.get(MenuWalking::active));
+            long before = TestHooks.movementTicksEnded;
+            Game.ticks(5);
+            Check.that("the movement tick never reached its end, where other mods hook it", TestHooks.movementTicksEnded > before);
+        });
+
+        test("a mod's particle code failing doesn't stop the filter", () -> {
+            // A particle call that throws while a server message is handled disconnects instead of crashing, so the
+            // game goes on; the engine hook mustn't stay in the middle of that call.
+            List<String> untyped = new java.util.concurrent.CopyOnWriteArrayList<>();
+            Runnable stopWatching = SpawnObservers.add(new SpawnObservers.Observer() {
+                @Override
+                public boolean isObserving() {
+                    return true;
+                }
+
+                @Override
+                public void spawned(String key, boolean typed, double x, double y, double z, boolean hidden) {
+                    if (!typed) untyped.add(key);
+                }
+            });
+            BlockPos block = Spots.FIRST;
+            try {
+                Check.that("a typed particle didn't fail (setup)", failsOnce(() ->
+                    Game.MC.particleEngine.createParticle(ParticleTypes.SMOKE, block.getX() + 0.5, block.getY() + 1.5, block.getZ() + 0.5, 0, 0, 0)));
+                Check.that("mining a block didn't fail (setup)", failsOnce(() -> Game.MC.particleEngine.crack(block, Direction.UP)));
+                Game.ticks(1);
+                untyped.clear();
+                Game.run(() -> Game.MC.particleEngine.add(new TerrainParticle(Game.MC.level, block.getX() + 0.5, block.getY() + 1.5,
+                    block.getZ() + 0.5, 0, 0, 0, Blocks.GOLD_BLOCK.defaultBlockState())));
+                Check.equal("what the filter saw of a particle added a tick later", List.of(TerrainParticle.class.getName()), untyped);
+            } finally {
+                TestHooks.failNextAdd = false;
+                stopWatching.run();
+            }
+        });
+    }
+
+    /** Runs [call] on the game's thread with the next particle added failing; true if the call threw. */
+    private static boolean failsOnce(Runnable call) {
+        return Game.get(() -> {
+            TestHooks.failNextAdd = true;
+            try {
+                call.run();
+                return false;
+            } catch (IllegalStateException e) {
+                return true;
+            } finally {
+                TestHooks.failNextAdd = false;
+            }
         });
     }
 

@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import particlefilter.filter.FilterRules;
 import particlefilter.filter.ParticleKey;
+import particlefilter.filter.SpawnContext;
 import particlefilter.filter.SpawnObservers;
 
 /**
@@ -28,18 +29,11 @@ import particlefilter.filter.SpawnObservers;
  * - add: particles a mod constructs itself without a type (by class name)
  * - destroy / crack: block breaking and mining particles, skipped entirely when everything from the block is hidden
  * Particles made from a block (block dust, and whatever destroy or crack adds) are named with their block too
- * ({@link ParticleKey}), so rules and scans can tell one block's apart from another's.
+ * ({@link ParticleKey}), so rules and scans can tell one block's apart from another's. What a call is in the middle
+ * of, for the particles it adds, is kept in {@link SpawnContext}.
  */
 @Mixin(ParticleEngine.class)
 public abstract class ParticleEngineMixin {
-
-    /** Set while a typed particle is being created, so the add() hook doesn't filter or count it a second time. */
-    @Unique
-    private static final ThreadLocal<Boolean> IN_TYPED_SPAWN = ThreadLocal.withInitial(() -> Boolean.FALSE);
-
-    /** Id of the block being broken or mined while destroy or crack runs, so the particles they add can name it. */
-    @Unique
-    private static final ThreadLocal<String> BREAKING_BLOCK = new ThreadLocal<>();
 
     @Shadow
     protected ClientLevel level;
@@ -65,23 +59,23 @@ public abstract class ParticleEngineMixin {
                 return;
             }
         }
-        IN_TYPED_SPAWN.set(Boolean.TRUE);
+        SpawnContext.startTyped();
     }
 
     @Inject(method = "createParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("RETURN"))
     private void particlefilter$endTyped(ParticleOptions options, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, CallbackInfoReturnable<Particle> cir) {
-        IN_TYPED_SPAWN.set(Boolean.FALSE);
+        SpawnContext.endTyped();
     }
 
     @Inject(method = "add(Lnet/minecraft/client/particle/Particle;)V", at = @At("HEAD"), cancellable = true)
     private void particlefilter$filterUntyped(Particle particle, CallbackInfo ci) {
-        if (IN_TYPED_SPAWN.get()) return;
+        if (SpawnContext.inTyped()) return;
         boolean rules = FilterRules.hasParticleRules();
         boolean observed = SpawnObservers.anyObserving();
         if (!rules && !observed) return;
         Vec3 pos = particle.getBoundingBox().getCenter();
         String className = particle.getClass().getName();
-        String breaking = BREAKING_BLOCK.get();
+        String breaking = SpawnContext.breakingBlock();
         String key = breaking == null ? className : ParticleKey.withBlock(className, breaking);
         boolean hidden = rules && FilterRules.isParticleHidden(className, key, pos.x, pos.y, pos.z);
         if (observed) SpawnObservers.spawned(key, false, pos.x, pos.y, pos.z, hidden);
@@ -95,7 +89,7 @@ public abstract class ParticleEngineMixin {
 
     @Inject(method = "destroy(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V", at = @At("RETURN"))
     private void particlefilter$endBreaking(BlockPos pos, BlockState state, CallbackInfo ci) {
-        BREAKING_BLOCK.remove();
+        SpawnContext.endBreaking();
     }
 
     @Inject(method = "crack(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V", at = @At("HEAD"), cancellable = true)
@@ -107,16 +101,19 @@ public abstract class ParticleEngineMixin {
     /**
      * Skips breaking or mining particles entirely when the rules hide everything made from the block everywhere,
      * unless an observer (a running scan) wants them; otherwise names the block for the particles added meanwhile.
+     * With no rules and nothing observing, the particles added go unnamed and unchecked, so neither is needed.
      */
     @Unique
     private static void particlefilter$startBreaking(BlockState state, CallbackInfo ci) {
+        boolean observed = SpawnObservers.anyObserving();
+        if (!observed && !FilterRules.hasParticleRules()) return;
         String block = particlefilter$blockId(state);
-        if (!SpawnObservers.anyObserving() && FilterRules.hidesEverythingFrom(block)) ci.cancel();
-        else BREAKING_BLOCK.set(block);
+        if (!observed && FilterRules.hidesEverythingFrom(block)) ci.cancel();
+        else SpawnContext.startBreaking(block);
     }
 
     @Inject(method = "crack(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V", at = @At("RETURN"))
     private void particlefilter$endMining(BlockPos pos, Direction side, CallbackInfo ci) {
-        BREAKING_BLOCK.remove();
+        SpawnContext.endBreaking();
     }
 }

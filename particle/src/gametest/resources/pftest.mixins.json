@@ -4,8 +4,10 @@
   "package": "pftest.mixin",
   "compatibilityLevel": "${java}",
   "client": [
+    "FailingParticleMixin",
     "HiddenWindowMixin",
-    "MouseHandlerAccess"
+    "MouseHandlerAccess",
+    "MovementHookMixin"
   ],
   "injectors": {
     "defaultRequire": 1

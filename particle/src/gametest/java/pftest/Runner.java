@@ -106,6 +106,7 @@ final class Runner {
                 ScanSettings.setMergePercent(ScanSettings.MERGE_PERCENT.defaultValue());
                 ScanSettings.setZoneOptionsOpen(false);
                 PfConfig.setWindow(null);
+                PfConfig.setWalkInMenu(false);
             });
         });
         Game.standOn(Spots.FIRST);
