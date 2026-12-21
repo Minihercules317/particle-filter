@@ -28,6 +28,7 @@
   "filtercore.mode.none.tooltip": "No rule applies, so you can compare with and without your rules. Your rules are kept.",
   "filtercore.mode.changed": "Active rules: %s",
   "filtercore.show_all.on": "Showing everything while held",
+  "filtercore.save_failed": "Filter couldn't save its settings to %s. Your changes work for now but will be lost when the game closes unless a later save succeeds; it keeps trying. The game log says what went wrong.",
   "filtercore.paused": "Paused",
   "filtercore.paused.tooltip": "Saved but not applied while Active rules is set to \"%s\"",
 

@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class PfConfigFileTest {
 
     private static final FilterKind PARTICLES = TestKinds.PARTICLE;
+    private static final PfConfig.Replacer REAL_REPLACER = PfConfig.replacer;
 
     @TempDir
     Path dir;
@@ -37,6 +39,8 @@ class PfConfigFileTest {
     @AfterEach
     void leaveTheWorld() {
         cleanUp.forEach(Runnable::run);
+        PfConfig.replacer = REAL_REPLACER;
+        PfConfig.clock = System::nanoTime;
         PfConfig.setTagSource(() -> EntryPattern.TagCheck.NONE);
         WorldKey.set(null, null, null);
     }
@@ -191,6 +195,59 @@ class PfConfigFileTest {
 
         PfConfig.flush();
         assertTrue(Files.readString(file).contains("\"x\": 9"), "the flush didn't write it");
+    }
+
+    /** A replacer that fails as a file held open on Windows does, [failures] times in a row, then works. */
+    private static PfConfig.Replacer lockedFor(int failures, int[] calls) {
+        return (temp, target) -> {
+            if (++calls[0] <= failures) throw new AccessDeniedException(target.toString());
+            REAL_REPLACER.replace(temp, target);
+        };
+    }
+
+    @Test
+    void aSaveWaitsOutAFileHeldOpenForAMoment() throws IOException {
+        Path file = dir.resolve("particlefilter.json");
+        PfConfig.load(file);
+        int[] calls = {0};
+        PfConfig.replacer = lockedFor(PfConfig.REPLACE_ATTEMPTS - 1, calls);
+
+        PfConfig.setHiddenEverywhere(PARTICLES, "minecraft:smoke", true);
+
+        assertTrue(Files.readString(file).contains("minecraft:smoke"), "not saved");
+        assertEquals(PfConfig.REPLACE_ATTEMPTS, calls[0], "attempts");
+        assertFalse(PfConfig.isSaveFailing());
+    }
+
+    @Test
+    void aSaveThatKeepsFailingIsTriedAgainLaterAndToldOnce() throws IOException {
+        Path file = dir.resolve("particlefilter.json");
+        PfConfig.load(file);
+        long[] now = {0};
+        PfConfig.clock = () -> now[0];
+        int[] told = {0};
+        cleanUp.add(PfConfig.onSaveFailed(() -> told[0]++));
+        int[] calls = {0};
+        PfConfig.replacer = lockedFor(Integer.MAX_VALUE, calls);
+
+        PfConfig.setHiddenEverywhere(PARTICLES, "minecraft:smoke", true);
+        PfConfig.setHiddenEverywhere(PARTICLES, "minecraft:flame", true);
+        assertTrue(PfConfig.isSaveFailing());
+        assertEquals(1, told[0], "told once, not for every failed save");
+        assertFalse(Files.readString(file).contains("minecraft:smoke"), "the file changed");
+        assertTrue(PfConfig.hiddenEverywhere(PARTICLES).contains("minecraft:smoke"), "the change still applies");
+
+        PfConfig.replacer = REAL_REPLACER;
+        PfConfig.flush();
+        assertFalse(Files.readString(file).contains("minecraft:smoke"), "retried before the wait was over");
+        now[0] += PfConfig.RETRY_NANOS;
+        PfConfig.flush();
+        assertTrue(Files.readString(file).contains("minecraft:smoke") && Files.readString(file).contains("minecraft:flame"), "not saved once it worked again");
+        assertFalse(PfConfig.isSaveFailing());
+
+        PfConfig.replacer = lockedFor(Integer.MAX_VALUE, calls);
+        PfConfig.setHiddenEverywhere(PARTICLES, "minecraft:heart", true);
+        assertEquals(2, told[0], "not told when it failed again after working");
     }
 
     @Test

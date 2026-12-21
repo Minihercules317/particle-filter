@@ -53,6 +53,11 @@ public final class FilterCore {
     private static final KeyMapping CYCLE_MODE = key("cycle_mode");
     private static final KeyMapping SHOW_ALL = key("show_all");
 
+    /** The core's config file, in the game's config folder. */
+    private static final String CONFIG_NAME = "filtercore.json";
+    /** The file as players find it, for messages. */
+    private static final String CONFIG_FILE = "config/" + CONFIG_NAME;
+
     /** Screens requested by commands open on the next tick; the closing chat screen would otherwise replace them. */
     private static Supplier<Screen> pendingScreen;
 
@@ -73,8 +78,14 @@ public final class FilterCore {
         PfConfig.onRulesChanged(KindRules::rebuildAll);
         PfScreen.registerMenuState();
         PfConfig.setTagSource(KindRules::tags);
+        // A save that fails (the file held open by another program, say) is retried; the player hears of it once.
+        PfConfig.onSaveFailed(() -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) mc.player.displayClientMessage(Component.translatable("filtercore.save_failed",
+                CONFIG_FILE).withStyle(ChatFormatting.RED), false);
+        });
         // The core's own file; on the first start it is read from Particle Filter's, which is left for 1.3.0.
-        PfConfig.load(configDir.resolve("filtercore.json"), configDir.resolve("particlefilter.json"));
+        PfConfig.load(configDir.resolve(CONFIG_NAME), configDir.resolve("particlefilter.json"));
 
         // All unbound by default.
         for (KeyMapping key : new KeyMapping[]{OPEN_MENU, TOGGLE_OUTLINES, CYCLE_MODE, SHOW_ALL}) {

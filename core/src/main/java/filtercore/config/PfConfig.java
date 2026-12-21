@@ -15,8 +15,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -41,7 +43,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -310,8 +314,32 @@ public final class PfConfig {
     private static boolean saveBlocked;
     /** While above 0, saves wait: see {@link #batch} and {@link #unsaved}. */
     private static int saveHolds;
-    /** A save was asked for while saves were held. */
+    /** A save was asked for while saves were held, or the last save failed: the file is behind the settings. */
     private static boolean savePending;
+    /** True from a failed save until one works again. */
+    private static boolean saveFailing;
+    /** While {@link #saveFailing}: when {@link #flush} may try again, on {@link #clock}. */
+    private static long retryAt;
+    private static final List<Runnable> saveFailedListeners = new CopyOnWriteArrayList<>();
+
+    /**
+     * How many times a save tries to replace the file before giving up for now. On Windows a virus scanner, search
+     * indexer or sync client can hold the file open for a moment, and replacing it fails meanwhile; Minecraft's own
+     * saves retry for the same reason ({@code Util.safeReplaceFile}).
+     */
+    static final int REPLACE_ATTEMPTS = 5;
+    private static final long REPLACE_PAUSE_MS = 20;
+    /** After a failed save, how long {@link #flush} waits before trying again; the next change tries at once. */
+    static final long RETRY_NANOS = TimeUnit.SECONDS.toNanos(5);
+
+    /** Puts the finished temporary file in place of the config file. Tests swap it for one that fails on purpose. */
+    interface Replacer {
+        void replace(Path temp, Path target) throws IOException;
+    }
+
+    static Replacer replacer = (temp, target) -> Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+    /** The time retries are measured with; tests swap it. */
+    static LongSupplier clock = System::nanoTime;
     /** Goes up with every change, so screens can tell when what they worked out from the settings is out of date. */
     private static int revision;
     private static final List<Runnable> rulesListeners = new CopyOnWriteArrayList<>();
@@ -328,6 +356,20 @@ public final class PfConfig {
     public static Runnable onRulesChanged(Runnable listener) {
         rulesListeners.add(listener);
         return () -> rulesListeners.remove(listener);
+    }
+
+    /**
+     * Calls [listener] when saving starts failing, once until a save works again; the changes still apply in the game,
+     * and saving is retried ({@link #flush}). Returns what removes it again.
+     */
+    public static Runnable onSaveFailed(Runnable listener) {
+        saveFailedListeners.add(listener);
+        return () -> saveFailedListeners.remove(listener);
+    }
+
+    /** True while the file is behind the settings because saving failed. */
+    public static boolean isSaveFailing() {
+        return saveFailing;
     }
 
     /** Where block tags come from when hiding a group drops the narrower entries it covers. */
@@ -387,14 +429,14 @@ public final class PfConfig {
     }
 
     /**
-     * Writes changes made with {@link #unsaved} that nothing has saved yet. Called when a Particle Filter screen closes
-     * and on client ticks while none is open, so a cut-off slider drag or a typed zone name is never lost.
+     * Writes changes made with {@link #unsaved} that nothing has saved yet, and retries a failed save once
+     * {@link #RETRY_NANOS} have passed. Called when a menu screen closes and on client ticks while none is open, so a
+     * cut-off slider drag, a typed zone name or a save that failed is never lost.
      */
     public static void flush() {
-        if (saveHolds == 0 && savePending) {
-            savePending = false;
-            save();
-        }
+        if (saveHolds > 0 || !savePending) return;
+        if (saveFailing && clock.getAsLong() - retryAt < 0) return;
+        writeFile();
     }
 
     public static void load(Path path) {
@@ -409,6 +451,8 @@ public final class PfConfig {
      */
     public static void load(Path path, Path oldFile) {
         file = path;
+        savePending = false;
+        saveFailing = false;
         boolean moving = oldFile != null && Files.notExists(path) && Files.exists(oldFile);
         if (moving) LOGGER.info("First start of {}: reading the settings from {}, which is left as it is", path.getFileName(), oldFile.getFileName());
         Loaded loaded = read(moving ? oldFile : file);
@@ -521,11 +565,39 @@ public final class PfConfig {
             savePending = true;
             return;
         }
+        writeFile();
+    }
+
+    /**
+     * Writes the settings to the file. If that fails, the file stays as it was and is marked behind: the next change
+     * or a {@link #flush} after {@link #RETRY_NANOS} tries again, and the {@link #onSaveFailed} listeners are told
+     * the first time.
+     */
+    private static void writeFile() {
         savePending = false;
         if (saveBlocked) {
             LOGGER.error("Not saving {}: it couldn't be read or backed up when it was loaded", file);
             return;
         }
+        IOException error = tryWrite();
+        if (error == null) {
+            if (saveFailing) LOGGER.info("Saved {} again", file);
+            saveFailing = false;
+            return;
+        }
+        savePending = true;
+        retryAt = clock.getAsLong() + RETRY_NANOS;
+        if (saveFailing) {
+            LOGGER.debug("Still couldn't save {}", file, error);
+            return;
+        }
+        saveFailing = true;
+        LOGGER.error("Couldn't save {}; the changes apply until the game closes, and saving is tried again", file, error);
+        for (Runnable listener : saveFailedListeners) listener.run();
+    }
+
+    /** Writes the settings to a temporary file and puts it in place of the file; null if that worked. */
+    private static IOException tryWrite() {
         Path temp = null; // only set once this save has created its own file
         try {
             Path target = saveTarget();
@@ -540,15 +612,36 @@ public final class PfConfig {
             // here keeps the previous file, like a failed write.
             if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) copyAccessMetadata(target, temp);
             // No fallback to a non-atomic replace: if the filesystem can't move atomically, the previous file is kept.
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
+            replaceWithRetries(temp, target);
+            return null;
         } catch (IOException e) {
-            LOGGER.error("Couldn't save {}", file, e);
             if (temp != null) {
                 try {
                     Files.deleteIfExists(temp);
                 } catch (IOException ignored) {
                     // leave it; its name is unique, so it never affects later saves
                 }
+            }
+            return e;
+        }
+    }
+
+    /** Puts [temp] in place of [target], trying again a few times while something holds the file open. */
+    private static void replaceWithRetries(Path temp, Path target) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                replacer.replace(temp, target);
+                return;
+            } catch (AtomicMoveNotSupportedException e) {
+                throw e; // trying again won't change the filesystem
+            } catch (IOException e) {
+                if (attempt >= REPLACE_ATTEMPTS) throw e;
+            }
+            try {
+                Thread.sleep(REPLACE_PAUSE_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException("Interrupted while saving " + target);
             }
         }
     }
