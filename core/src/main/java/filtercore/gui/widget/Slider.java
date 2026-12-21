@@ -15,7 +15,7 @@ import java.util.function.IntConsumer;
  * not on every step of a drag, since applying a value can rebuild zones and save the config. A live slider
  * ({@link #live}) also reports every step while dragging, to preview the value without saving it.
  */
-public class Slider extends AbstractSliderButton {
+public final class Slider extends AbstractSliderButton {
 
     public static final int HEIGHT = 10;
     private static final int TRACK = 4;

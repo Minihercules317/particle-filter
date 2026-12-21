@@ -55,6 +55,11 @@ dependencies {
 tasks {
     withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
+        // Every compiler warning stops the build, so CI catches them (CONTRIBUTING.md, "Conventions"), except three
+        // that the shared source can't follow on this pinned Forge: it marks vanilla's registries (which the code
+        // shares with NeoForge) and its own mod-loading context getters as deprecated or for removal, and the Mixin
+        // processor leaves some annotations unclaimed.
+        options.compilerArgs.addAll(listOf("-Xlint:all,-deprecation,-removal,-processing", "-Werror"))
     }
 
     // Unit tests run as part of `build`, once per version; a failing test fails the build.

@@ -23,7 +23,7 @@ final class GameTags implements TagCheck {
             ResourceLocation block = ResourceLocation.tryParse(blockId);
             ResourceLocation tag = ResourceLocation.tryParse(tagId);
             if (block == null || tag == null || !BuiltInRegistries.BLOCK.containsKey(block)) return false;
-            return BuiltInRegistries.BLOCK.get(block).builtInRegistryHolder().is(TagKey.create(Registries.BLOCK, tag));
+            return BuiltInRegistries.BLOCK.get(block).defaultBlockState().is(TagKey.create(Registries.BLOCK, tag));
         });
     }
 }

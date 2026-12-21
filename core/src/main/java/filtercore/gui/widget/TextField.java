@@ -7,7 +7,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 
 /** Vanilla text box drawn on a flat dark field with an accent outline while focused. */
-public class TextField extends net.minecraft.client.gui.components.EditBox {
+public final class TextField extends net.minecraft.client.gui.components.EditBox {
 
     private final Anim focus = new Anim(0);
     //? if >1.20.1 {

@@ -81,6 +81,8 @@ dependencies {
 tasks {
     withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
+        // Every compiler warning stops the build, so CI catches them (CONTRIBUTING.md, "Conventions").
+        options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
     }
 
     // Unit tests run as part of `build`, once per version; a failing test fails the build.

@@ -124,6 +124,9 @@ public class FilterMenuScreen extends BaseScreen {
     /**
      * The menu on the page with id [page]; null (or an id no page has) opens the page last shown, or else the first.
      */
+    // Each page is made here and keeps the screen; page constructors only store it and use it once the screen is
+    // built, so none sees it half made.
+    @SuppressWarnings("this-escape")
     public FilterMenuScreen(Screen parent, String page) {
         super(Component.translatable("filtercore.title"), parent);
         for (MenuPage p : ModuleRegistries.PAGES.all()) {
