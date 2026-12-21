@@ -105,9 +105,21 @@ allocations in freezing and scanning (small, before its release).
 
 Then, owner: "fix whatever is left that you deem worthy": findings 5 (1.20.1 hover on cut-off list controls) and 8
 (drag rebuilding the screen at an edge) fixed with in-game tests, the review's dead code removed, freezing's merge loop
-tidied; 37 of 37 in-game tests on both versions, bench `check` passed. Not done on purpose: the renames
-(`PfConfig`, `PfScreen`, `ParticleFilterScreen`, the "Particle Filter" logger; best before Render Filter ships), the
-`PfConfig`/`ScanPage` splits and a contributor guide; async saves and per-particle allocations (measure first).
+tidied; 37 of 37 in-game tests on both versions, bench `check` passed. Not done on purpose: async saves and
+per-particle allocations (measure first).
+
+Then (2026-12-21, owner: make the project easier for human contributors, no behaviour change): `d2fe415`
+`CONTRIBUTING.md` (setup, tests, map, conventions, glossary, credits; README and CLAUDE.md point to it); `61f12fb`
+renames: `PfConfig` → `CoreConfig`, `PfScreen` → `BaseScreen`, `ParticleFilterScreen` → `FilterMenuScreen`, the
+core's logger "Particle Filter" → "Filter Core" (owner OK'd the one API trace: `MenuPage`'s factory type names the
+menu screen, erased to `Function`, so jars are unaffected); `984c738` `CoreConfig` split into `CoreConfig` (settings
+and when to save), `ConfigFile` (reading, writing, safe save), `ConfigData` (the file's shape) and `ConfigSection`
+(`CoreConfig.section` → `ConfigSection.of`); `bd3fc5d` `ScanPage` split into `ScanPage`, `ScanControls` (length,
+radius, Zone options) and `ScanTexts` (texts and tooltips). The ACL/permission copying on save was kept (removing it
+changes behaviour). Verified at `bd3fc5d`: build with `checkCoreApi`, 254 core + 38 Particle Filter unit tests per
+version, `runClientTest` 37 of 37 on both, bench `check` passed, pixel compare (19 scenes, four new tooltip scenes)
+identical but for the known ±1 world shading on both versions; the intermediate commits got unit tests only. Still
+not done from the review's tidying: menu de-duplication, magic numbers into `Theme`, a CI lint.
 
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
@@ -207,10 +219,10 @@ tidied; 37 of 37 in-game tests on both versions, bench `check` passed. Not done 
 
 ## How to verify
 - `mise exec -- ./gradlew test`: unit tests of both mods on both versions. Count them from
-  `<core|particle>/versions/<v>/build/test-results/test/*.xml` (252 core + 35 Particle Filter since 4.3; the scan's
+  `<core|particle>/versions/<v>/build/test-results/test/*.xml` (254 core + 38 Particle Filter as of 2026-12-21; the scan's
   tests moved to the core in 4.3a).
 - `mise exec -- ./gradlew :particle:1.21.1-neoforge:runClientTest`, then `:particle:1.20.1-forge:runClientTest`. The
-  log should say "30 of 30 passed".
+  log should say "37 of 37 passed" (as of 2026-12-21).
 - Pixel compare for a GUI step (as in 1.3): a temporary `pftest/PixelTests` (in `particle/src/gametest/` since 3.4) registered in `Runner`, run with
   `-Ponly=pixel` on the commit before and after. It sets the window to `new CoreConfig.Window(140, 110, 500, 250)` so
   the world shows above and left of it, makes zones at `(-2,93,3) 3×2×3`, `(3,92,3) 3×2×3`, `(6,92,3) 2×3×2`,
