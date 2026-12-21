@@ -154,7 +154,8 @@ Open for the owner: the test in ATM10; Render Filter's first version number (0.1
 project; README section and "Who did what" for Render Filter at release.
 
 Then (2026-12-21, owner: "reality check what it says and use your judgement to fix and change what makes sense"), an
-independent audit's 19 findings were checked, before the owner's ATM10 test. Done:
+independent audit's 19 findings were checked, before the owner's ATM10 test (builds with the fixes, `-dev-9d2cdc5`, installed in
+ATM10SKY). Done:
 - A kind's compiled rules stay the same object while they are unchanged, and the tag answers until the tags change, so
   a particle rule or a zone's name no longer drops Render Filter's frozen copies (bench: 180 redone by four edits
   before, none now). It is in Filter Core: release a new core before or with Render Filter.
