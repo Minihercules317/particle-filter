@@ -118,8 +118,17 @@ and when to save), `ConfigFile` (reading, writing, safe save), `ConfigData` (the
 radius, Zone options) and `ScanTexts` (texts and tooltips). The ACL/permission copying on save was kept (removing it
 changes behaviour). Verified at `bd3fc5d`: build with `checkCoreApi`, 254 core + 38 Particle Filter unit tests per
 version, `runClientTest` 37 of 37 on both, bench `check` passed, pixel compare (19 scenes, four new tooltip scenes)
-identical but for the known ±1 world shading on both versions; the intermediate commits got unit tests only. Still
-not done from the review's tidying: menu de-duplication, magic numbers into `Theme`, a CI lint.
+identical but for the known ±1 world shading on both versions; the intermediate commits got unit tests only.
+Then the rest of the review's tidying, also behaviour-neutral: `4791990` one zone box check (`ZoneBounds.contains`,
+used by `Zone`, `KindRules` and `ResolvedRules`, whose API signature is unchanged); `d4bd2fe` one press-twice Delete
+helper (`gui/ConfirmDelete`) for the Zones page, Hidden page and zone editor, with a new in-game test pressing each;
+`adde28b` `gui/DialogScreen`, the base of `GuideScreen` and `SettingsScreen`; `74a17ba` hand-written colours moved
+into `Theme` (`SWITCH_TRACK`, `KNOB`, `SCROLL_THUMB`, `DANGER_HOVER`…, `rgb`, `TEXT_HEIGHT`) and sizes named in the
+widgets and zone editor; `043680c` every compile runs `-Xlint:all -Werror` (Forge 1.20.1 leaves out deprecation,
+removal and processing; the few warnings there were are fixed); `4c52e89` guides. Verified at `4c52e89`: build with
+`checkCoreApi`, 258 core + 38 Particle Filter unit tests per version, `runClientTest` 38 of 38 on both, bench `check`
+passed, pixel compare (26 scenes: added a hovered slider and scroll bar, Delete pressed once in three places, locked
+switches) identical but for the ±1 world shading on both versions. Nothing from the 2026-12-21 review is left.
 
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
@@ -219,10 +228,10 @@ not done from the review's tidying: menu de-duplication, magic numbers into `The
 
 ## How to verify
 - `mise exec -- ./gradlew test`: unit tests of both mods on both versions. Count them from
-  `<core|particle>/versions/<v>/build/test-results/test/*.xml` (254 core + 38 Particle Filter as of 2026-12-21; the scan's
+  `<core|particle>/versions/<v>/build/test-results/test/*.xml` (258 core + 38 Particle Filter as of 2026-12-21; the scan's
   tests moved to the core in 4.3a).
 - `mise exec -- ./gradlew :particle:1.21.1-neoforge:runClientTest`, then `:particle:1.20.1-forge:runClientTest`. The
-  log should say "37 of 37 passed" (as of 2026-12-21).
+  log should say "38 of 38 passed" (as of 2026-12-21).
 - Pixel compare for a GUI step (as in 1.3): a temporary `pftest/PixelTests` (in `particle/src/gametest/` since 3.4) registered in `Runner`, run with
   `-Ponly=pixel` on the commit before and after. It sets the window to `new CoreConfig.Window(140, 110, 500, 250)` so
   the world shows above and left of it, makes zones at `(-2,93,3) 3×2×3`, `(3,92,3) 3×2×3`, `(6,92,3) 2×3×2`,
