@@ -126,6 +126,14 @@ public final class FilterCore {
             .then(Commands.literal("zones").executes(ctx -> openNextTick(() -> new ParticleFilterScreen(null, ZonesPage.ID)))));
     }
 
+    /**
+     * The game's tags changed (joining a world, {@code /reload}): the rules are compiled again, so "#tag" entries
+     * answer by the new tags. Called by the loaders on the client thread when the client has them.
+     */
+    public static void tagsChanged() {
+        KindRules.rebuildAll();
+    }
+
     /** Starts a scan at the crosshair and opens the Scan page, which fills in when the scan finishes. */
     public static Screen scanAndOpen() {
         Scan.start();

@@ -17,6 +17,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 /**
  * NeoForge entry point of Filter Core; only loaded on the client. Filter modules declare their dependency on the core
@@ -32,6 +33,10 @@ public final class NeoForgeEntry {
         modBus.addListener(RegisterKeyMappingsEvent.class, event -> ModuleRegistries.KEYS.all().forEach(event::register));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> ModuleRegistries.tick());
         NeoForge.EVENT_BUS.addListener(RegisterClientCommandsEvent.class, event -> ModuleRegistries.registerCommands(event.getDispatcher()));
+        // Fired on the server's thread too, for its own copy; the client's comes with the packet, on the client thread.
+        NeoForge.EVENT_BUS.addListener(TagsUpdatedEvent.class, event -> {
+            if (event.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) FilterCore.tagsChanged();
+        });
         NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.class, event -> {
             if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) ZoneRenderer.render(event.getPoseStack(), event.getCamera());
         });

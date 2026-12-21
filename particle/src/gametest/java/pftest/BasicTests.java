@@ -5,7 +5,13 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
 import org.lwjgl.glfw.GLFW;
 //? if neoforge {
 import net.neoforged.neoforge.client.ClientCommandHandler;
@@ -22,6 +28,8 @@ import particlefilter.filter.ParticlePattern;
 import filtercore.gui.page.ScanPage;
 import filtercore.scan.Scan;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static pftest.Runner.test;
@@ -51,6 +59,11 @@ final class BasicTests {
             throw new IllegalStateException(e);
         }
         Game.run(() -> PfConfig.load(Game.configFile()));
+    }
+
+    /** Runs /reload on [server], which reloads its data packs and sends the client their tags. */
+    private static void reload(IntegratedServer server) {
+        server.submit(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "reload")).join();
     }
 
     static void register() {
@@ -90,6 +103,48 @@ final class BasicTests {
             Check.equal("rules", List.of("*@" + tag), Game.get(() -> List.copyOf(PfConfig.hiddenEverywhere(ParticlePattern.KIND))));
             Check.that("ore dust still appears", Game.hides(IRON_ORE, A));
             Check.that("stone dust is hidden too", !Game.hides(STONE, A));
+        });
+
+        test("block tag rules follow the game's tags when they are reloaded", () -> {
+            // A data pack that makes the ore tag hold stone alone; /reload sends the client the new tags.
+            //? if >1.20.1 {
+            String tag = "c:ores";
+            String tagFile = "data/c/tags/block/ores.json";
+            int packFormat = 48;
+            //?} else {
+            /*String tag = "forge:ores";
+            String tagFile = "data/forge/tags/blocks/ores.json";
+            int packFormat = 15;
+            *///?}
+            TagKey<Block> ores = TagKey.create(Registries.BLOCK, ResourceLocation.tryParse(tag));
+            Game.run(() -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@#" + tag, true));
+            Check.that("ore dust still appears", Game.hides(IRON_ORE, A));
+            Check.that("stone dust is hidden before the reload", !Game.hides(STONE, A));
+
+            IntegratedServer server = Game.get(Game.MC::getSingleplayerServer);
+            Path pack = server.getWorldPath(LevelResource.DATAPACK_DIR).resolve("pftest_tags");
+            Path mcmeta = pack.resolve("pack.mcmeta"), tagJson = pack.resolve(tagFile);
+            try {
+                Files.createDirectories(tagJson.getParent());
+                Files.writeString(mcmeta, "{\"pack\": {\"pack_format\": " + packFormat + ", \"description\": \"pftest\"}}");
+                Files.writeString(tagJson, "{\"replace\": true, \"values\": [\"minecraft:stone\"]}");
+                reload(server);
+                Game.waitFor("stone in the reloaded tag", 30, () -> Blocks.STONE.defaultBlockState().is(ores));
+                Game.waitFor("the rule to hide stone dust", 10, () -> Game.hides(STONE, A));
+                Check.that("ore dust is still hidden after leaving the tag", !Game.hides(IRON_ORE, A));
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            } finally {
+                try {
+                    Files.deleteIfExists(tagJson);
+                    Files.deleteIfExists(mcmeta);
+                    for (Path dir = tagJson.getParent(); dir.startsWith(pack); dir = dir.getParent()) Files.deleteIfExists(dir);
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException(e);
+                }
+                reload(server);
+                Game.waitFor("the game's own tags back", 30, () -> !Blocks.STONE.defaultBlockState().is(ores));
+            }
         });
 
         test("a renamed zone keeps its name in the file", () -> {
