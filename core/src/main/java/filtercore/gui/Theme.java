@@ -35,13 +35,36 @@ public final class Theme {
     public static final int DANGER_BG = 0xFF3A1E21;
     public static final int DANGER_BG_HOVER = 0xFF4E2529;
     public static final int WARNING = 0xFFF5C451;
+    /** A Delete button waiting for its second press, hovered ({@link #DANGER} when not), and its text. */
+    public static final int DANGER_HOVER = 0xFFFF8A8A;
+    public static final int ON_DANGER = 0xFF2A0E0E;
+
+    // Switches and sliders: the track while off, hovered; the filled part while hovered ({@link #ACCENT_DARK} when not);
+    // a switch's knob while off, hovered, and while the switch is locked.
+    public static final int SWITCH_TRACK = 0xFF3A3F48;
+    public static final int SWITCH_TRACK_HOVER = 0xFF4A505B;
+    public static final int ACCENT_DARK_HOVER = 0xFF1C7A6F;
+    public static final int KNOB = TEXT_DIM;
+    public static final int KNOB_HOVER = 0xFFC4CAD2;
+    public static final int KNOB_LOCKED = TEXT_FAINT;
+    /** A list's scroll bar thumb, and the thumb while hovered or dragged. */
+    public static final int SCROLL_THUMB = 0xFF3E444E;
+    public static final int SCROLL_THUMB_ACTIVE = 0xFF5A626E;
 
     // What an entry is: a typed particle, a particle created without a type, a block, or a zone.
     public static final int TYPED = 0xFF6AD3FF;
     public static final int UNTYPED = 0xFFE38BFF;
     public static final int BLOCK = 0xFFF5D76E;
 
+    /** Height of one line of text as drawn, without the gap to the next line: what text is centered by in a control. */
+    public static final int TEXT_HEIGHT = 8;
+
     private Theme() {}
+
+    /** [color] without its alpha, as text styles and text boxes take it. */
+    public static int rgb(int color) {
+        return color & 0xFFFFFF;
+    }
 
     /** Fills a rectangle with corners rounded by [radius] pixels. Rows never overlap, so translucent colors stay even. */
     public static void rect(GuiGraphics g, int x, int y, int w, int h, int radius, int color) {
@@ -111,6 +134,6 @@ public final class Theme {
     /** [color] with its alpha multiplied by [alpha]. */
     public static int fade(int color, float alpha) {
         int a = Math.round((color >>> 24) * Math.max(0, Math.min(1, alpha)));
-        return a << 24 | color & 0xFFFFFF;
+        return a << 24 | rgb(color);
     }
 }

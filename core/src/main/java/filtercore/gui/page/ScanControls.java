@@ -44,7 +44,7 @@ final class ScanControls {
     /** Room left and right of the Zone options label inside its button. */
     private static final int OPTIONS_PAD = 6;
     /** Text top inside a line of controls. */
-    private static final int CONTROL_TEXT_Y = (SMALL_BUTTON_HEIGHT - 8) / 2;
+    private static final int CONTROL_TEXT_Y = (SMALL_BUTTON_HEIGHT - Theme.TEXT_HEIGHT) / 2;
 
     private final FilterMenuScreen screen;
     private Slider radiusSlider;

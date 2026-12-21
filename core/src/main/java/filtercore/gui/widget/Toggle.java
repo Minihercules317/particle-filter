@@ -23,7 +23,13 @@ public class Toggle extends AbstractButton {
     public static final int WIDTH = 18;
     public static final int HEIGHT = 10;
     private static final int TRACK = 4;
+    /** Inset of the track from the switch's left and right edges. */
+    private static final int TRACK_INSET = 1;
     private static final int LABEL_GAP = 6;
+    /** How far below centered a labelled switch's text sits. */
+    private static final int LABEL_DROP = 1;
+    /** How fast the knob slides ({@link Anim#to}). */
+    private static final float KNOB_SPEED = 18;
 
     private final Consumer<Boolean> onChange;
     private final Anim knob;
@@ -81,22 +87,22 @@ public class Toggle extends AbstractButton {
 
     @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        float t = knob.to(value ? 1 : partial ? 0.5f : 0, 18);
-        float h = hover.to(active && isHoveredOrFocused() ? 1 : 0, 16);
+        float t = knob.to(value ? 1 : partial ? 0.5f : 0, KNOB_SPEED);
+        float h = hover.to(active && isHoveredOrFocused() ? 1 : 0, Anim.FADE);
         int x = getX(), y = getY();
-        int trackOff = Theme.mix(0xFF3A3F48, 0xFF4A505B, h);
-        int trackOn = Theme.mix(Theme.ACCENT_DARK, 0xFF1C7A6F, h);
+        int trackOff = Theme.mix(Theme.SWITCH_TRACK, Theme.SWITCH_TRACK_HOVER, h);
+        int trackOn = Theme.mix(Theme.ACCENT_DARK, Theme.ACCENT_DARK_HOVER, h);
         int track = Theme.mix(trackOff, trackOn, t);
-        int knobColor = Theme.mix(Theme.mix(0xFF9AA2AD, 0xFFC4CAD2, h), Theme.mix(Theme.ACCENT, Theme.ACCENT_HOVER, h), t);
+        int knobColor = Theme.mix(Theme.mix(Theme.KNOB, Theme.KNOB_HOVER, h), Theme.mix(Theme.ACCENT, Theme.ACCENT_HOVER, h), t);
         if (!active) {
             track = Theme.fade(track, 0.4f);
-            knobColor = 0xFF5D6570;
+            knobColor = Theme.KNOB_LOCKED;
         }
-        Theme.rect(g, x + 1, y + (HEIGHT - TRACK) / 2, WIDTH - 2, TRACK, TRACK / 2, track);
+        Theme.rect(g, x + TRACK_INSET, y + (HEIGHT - TRACK) / 2, WIDTH - 2 * TRACK_INSET, TRACK, TRACK / 2, track);
         Theme.dot(g, x + Math.round(t * (WIDTH - HEIGHT)), y, HEIGHT, knobColor);
         if (labelled) {
             Font font = Minecraft.getInstance().font;
-            Theme.text(g, font, getMessage(), x + WIDTH + LABEL_GAP, y + (HEIGHT - 8) / 2 + 1,
+            Theme.text(g, font, getMessage(), x + WIDTH + LABEL_GAP, y + (HEIGHT - Theme.TEXT_HEIGHT) / 2 + LABEL_DROP,
                 active ? Theme.mix(Theme.TEXT_DIM, Theme.TEXT, h) : Theme.TEXT_FAINT);
         }
     }

@@ -330,7 +330,7 @@ public class ScanPage extends Page {
         Row row = new Row(BaseScreen.textHeight(name.size()) + 2 * RESULT_TEXT_Y, (g, x, y, w, h, hovered) -> {
             Theme.rect(g, x + indent, y, w - indent, h, CARD_RADIUS, hovered ? Theme.CARD_HOVER : folder ? Theme.FOLDER : Theme.CARD);
             if (folder) {
-                Theme.text(g, font, isOpen(node) ? "▾" : "▸", x + indent + CARD_DOT_X - 1, y + (h - 8) / 2, Theme.TEXT_DIM);
+                Theme.text(g, font, isOpen(node) ? "▾" : "▸", x + indent + CARD_DOT_X - 1, y + (h - Theme.TEXT_HEIGHT) / 2, Theme.TEXT_DIM);
             } else {
                 // How much it weighs compared to the heaviest of its kind; none for a key with no weight (nothing timed).
                 if (node.weight > 0) g.fill(x + indent + CARD_TEXT_X, y + h - 3, x + indent + CARD_TEXT_X + Math.max(2, Math.round((countRight - indent - CARD_TEXT_X) * share)), y + h - 2,
@@ -338,12 +338,12 @@ public class ScanPage extends Page {
                 Theme.dot(g, x + indent + CARD_DOT_X, y + (h - DOT_SIZE) / 2, DOT_SIZE, dim ? Theme.fade(color, 0.45f) : color);
             }
             screen.drawLines(g, name, x + indent + CARD_TEXT_X, y + RESULT_TEXT_Y, dim ? Theme.TEXT_DIM : Theme.TEXT);
-            Theme.text(g, font, countText, x + countRight - font.width(countText), y + (h - 8) / 2, Theme.TEXT_DIM);
+            Theme.text(g, font, countText, x + countRight - font.width(countText), y + (h - Theme.TEXT_HEIGHT) / 2, Theme.TEXT_DIM);
             if (counts) {
                 int zones = Scan.hereZoneCount(node);
                 // Cyan like the outlines previewed on hover, until it is switched on.
                 if (zones > 0) Theme.text(g, font, Integer.toString(zones), x + column(1) + (COLUMN + Toggle.WIDTH) / 2 + ZONE_COUNT_GAP,
-                    y + (h - 8) / 2, here.state() == ResultTree.State.ON ? Theme.TEXT_DIM : ZoneColors.NEW_ZONE);
+                    y + (h - Theme.TEXT_HEIGHT) / 2, here.state() == ResultTree.State.ON ? Theme.TEXT_DIM : ZoneColors.NEW_ZONE);
             }
             if (hovered) hoveredNode = node;
         }).tooltip(folder ? folderTooltip(node, parent) : rowTooltip(node));

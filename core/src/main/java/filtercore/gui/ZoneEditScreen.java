@@ -46,8 +46,37 @@ public class ZoneEditScreen extends BaseScreen {
     private static final int LIST_GAP = 13;
     /** Space below the footer buttons, and between them and the divider above. */
     private static final int FOOTER_GAP = 8;
-    /** Width of the Done button. */
+    /** Width of the Done button, and of Delete zone. */
     private static final int DONE_WIDTH = 72;
+    private static final int DELETE_ZONE_WIDTH = 104;
+    /** Widest the drawer gets, and the room it leaves for the game on a narrower screen. */
+    private static final int DRAWER_WIDTH = 236;
+    private static final int GAME_ROOM = 24;
+    /** Inset of the list from the drawer's right edge, the gap between its rows, and the space below it. */
+    private static final int LIST_RIGHT = 4;
+    private static final int ROW_GAP = 2;
+    private static final int LIST_BOTTOM_GAP = 2;
+    /** Longest name a zone may get. */
+    private static final int NAME_MAX_LENGTH = 48;
+    /** The two Center buttons: the gap between them side by side, and the room their labels need beside the text. */
+    private static final int CENTER_GAP = 4;
+    private static final int CENTER_LABEL_ROOM = 6;
+    /** Rows of the Center buttons: side by side; else stacked, each row with its button's top. */
+    private static final int CENTER_ROW = 24;
+    private static final int STACKED_FIRST_ROW = 22;
+    private static final int STACKED_FIRST_Y = 3;
+    private static final int STACKED_SECOND_ROW = 21;
+    private static final int STACKED_SECOND_Y = 1;
+    /** Space below the size line; the gap kept between the size and the volume on one line, and inset of their room. */
+    private static final int SIZE_LINE_BOTTOM = 2;
+    private static final int SIZE_VOLUME_GAP = 8;
+    private static final int SIZE_ROOM_INSET = 4;
+    /** Gap between a number field's label and its spinner, and the room above and below a wrapped label. */
+    private static final int FIELD_LABEL_GAP = 8;
+    private static final int FIELD_TEXT_PAD = 7;
+    /** The dot beside the zone's name: its size and how far below the name's top it sits. */
+    private static final int TITLE_DOT = 6;
+    private static final int TITLE_DOT_Y = 1;
 
     private final Zone zone;
     /** The Delete button, which takes a second press. */
@@ -68,7 +97,7 @@ public class ZoneEditScreen extends BaseScreen {
             onClose();
             return;
         }
-        dw = Math.min(width - 24, 236);
+        dw = Math.min(width - GAME_ROOM, DRAWER_WIDTH);
         dx = width - dw;
 
         // Back is centered on the first line of the name.
@@ -76,13 +105,13 @@ public class ZoneEditScreen extends BaseScreen {
         titleX = back.getX() + back.getWidth() + TITLE_GAP;
 
         titleLines = titleLines();
-        addPanel(dx + PAD, panelTop(), dw - 14, panelHeight(), 2);
+        addPanel(dx + PAD, panelTop(), dw - PAD - LIST_RIGHT, panelHeight(), ROW_GAP);
         int w = panel.contentWidth();
         List<Row> rows = new ArrayList<>();
 
         rows.add(sectionRow(Theme.caps("filtercore.zone.name")));
         TextField name = new TextField(font, 0, 0, w, COMPACT_HEIGHT, Component.translatable("filtercore.zone.name"));
-        name.setMaxLength(48);
+        name.setMaxLength(NAME_MAX_LENGTH);
         name.setValue(zone.name);
         name.setResponder(s -> {
             zone.name = s;
@@ -97,8 +126,8 @@ public class ZoneEditScreen extends BaseScreen {
         // Side by side when both labels fit, otherwise one above the other at full width.
         Component onMe = Component.translatable("filtercore.zone.center_on_me");
         Component onTarget = Component.translatable("filtercore.zone.center_on_crosshair");
-        int half = (w - 4) / 2;
-        boolean stacked = Math.max(font.width(onMe), font.width(onTarget)) + 6 > half;
+        int half = (w - CENTER_GAP) / 2;
+        boolean stacked = Math.max(font.width(onMe), font.width(onTarget)) + CENTER_LABEL_ROOM > half;
         int buttonWidth = stacked ? w : half;
         FlatButton meButton = new FlatButton(Style.SECONDARY, onMe, 0, 0, buttonWidth, COMPACT_HEIGHT, () -> {
             if (minecraft.player == null) return;
@@ -109,17 +138,17 @@ public class ZoneEditScreen extends BaseScreen {
             () -> GameWorld.targetedBlock().ifPresent(pos -> moveTo(pos.getX(), pos.getY() - zone.height / 2, pos.getZ())))
             .tooltip(Component.translatable("filtercore.zone.center_on_crosshair.tooltip")), GameWorld.targetedBlock().isPresent());
         if (stacked) {
-            rows.add(new Row(22, (g, x, y, rw, h, hovered) -> {}).add(meButton, 0, 3));
-            rows.add(new Row(21, (g, x, y, rw, h, hovered) -> {}).add(targetButton, 0, 1));
+            rows.add(new Row(STACKED_FIRST_ROW, (g, x, y, rw, h, hovered) -> {}).add(meButton, 0, STACKED_FIRST_Y));
+            rows.add(new Row(STACKED_SECOND_ROW, (g, x, y, rw, h, hovered) -> {}).add(targetButton, 0, STACKED_SECOND_Y));
         } else {
-            rows.add(new Row(24, (g, x, y, rw, h, hovered) -> {}).add(meButton, 0).add(targetButton, w - half));
+            rows.add(new Row(CENTER_ROW, (g, x, y, rw, h, hovered) -> {}).add(meButton, 0).add(targetButton, w - half));
         }
 
         // Read each frame so they follow the fields below while typing. The volume goes on the right, or below the
         // size when they don't fit on one line.
         rows.add(new Row(() -> {
             List<FormattedCharSequence> lines = sizeLines(w);
-            return SECTION_TEXT_Y + textHeight(lines == null ? 1 : lines.size()) + 2;
+            return SECTION_TEXT_Y + textHeight(lines == null ? 1 : lines.size()) + SIZE_LINE_BOTTOM;
         }, (g, x, y, rw, h, hovered) -> {
             List<FormattedCharSequence> lines = sizeLines(rw);
             if (lines != null) {
@@ -156,7 +185,7 @@ public class ZoneEditScreen extends BaseScreen {
         int footerY = footerTop();
         boolean confirming = confirmDelete.isArmed(zone);
         button(Style.DANGER, Component.translatable(confirming ? "filtercore.zone.delete_confirm" : "filtercore.zone.delete"),
-            dx + PAD, footerY, 104, BUTTON_HEIGHT, () -> {
+            dx + PAD, footerY, DELETE_ZONE_WIDTH, BUTTON_HEIGHT, () -> {
                 if (confirmDelete.press(zone, () -> CoreConfig.deleteZone(zone))) onClose();
                 else refresh();
             }).selected(confirming).tooltip(Component.translatable("filtercore.zone.delete.tooltip"));
@@ -170,7 +199,7 @@ public class ZoneEditScreen extends BaseScreen {
 
     /** Height of the list, down to just above the footer divider. */
     private int panelHeight() {
-        return footerDividerY() - 2 - panelTop();
+        return footerDividerY() - LIST_BOTTOM_GAP - panelTop();
     }
 
     /** Top of the Delete zone and Done buttons. */
@@ -201,8 +230,8 @@ public class ZoneEditScreen extends BaseScreen {
     private List<FormattedCharSequence> sizeLines(int width) {
         String size = sizeLabel();
         String volume = volumeText(zone);
-        int room = width - 4;
-        if (font.width(size) + 8 + font.width(volume) <= room) return null;
+        int room = width - SIZE_ROOM_INSET;
+        if (font.width(size) + SIZE_VOLUME_GAP + font.width(volume) <= room) return null;
         List<FormattedCharSequence> lines = new ArrayList<>(wrap(colored(size, Theme.TEXT_FAINT), room));
         lines.addAll(wrap(colored(volume, Theme.TEXT_DIM), room));
         return lines;
@@ -235,15 +264,15 @@ public class ZoneEditScreen extends BaseScreen {
         Component label = Component.translatable(key);
         Component tooltip = Component.translatable(key + ".tooltip", Zone.MIN_SIZE, Zone.MAX_SIZE);
         // Label and hint wrap left of the spinner; the row grows to fit them.
-        int room = w - SPINNER_WIDTH - 8;
+        int room = w - SPINNER_WIDTH - FIELD_LABEL_GAP;
         Supplier<List<FormattedCharSequence>> lines = () -> {
             Component text = colored(label.getString(), Theme.TEXT_DIM);
             if (hint != null) text = Component.empty().append(text).append(" ").append(colored(hint.get(), Theme.TEXT_FAINT));
             return wrap(text, room);
         };
-        Row row = new Row(() -> Math.max(FIELD_ROW, textHeight(lines.get().size()) + 14), (g, x, y, rw, h, hovered) -> {
+        Row row = new Row(() -> Math.max(FIELD_ROW, textHeight(lines.get().size()) + 2 * FIELD_TEXT_PAD), (g, x, y, rw, h, hovered) -> {
             List<FormattedCharSequence> shown = lines.get();
-            drawLines(g, shown, x + 2, y + (h - textHeight(shown.size())) / 2, Theme.TEXT_DIM);
+            drawLines(g, shown, x + SECTION_TEXT_X, y + (h - textHeight(shown.size())) / 2, Theme.TEXT_DIM);
         });
         row.tooltip(tooltip);
         spinner(row, w - SPINNER_WIDTH, value, min, max, tooltip, v -> {
@@ -276,7 +305,7 @@ public class ZoneEditScreen extends BaseScreen {
         if (zone == null) return;
         int y = TITLE_TOP;
         int color = ZoneColors.of(zone);
-        Theme.dot(g, titleX, y + 1, 6, color);
+        Theme.dot(g, titleX, y + TITLE_DOT_Y, TITLE_DOT, color);
         List<FormattedCharSequence> name = wrap(zone.name, titleWidth());
         drawLines(g, name, titleX + TITLE_TEXT_X, y, color);
         if (name.size() != titleLines) { // the name was edited onto more or fewer lines

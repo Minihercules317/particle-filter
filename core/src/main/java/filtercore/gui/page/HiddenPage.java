@@ -111,7 +111,7 @@ public class HiddenPage extends Page {
             KindMenu.AddBox first = boxes.get(0).addBox();
             idInput = screen.addRenderableWidget(new TextField(screen.font(), cx, bodyTop, buttonsX - BUTTON_GAP - cx, BUTTON_HEIGHT, Component.translatable(first.labelKey())));
             idInput.setMaxLength(256);
-            idInput.setHint(Component.translatable(first.hintKey()).withStyle(s -> s.withColor(Theme.TEXT_FAINT & 0xFFFFFF)));
+            idInput.setHint(Component.translatable(first.hintKey()).withStyle(s -> s.withColor(Theme.rgb(Theme.TEXT_FAINT))));
             idInput.setValue(idInputText);
             idInput.setResponder(s -> {
                 idInputText = s;
@@ -133,7 +133,7 @@ public class HiddenPage extends Page {
     /** Text that is no kind's valid entry turns red. */
     private void showValidity() {
         boolean valid = idInputText.isBlank() || kindsWithBoxes().stream().anyMatch(k -> k.addBox().enter().apply(idInputText) != null);
-        idInput.setTextColor((valid ? Theme.TEXT : Theme.DANGER) & 0xFFFFFF);
+        idInput.setTextColor(Theme.rgb(valid ? Theme.TEXT : Theme.DANGER));
     }
 
     /** Hides [entry] of [kind], read from the box, everywhere and empties the box; null (text that isn't valid) does nothing. */

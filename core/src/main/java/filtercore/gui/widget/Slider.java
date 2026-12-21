@@ -19,6 +19,8 @@ public class Slider extends AbstractSliderButton {
 
     public static final int HEIGHT = 10;
     private static final int TRACK = 4;
+    /** Inset of the track from the slider's left and right edges. */
+    private static final int TRACK_INSET = 1;
     /** Vanilla maps the mouse to the value across the width minus this much on each side; the knob's center follows. */
     private static final int MOUSE_INSET = 4;
 
@@ -111,12 +113,12 @@ public class Slider extends AbstractSliderButton {
 
     @Override
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        float h = hover.to(active && isHoveredOrFocused() ? 1 : 0, 16);
+        float h = hover.to(active && isHoveredOrFocused() ? 1 : 0, Anim.FADE);
         int x = getX(), y = getY(), w = getWidth();
         int knobCenter = x + MOUSE_INSET + (int) Math.round(value * (w - 2 * MOUSE_INSET));
         int trackY = y + (HEIGHT - TRACK) / 2;
-        Theme.rect(g, x + 1, trackY, w - 2, TRACK, TRACK / 2, Theme.mix(0xFF3A3F48, 0xFF4A505B, h));
-        Theme.rect(g, x + 1, trackY, Math.max(TRACK, knobCenter - x - 1), TRACK, TRACK / 2, Theme.mix(Theme.ACCENT_DARK, 0xFF1C7A6F, h));
+        Theme.rect(g, x + TRACK_INSET, trackY, w - 2 * TRACK_INSET, TRACK, TRACK / 2, Theme.mix(Theme.SWITCH_TRACK, Theme.SWITCH_TRACK_HOVER, h));
+        Theme.rect(g, x + TRACK_INSET, trackY, Math.max(TRACK, knobCenter - x - TRACK_INSET), TRACK, TRACK / 2, Theme.mix(Theme.ACCENT_DARK, Theme.ACCENT_DARK_HOVER, h));
         Theme.dot(g, knobCenter - HEIGHT / 2, y, HEIGHT, Theme.mix(Theme.ACCENT, Theme.ACCENT_HOVER, h));
     }
 }

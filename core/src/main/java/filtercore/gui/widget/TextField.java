@@ -15,11 +15,18 @@ public class TextField extends net.minecraft.client.gui.components.EditBox {
     private boolean drawingText;
     //?}
 
+    /** Corner radius of the box. */
+    private static final int RADIUS = 3;
+    /** Inset of the text from the box's left and right edges, as vanilla draws it. */
+    private static final int TEXT_INSET = 4;
+    /** Inset of the clip that keeps a long hint inside the box. */
+    private static final int CLIP_INSET = 2;
+
     public TextField(Font font, int x, int y, int width, int height, Component name) {
         super(font, x, y, width, height, name);
         //? if >1.20.1
         setTextShadow(false); // 1.20.1 always draws text box text with a shadow
-        setTextColor(Theme.TEXT & 0xFFFFFF);
+        setTextColor(Theme.rgb(Theme.TEXT));
     }
 
     public TextField tooltip(Component tooltip) {
@@ -37,17 +44,17 @@ public class TextField extends net.minecraft.client.gui.components.EditBox {
 
     @Override
     public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        float f = focus.to(isFocused() ? 1 : 0, 16);
+        float f = focus.to(isFocused() ? 1 : 0, Anim.FADE);
         int border = Theme.mix(isHovered() ? Theme.CONTROL_HOVER : Theme.CONTROL, Theme.ACCENT, f);
-        Theme.outlined(g, getX(), getY(), getWidth(), getHeight(), 3, border, Theme.FIELD);
+        Theme.outlined(g, getX(), getY(), getWidth(), getHeight(), RADIUS, border, Theme.FIELD);
         // Vanilla doesn't clip the hint, so a long one would run past the field.
-        g.enableScissor(getX() + 2, getY(), getX() + getWidth() - 2, getY() + getHeight());
+        g.enableScissor(getX() + CLIP_INSET, getY(), getX() + getWidth() - CLIP_INSET, getY() + getHeight());
         //? if >1.20.1 {
         // Vanilla insets bordered text by 4 px but only reserves that space while it also draws its frame;
         // narrowing the box for the draw keeps long text inside the field.
         int width = getWidth();
         drawingText = true;
-        setWidth(width - 8);
+        setWidth(width - 2 * TEXT_INSET);
         try {
             super.renderWidget(g, mouseX, mouseY, partialTick);
         } finally {
@@ -59,8 +66,8 @@ public class TextField extends net.minecraft.client.gui.components.EditBox {
         // Clicks still see a bordered box, which places the cursor right.
         int x = getX(), y = getY(), width = getWidth();
         setBordered(false);
-        setPosition(x + 4, y + (getHeight() - 8) / 2);
-        setWidth(width - 8);
+        setPosition(x + TEXT_INSET, y + (getHeight() - Theme.TEXT_HEIGHT) / 2);
+        setWidth(width - 2 * TEXT_INSET);
         try {
             super.renderWidget(g, mouseX, mouseY, partialTick);
         } finally {

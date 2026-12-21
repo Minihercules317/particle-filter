@@ -35,6 +35,27 @@ public class FlatButton extends AbstractButton {
     //?} else
     //public static final int TOOLTIP_DELAY = 350;
 
+    /** Corner radius of buttons at least {@link #ROUND_HEIGHT} tall, and of smaller ones. */
+    private static final int RADIUS = 3;
+    private static final int SMALL_RADIUS = 2;
+    private static final int ROUND_HEIGHT = 16;
+    /** Room kept between a label and the button's left and right edges. */
+    private static final int LABEL_PAD = 3;
+    /** Inset of a running progress bar from the button's edges. */
+    private static final int PROGRESS_INSET = 1;
+    /** A page link: its text's left inset, the room right of the text or badge, and the gap between text and badge. */
+    private static final int NAV_TEXT_X = 10;
+    private static final int NAV_RIGHT = 6;
+    private static final int NAV_BADGE_GAP = 6;
+    /** The bar marking the current page: its width, and its inset from the button's top and bottom. */
+    private static final int NAV_BAR_WIDTH = 2;
+    private static final int NAV_BAR_INSET = 4;
+    /** A choice's dot: its left inset and size; then the gap to the text. */
+    private static final int OPTION_DOT_X = 6;
+    private static final int OPTION_DOT = 6;
+    private static final int OPTION_DOT_GAP = 5;
+    private static final int OPTION_TEXT_X = OPTION_DOT_X + OPTION_DOT + OPTION_DOT_GAP;
+
     private final Style style;
     private final Runnable onPress;
     private final Anim hover = new Anim(0);
@@ -78,9 +99,9 @@ public class FlatButton extends AbstractButton {
     @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         Font font = Minecraft.getInstance().font;
-        float h = hover.to(active && isHoveredOrFocused() ? 1 : 0, 16);
+        float h = hover.to(active && isHoveredOrFocused() ? 1 : 0, Anim.FADE);
         int x = getX(), y = getY(), w = getWidth(), ht = getHeight();
-        int radius = ht >= 16 ? 3 : 2;
+        int radius = ht >= ROUND_HEIGHT ? RADIUS : SMALL_RADIUS;
         int textColor = Theme.TEXT;
 
         switch (style) {
@@ -99,8 +120,8 @@ public class FlatButton extends AbstractButton {
             }
             case DANGER -> {
                 if (selected) {
-                    Theme.rect(g, x, y, w, ht, radius, Theme.mix(Theme.DANGER, 0xFFFF8A8A, h));
-                    textColor = 0xFF2A0E0E;
+                    Theme.rect(g, x, y, w, ht, radius, Theme.mix(Theme.DANGER, Theme.DANGER_HOVER, h));
+                    textColor = Theme.ON_DANGER;
                 } else {
                     Theme.rect(g, x, y, w, ht, radius, Theme.mix(Theme.DANGER_BG, Theme.DANGER_BG_HOVER, h));
                     textColor = active ? Theme.DANGER : Theme.TEXT_FAINT;
@@ -113,7 +134,7 @@ public class FlatButton extends AbstractButton {
             case NAV -> {
                 if (selected) Theme.rect(g, x, y, w, ht, radius, Theme.CARD_HOVER);
                 else if (h > 0) Theme.rect(g, x, y, w, ht, radius, Theme.fade(Theme.CARD, h));
-                if (selected) Theme.rect(g, x, y + 4, 2, ht - 8, 1, Theme.ACCENT);
+                if (selected) Theme.rect(g, x, y + NAV_BAR_INSET, NAV_BAR_WIDTH, ht - 2 * NAV_BAR_INSET, NAV_BAR_WIDTH / 2, Theme.ACCENT);
                 textColor = selected ? Theme.TEXT : Theme.mix(Theme.TEXT_DIM, Theme.TEXT, h);
             }
             case OPTION -> {
@@ -124,27 +145,27 @@ public class FlatButton extends AbstractButton {
         }
 
         if (progress >= 0) {
-            int filled = Math.round((w - 2) * Math.min(1, progress));
+            int filled = Math.round((w - 2 * PROGRESS_INSET) * Math.min(1, progress));
             Theme.rect(g, x, y, w, ht, radius, Theme.CONTROL);
-            if (filled > 0) Theme.rect(g, x + 1, y + 1, filled, ht - 2, Math.max(0, radius - 1), Theme.ACCENT_DARK);
+            if (filled > 0) Theme.rect(g, x + PROGRESS_INSET, y + PROGRESS_INSET, filled, ht - 2 * PROGRESS_INSET, Math.max(0, radius - PROGRESS_INSET), Theme.ACCENT_DARK);
             textColor = Theme.TEXT;
         }
 
-        int textY = y + (ht - 8) / 2;
+        int textY = y + (ht - Theme.TEXT_HEIGHT) / 2;
         String label = getMessage().getString();
         switch (style) {
             case NAV -> {
-                int badgeWidth = badge == null ? 0 : font.width(badge) + 6;
-                Theme.text(g, font, Theme.fit(font, label, w - 16 - badgeWidth), x + 10, textY, textColor);
+                int badgeWidth = badge == null ? 0 : font.width(badge) + NAV_BADGE_GAP;
+                Theme.text(g, font, Theme.fit(font, label, w - NAV_TEXT_X - NAV_RIGHT - badgeWidth), x + NAV_TEXT_X, textY, textColor);
                 if (badge != null) {
-                    Theme.text(g, font, badge, x + w - 6 - font.width(badge), textY, selected ? Theme.ACCENT : Theme.TEXT_FAINT);
+                    Theme.text(g, font, badge, x + w - NAV_RIGHT - font.width(badge), textY, selected ? Theme.ACCENT : Theme.TEXT_FAINT);
                 }
             }
             case OPTION -> {
-                Theme.dot(g, x + 6, y + (ht - 6) / 2, 6, selected ? Theme.ACCENT : Theme.mix(Theme.CONTROL, Theme.CONTROL_HOVER, h));
-                Theme.text(g, font, Theme.fit(font, label, w - 20), x + 17, textY, textColor);
+                Theme.dot(g, x + OPTION_DOT_X, y + (ht - OPTION_DOT) / 2, OPTION_DOT, selected ? Theme.ACCENT : Theme.mix(Theme.CONTROL, Theme.CONTROL_HOVER, h));
+                Theme.text(g, font, Theme.fit(font, label, w - OPTION_TEXT_X - LABEL_PAD), x + OPTION_TEXT_X, textY, textColor);
             }
-            default -> Theme.centered(g, font, Theme.fit(font, label, w - 6), x + w / 2, textY, textColor);
+            default -> Theme.centered(g, font, Theme.fit(font, label, w - 2 * LABEL_PAD), x + w / 2, textY, textColor);
         }
     }
 

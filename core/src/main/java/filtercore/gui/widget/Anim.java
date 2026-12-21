@@ -5,6 +5,9 @@ import net.minecraft.Util;
 /** A value that eases toward a target over real time, for hover fades and sliding toggles. */
 public final class Anim {
 
+    /** The speed of hover and focus fades. */
+    public static final float FADE = 16;
+
     private float value;
     private long lastMillis = -1;
 

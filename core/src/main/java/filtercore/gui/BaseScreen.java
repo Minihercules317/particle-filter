@@ -401,7 +401,7 @@ public abstract class BaseScreen extends Screen {
 
     /** [text] in [color], for building wrapped text with more than one color. */
     public static MutableComponent colored(String text, int color) {
-        return Component.literal(text).withStyle(s -> s.withColor(color & 0xFFFFFF));
+        return Component.literal(text).withStyle(s -> s.withColor(Theme.rgb(color)));
     }
 
     /** One part of a line of details, such as a size or a count, drawn in [color]. */

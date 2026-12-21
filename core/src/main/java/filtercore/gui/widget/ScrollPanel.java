@@ -79,6 +79,17 @@ public class ScrollPanel extends ContainerWidget {
     }
 
     private static final int SCROLLBAR_SPACE = 8;
+    /** Width of the scroll bar, at the panel's right edge. */
+    private static final int BAR_WIDTH = 3;
+    /** Shortest the scroll bar's thumb gets. */
+    private static final int MIN_THUMB = 16;
+    /** How far left of the bar the mouse still lights the thumb up. */
+    private static final int BAR_HOVER_REACH = 4;
+    /** Width at the panel's right edge where a press grabs the bar. */
+    private static final int BAR_GRAB_WIDTH = SCROLLBAR_SPACE - 2;
+    /** How far one notch of the mouse wheel scrolls, and how fast scrolling eases there ({@link Anim#to}). */
+    private static final int SCROLL_STEP = 28;
+    private static final float SCROLL_EASE = 20;
     private static final long TOOLTIP_DELAY_MS = 450;
 
     private final int gap;
@@ -164,7 +175,7 @@ public class ScrollPanel extends ContainerWidget {
         float dt = lastFrame < 0 ? 1 : (now - lastFrame) / 1000f;
         lastFrame = now;
         targetScroll = clampScroll(targetScroll);
-        scroll += (targetScroll - scroll) * Math.min(1, dt * 20);
+        scroll += (targetScroll - scroll) * Math.min(1, dt * SCROLL_EASE);
         if (Math.abs(targetScroll - scroll) < 0.3) scroll = targetScroll;
         layout();
 
@@ -197,12 +208,17 @@ public class ScrollPanel extends ContainerWidget {
     private void renderScrollbar(GuiGraphics g, int mouseX, int mouseY) {
         double max = maxScroll();
         if (max <= 0) return;
-        int trackX = getX() + getWidth() - 3;
-        int thumbHeight = Math.max(16, (int) ((long) getHeight() * getHeight() / contentHeight()));
+        int trackX = getX() + getWidth() - BAR_WIDTH;
+        int thumbHeight = thumbHeight();
         int thumbY = getY() + (int) ((getHeight() - thumbHeight) * (scroll / max));
-        boolean active = draggingBar || (isMouseOver(mouseX, mouseY) && mouseX >= trackX - 4);
-        Theme.rect(g, trackX, getY(), 3, getHeight(), 1, Theme.fade(Theme.CONTROL, 0.4f));
-        Theme.rect(g, trackX, thumbY, 3, thumbHeight, 1, active ? 0xFF5A626E : 0xFF3E444E);
+        boolean active = draggingBar || (isMouseOver(mouseX, mouseY) && mouseX >= trackX - BAR_HOVER_REACH);
+        Theme.rect(g, trackX, getY(), BAR_WIDTH, getHeight(), BAR_WIDTH / 2, Theme.fade(Theme.CONTROL, 0.4f));
+        Theme.rect(g, trackX, thumbY, BAR_WIDTH, thumbHeight, BAR_WIDTH / 2, active ? Theme.SCROLL_THUMB_ACTIVE : Theme.SCROLL_THUMB);
+    }
+
+    /** The thumb's height: the share of the content the panel shows, at least {@link #MIN_THUMB}. */
+    private int thumbHeight() {
+        return Math.max(MIN_THUMB, (int) ((long) getHeight() * getHeight() / Math.max(1, contentHeight())));
     }
 
     private void updateRowTooltip(Row row, long now) {
@@ -224,7 +240,7 @@ public class ScrollPanel extends ContainerWidget {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (!isMouseOver(mouseX, mouseY)) return false;
-        if (maxScroll() > 0 && mouseX >= getX() + getWidth() - SCROLLBAR_SPACE + 2 && button == 0) {
+        if (maxScroll() > 0 && mouseX >= getX() + getWidth() - BAR_GRAB_WIDTH && button == 0) {
             draggingBar = true;
             scrollToMouse(mouseY);
             return true;
@@ -255,7 +271,7 @@ public class ScrollPanel extends ContainerWidget {
 
     private void scrollToMouse(double mouseY) {
         double max = maxScroll();
-        int thumbHeight = Math.max(16, (int) ((long) getHeight() * getHeight() / Math.max(1, contentHeight())));
+        int thumbHeight = thumbHeight();
         double fraction = (mouseY - getY() - thumbHeight / 2.0) / Math.max(1, getHeight() - thumbHeight);
         setScrollAmount(fraction * max);
     }
@@ -268,7 +284,7 @@ public class ScrollPanel extends ContainerWidget {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
     *///?}
         if (!isMouseOver(mouseX, mouseY) || maxScroll() <= 0) return false;
-        targetScroll = clampScroll(targetScroll - scrollY * 28);
+        targetScroll = clampScroll(targetScroll - scrollY * SCROLL_STEP);
         return true;
     }
 
