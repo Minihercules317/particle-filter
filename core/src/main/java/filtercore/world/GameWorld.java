@@ -10,6 +10,7 @@ import net.minecraft.world.phys.HitResult;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /** Reads from the game which world and dimension the player is in ({@link WorldKey} holds them) and what they look at. */
 public final class GameWorld {
@@ -21,7 +22,7 @@ public final class GameWorld {
         Minecraft mc = Minecraft.getInstance();
         String world = null;
         String dimension = null;
-        String legacyKey = null;
+        Supplier<String> legacyKey = () -> null;
         if (mc.level != null) {
             ServerData server = mc.getCurrentServer();
             IntegratedServer local = mc.getSingleplayerServer();
@@ -30,7 +31,8 @@ public final class GameWorld {
             } else if (local != null) {
                 Path folder = local.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
                 world = folder.getFileName().toString();
-                legacyKey = WorldKey.legacyKey(folder, local.getWorldData().getLevelName());
+                String name = local.getWorldData().getLevelName();
+                legacyKey = () -> WorldKey.legacyKey(folder, name); // looks at the disk: only when the world changes
             } else {
                 world = "unknown";
             }

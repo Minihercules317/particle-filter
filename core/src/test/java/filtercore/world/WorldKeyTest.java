@@ -24,13 +24,13 @@ class WorldKeyTest {
 
     @BeforeEach
     void outsideAWorld() {
-        WorldKey.set(null, null, null);
+        WorldKey.set(null, null);
     }
 
     @AfterEach
     void cleanUp() {
         unsubscribe.forEach(Runnable::run);
-        WorldKey.set(null, null, null);
+        WorldKey.set(null, null);
     }
 
     private void listen(String name) {
@@ -39,7 +39,7 @@ class WorldKeyTest {
 
     @Test
     void joiningAWorldChangesWorldAndDimension() {
-        WorldKey.Change change = WorldKey.set("play.example.net", "minecraft:overworld", null);
+        WorldKey.Change change = WorldKey.set("play.example.net", "minecraft:overworld");
 
         assertEquals("play.example.net", WorldKey.world());
         assertEquals("minecraft:overworld", WorldKey.dimension());
@@ -54,16 +54,16 @@ class WorldKeyTest {
         listen("first");
         listen("second");
 
-        WorldKey.set("w", "minecraft:overworld", null);
+        WorldKey.set("w", "minecraft:overworld");
 
         assertEquals(List.of("first:w/minecraft:overworld", "second:w/minecraft:overworld"), calls);
     }
 
     @Test
     void anotherDimensionInTheSameWorldIsNotANewWorld() {
-        WorldKey.set("w", "minecraft:overworld", null);
+        WorldKey.set("w", "minecraft:overworld");
 
-        WorldKey.Change change = WorldKey.set("w", "minecraft:the_nether", null);
+        WorldKey.Change change = WorldKey.set("w", "minecraft:the_nether");
 
         assertFalse(change.worldChanged());
         assertTrue(change.dimensionChanged());
@@ -72,20 +72,20 @@ class WorldKeyTest {
 
     @Test
     void sameWorldAndDimensionChangeNothing() {
-        WorldKey.set("w", "minecraft:overworld", null);
+        WorldKey.set("w", "minecraft:overworld");
         listen("listener");
 
-        assertNull(WorldKey.set("w", "minecraft:overworld", "old name"));
+        assertNull(WorldKey.set("w", "minecraft:overworld", () -> "old name"));
 
         assertEquals(List.of(), calls);
     }
 
     @Test
     void leavingAWorldIsAChange() {
-        WorldKey.set("w", "minecraft:overworld", null);
+        WorldKey.set("w", "minecraft:overworld");
         listen("listener");
 
-        WorldKey.Change change = WorldKey.set(null, null, null);
+        WorldKey.Change change = WorldKey.set(null, null);
 
         assertTrue(change.worldChanged());
         assertFalse(WorldKey.inWorld());
@@ -97,16 +97,33 @@ class WorldKeyTest {
         Runnable remove = WorldKey.onChange(change -> calls.add("removed"));
         remove.run();
 
-        WorldKey.set("w", "minecraft:overworld", null);
+        WorldKey.set("w", "minecraft:overworld");
 
         assertEquals(List.of(), calls);
     }
 
     @Test
     void theLegacyKeyIsPassedOn() {
-        WorldKey.Change change = WorldKey.set("My World (1)", "minecraft:overworld", "My World");
+        WorldKey.Change change = WorldKey.set("My World (1)", "minecraft:overworld", () -> "My World");
 
         assertEquals("My World", change.legacyKey());
+    }
+
+    @Test
+    void theLegacyKeyIsWorkedOutOnlyWhenTheWorldChanges() {
+        // Working it out looks at the disk, and the game sets the world every tick.
+        List<String> asked = new ArrayList<>();
+        java.util.function.Supplier<String> legacyKey = () -> {
+            asked.add("asked");
+            return "My World";
+        };
+
+        WorldKey.set("My World (1)", "minecraft:overworld", legacyKey);
+        WorldKey.set("My World (1)", "minecraft:overworld", legacyKey);
+        WorldKey.Change dimension = WorldKey.set("My World (1)", "minecraft:the_nether", legacyKey);
+
+        assertEquals(1, asked.size());
+        assertNull(dimension.legacyKey());
     }
 
     // ---- the key singleplayer zones had before 1.3.0 ----

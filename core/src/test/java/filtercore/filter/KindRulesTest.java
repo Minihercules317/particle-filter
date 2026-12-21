@@ -37,7 +37,7 @@ class KindRulesTest {
     void leaveTheWorld() {
         cleanUp.forEach(Runnable::run);
         KindRules.setShowAll(false);
-        WorldKey.set(null, null, null);
+        WorldKey.set(null, null);
     }
 
     /** A zone over blocks [0, 4) on every axis, hiding [particle] and the plain kind's [plain]. */

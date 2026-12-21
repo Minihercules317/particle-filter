@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The world and dimension the player is in, which zones are kept under: the server's address, or the save's folder
@@ -17,7 +18,7 @@ public final class WorldKey {
 
     /**
      * One change of world or dimension. [legacyKey] is the key this world's zones had before 1.3.0, if they should
-     * move to [world] ({@link #legacyKey}); null otherwise.
+     * move to [world] ({@link #legacyKey}); null otherwise, and always null when only the dimension changed.
      */
     public record Change(String oldWorld, String oldDimension, String world, String dimension, String legacyKey) {
         public boolean worldChanged() {
@@ -56,13 +57,20 @@ public final class WorldKey {
         return () -> listeners.remove(listener);
     }
 
+    /** {@link #set(String, String, Supplier)} for a world with no key from before 1.3.0. */
+    public static Change set(String newWorld, String newDimension) {
+        return set(newWorld, newDimension, () -> null);
+    }
+
     /**
      * Makes [newWorld] and [newDimension] current and tells the listeners. Returns the change, or null if both were
-     * already current.
+     * already current. [legacyKey] gives the world's key from before 1.3.0 ({@link #legacyKey}); it may look at the
+     * disk, and this runs every tick, so it is asked only when the world changes.
      */
-    public static Change set(String newWorld, String newDimension, String legacyKey) {
+    public static Change set(String newWorld, String newDimension, Supplier<String> legacyKey) {
         if (Objects.equals(newWorld, world) && Objects.equals(newDimension, dimension)) return null;
-        Change change = new Change(world, dimension, newWorld, newDimension, legacyKey);
+        String legacy = Objects.equals(newWorld, world) ? null : legacyKey.get();
+        Change change = new Change(world, dimension, newWorld, newDimension, legacy);
         world = newWorld;
         dimension = newDimension;
         for (Consumer<Change> listener : listeners) listener.accept(change);

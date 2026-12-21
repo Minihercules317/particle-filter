@@ -42,7 +42,7 @@ class PfConfigFileTest {
         PfConfig.replacer = REAL_REPLACER;
         PfConfig.clock = System::nanoTime;
         PfConfig.setTagSource(() -> EntryPattern.TagCheck.NONE);
-        WorldKey.set(null, null, null);
+        WorldKey.set(null, null);
     }
 
     @Test
@@ -170,7 +170,7 @@ class PfConfigFileTest {
         // The zone editor tells the scan to stop fitting a zone the player sized by hand.
         Path file = dir.resolve("particlefilter.json");
         PfConfig.load(file);
-        WorldKey.set("World", "minecraft:overworld", null);
+        WorldKey.set("World", "minecraft:overworld");
         Zone zone = PfConfig.createZone(0, 0, 0, 4, 4, 4);
         List<String> calls = new ArrayList<>();
         cleanUp.add(PfConfig.onZoneEditedByHand(z -> calls.add("edited " + z.name)));
@@ -272,7 +272,7 @@ class PfConfigFileTest {
         Files.writeString(file, "{\"zones\": [{\"id\": \"a\", \"world\": \"My World\"}]}");
         PfConfig.load(file);
 
-        PfConfig.onWorldChange(WorldKey.set("My World (1)", "minecraft:overworld", "My World"));
+        PfConfig.onWorldChange(WorldKey.set("My World (1)", "minecraft:overworld", () -> "My World"));
 
         assertEquals(List.of("My World (1)"), PfConfig.zones().stream().map(z -> z.world).toList());
     }
@@ -290,9 +290,9 @@ class PfConfigFileTest {
         PfConfig.load(file);
 
         assertEquals(List.of(), PfConfig.zonesHere(), "outside a world");
-        WorldKey.set("w", "minecraft:overworld", null);
+        WorldKey.set("w", "minecraft:overworld");
         assertEquals(List.of("a"), PfConfig.zonesHere().stream().map(z -> z.id).toList());
-        WorldKey.set("w", "minecraft:the_nether", null);
+        WorldKey.set("w", "minecraft:the_nether");
         assertEquals(List.of("b"), PfConfig.zonesHere().stream().map(z -> z.id).toList());
     }
 
@@ -301,7 +301,7 @@ class PfConfigFileTest {
         PfConfig.load(dir.resolve("particlefilter.json"));
 
         assertNull(PfConfig.createZone(0, 0, 0, 3, 3, 3), "outside a world");
-        WorldKey.set("w", "minecraft:the_end", null);
+        WorldKey.set("w", "minecraft:the_end");
         Zone first = PfConfig.createZone(0, 0, 0, 3, 3, 3);
         Zone second = PfConfig.createZone(10, 0, 0, 3, 3, 3);
 
@@ -543,7 +543,7 @@ class PfConfigFileTest {
         Path file = dir.resolve("particlefilter.json");
         Files.writeString(file, "{\"hiddenParticles\": [\"create:belt\"]}");
         PfConfig.load(file);
-        WorldKey.set("World", "minecraft:overworld", null);
+        WorldKey.set("World", "minecraft:overworld");
         Zone zone = PfConfig.createZone(0, 0, 0, 4, 4, 4);
         PfConfig.setHiddenInZone(zone, PARTICLES, "create:belt", true);
 
