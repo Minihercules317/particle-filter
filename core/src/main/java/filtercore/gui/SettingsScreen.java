@@ -5,7 +5,6 @@ import filtercore.api.SettingSwitch;
 import filtercore.gui.widget.FlatButton.Style;
 import filtercore.gui.widget.ScrollPanel.Row;
 import filtercore.gui.widget.Toggle;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -18,18 +17,11 @@ import java.util.List;
  * {@link ModuleRegistries#SETTINGS} (today walking while a menu screen is open, and lines to zones). In a
  * world it also opens the menu itself.
  */
-public class SettingsScreen extends BaseScreen {
+public class SettingsScreen extends DialogScreen {
 
-    /** Inset of the Back button from the window's top left, gap between it and the title, and space below the list. */
-    private static final int PAD = 10;
-    /** Inset of the divider and the list from the window's left edge (and the divider's from the right). */
-    private static final int LIST_X = 12;
-    /** Top of the divider under the title, from the window top. */
-    private static final int DIVIDER_Y = 31;
-    /** Top of the list, from the window top. */
-    private static final int LIST_TOP = DIVIDER_Y + 5;
     private static final int WIDTH = 320;
     private static final int HEIGHT = 240;
+    private static final int ROW_GAP = 3;
     /** Space above a setting's name, and the same below its description. */
     private static final int CARD_TEXT_Y = 7;
     /** Gap between a setting's text and its switch, and between the switch and the card's right edge. */
@@ -37,24 +29,12 @@ public class SettingsScreen extends BaseScreen {
     /** Width of the button that opens the menu. */
     private static final int OPEN_MENU_WIDTH = 140;
 
-    private int wx, wy, ww, wh;
-    private int titleX;
-
     public SettingsScreen(Screen parent) {
-        super(Component.translatable("filtercore.settings.title"), parent);
+        super(Component.translatable("filtercore.settings.title"), parent, WIDTH, HEIGHT, ROW_GAP);
     }
 
     @Override
-    protected void init() {
-        ww = Math.min(width - 16, WIDTH);
-        wh = Math.min(height - 16, HEIGHT);
-        wx = (width - ww) / 2;
-        wy = (height - wh) / 2;
-
-        var back = backButton(wx + PAD, wy + PAD);
-        titleX = back.getX() + back.getWidth() + PAD;
-        addPanel(wx + LIST_X, wy + LIST_TOP, ww - 18, wh - LIST_TOP - PAD, 3);
-        int w = panel.contentWidth();
+    protected List<Row> rows(int w) {
         List<Row> rows = new ArrayList<>();
         for (SettingSwitch setting : ModuleRegistries.SETTINGS.all()) rows.add(settingRow(setting, w));
         if (minecraft.level != null) {
@@ -63,7 +43,7 @@ public class SettingsScreen extends BaseScreen {
                 () -> minecraft.setScreen(new FilterMenuScreen(this, null))), (w - OPEN_MENU_WIDTH) / 2);
             rows.add(open);
         }
-        setRows(rows);
+        return rows;
     }
 
     /**
@@ -85,19 +65,5 @@ public class SettingsScreen extends BaseScreen {
         });
         row.add(new Toggle(0, 0, setting.value().getAsBoolean(), Component.translatable(base), setting.set()), switchX);
         return row;
-    }
-
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, Theme.SCRIM);
-        Theme.rect(g, wx, wy, ww, wh, WINDOW_RADIUS, Theme.WINDOW);
-    }
-
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
-        // Centered on the Back button.
-        Theme.text(g, font, title, titleX, wy + PAD + (SMALL_BUTTON_HEIGHT - textHeight(1)) / 2, Theme.TEXT);
-        g.fill(wx + LIST_X, wy + DIVIDER_Y, wx + ww - LIST_X, wy + DIVIDER_Y + 1, Theme.DIVIDER);
     }
 }
