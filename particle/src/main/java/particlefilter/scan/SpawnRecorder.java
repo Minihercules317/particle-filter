@@ -44,7 +44,7 @@ public final class SpawnRecorder {
     }
 
     /** Everything recorded for one particle; [shown] or [hidden] is null when none of that kind spawned. */
-    public record Recorded(String particle, boolean typed, Spawns shown, Spawns hidden) {
+    public record Recorded(String particle, Spawns shown, Spawns hidden) {
         public Spawns all() {
             return Spawns.merge(shown, hidden);
         }
@@ -77,7 +77,6 @@ public final class SpawnRecorder {
     }
 
     private static final class Entry {
-        boolean typed;
         final Builder shown = new Builder();
         final Builder hidden = new Builder();
     }
@@ -105,7 +104,7 @@ public final class SpawnRecorder {
         }
     }
 
-    public void record(String particle, boolean typed, double x, double y, double z, boolean hidden) {
+    public void record(String particle, double x, double y, double z, boolean hidden) {
         Scan s = scan;
         if (s == null) return;
         double distSq = s.center.distanceToSqr(x, y, z);
@@ -113,16 +112,14 @@ public final class SpawnRecorder {
         synchronized (this) {
             if (scan != s) return; // stopped or replaced while waiting for the lock
             Entry e = entries.computeIfAbsent(particle, k -> new Entry());
-            e.typed = typed;
             (hidden ? e.hidden : e.shown).add(x, y, z, distSq);
         }
     }
 
-    /** What was recorded, most frequent first. */
+    /** What was recorded, in no particular order. */
     public synchronized List<Recorded> collect() {
         List<Recorded> list = new ArrayList<>();
-        entries.forEach((particle, e) -> list.add(new Recorded(particle, e.typed, e.shown.build(), e.hidden.build())));
-        list.sort((a, b) -> Integer.compare(b.all().count(), a.all().count()));
+        entries.forEach((particle, e) -> list.add(new Recorded(particle, e.shown.build(), e.hidden.build())));
         return list;
     }
 }

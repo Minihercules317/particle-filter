@@ -16,6 +16,7 @@ import particlefilter.filter.SpawnObservers;
 import particlefilter.gui.RuleNames;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -60,6 +61,7 @@ public final class ParticleScanner implements Scanner {
             list.add(new ScanResult(ParticlePattern.KIND, r.particle(), all.count(), hiddenCount, all.count(), all.box(), all.nearest(),
                 blocks(all), blocks(r.shown())));
         }
+        list.sort(Comparator.comparingInt(ScanResult::count).reversed());
         list.forEach(r -> LOGGER.info("Scan: {} x {}{}, {} hidden", r.count(), r.key(), ParticleKey.isTyped(r.key()) ? "" : " (untyped)", r.hiddenCount()));
         return list;
     }
@@ -81,7 +83,7 @@ public final class ParticleScanner implements Scanner {
 
         @Override
         public void spawned(String key, boolean typed, double x, double y, double z, boolean hidden) {
-            recorder.record(key, typed, x, y, z, hidden);
+            recorder.record(key, x, y, z, hidden);
         }
     };
 

@@ -10,6 +10,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -28,6 +29,7 @@ import particlefilter.filter.SpawnObservers;
  * - createParticle: typed particles (by particle type id, with the block for block-dust particles)
  * - add: particles a mod constructs itself without a type (by class name)
  * - destroy / crack: block breaking and mining particles, skipped entirely when everything from the block is hidden
+ * - addBlockHitEffects: the loader's call around crack, where a mod may draw its block's mining particles itself instead
  * Particles made from a block (block dust, and whatever destroy or crack adds) are named with their block too
  * ({@link ParticleKey}), so rules and scans can tell one block's apart from another's. What a call is in the middle
  * of, for the particles it adds, is kept in {@link SpawnContext}.
@@ -96,6 +98,21 @@ public abstract class ParticleEngineMixin {
     private void particlefilter$filterMining(BlockPos pos, Direction side, CallbackInfo ci) {
         if (level == null) return;
         particlefilter$startBreaking(level.getBlockState(pos), ci);
+    }
+
+    /**
+     * The loader's method, so its name isn't remapped; it calls crack unless the block's mod draws the particles itself.
+     * Not required: on a loader version without it, only those mods' mining particles go without their block's name.
+     */
+    @Inject(method = "addBlockHitEffects", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    private void particlefilter$filterHitEffects(BlockPos pos, BlockHitResult target, CallbackInfo ci) {
+        if (level == null) return;
+        particlefilter$startBreaking(level.getBlockState(pos), ci);
+    }
+
+    @Inject(method = "addBlockHitEffects", at = @At("RETURN"), remap = false, require = 0)
+    private void particlefilter$endHitEffects(BlockPos pos, BlockHitResult target, CallbackInfo ci) {
+        SpawnContext.endBreaking();
     }
 
     /**

@@ -252,8 +252,55 @@ final class BasicTests {
                 stopWatching.run();
             }
         });
+
+        test("mining particles a mod draws itself are named with their block", () -> {
+            //? if forge {
+            /*giveOwnHitEffects();
+            *///?}
+            BlockPos pos = Spots.FIRST.above(2);
+            Game.run(() -> Game.MC.level.setBlock(pos, TestHooks.OWN_EFFECTS_BLOCK.defaultBlockState(), 0));
+            List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+            Runnable stopWatching = SpawnObservers.add(new SpawnObservers.Observer() {
+                @Override
+                public boolean isObserving() {
+                    return true;
+                }
+
+                @Override
+                public void spawned(String key, boolean typed, double x, double y, double z, boolean hidden) {
+                    if (key.startsWith(TerrainParticle.class.getName())) seen.add(key + (hidden ? " hidden" : ""));
+                }
+            });
+            String key = TerrainParticle.class.getName() + "@minecraft:sponge";
+            Runnable mine = () -> Game.run(() -> Game.MC.particleEngine.addBlockHitEffects(pos,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.UP, pos, false)));
+            try {
+                mine.run();
+                Check.equal("what the filter saw", List.of(key), seen);
+                seen.clear();
+                Game.run(() -> CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, "*@minecraft:sponge", true));
+                mine.run();
+                Check.equal("what it saw with a rule for the block", List.of(key + " hidden"), seen);
+            } finally {
+                stopWatching.run();
+                Game.run(() -> Game.MC.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 0));
+            }
+        });
     }
 
+    //? if forge {
+    /*/^* Forge asks a block for its extensions once, when it is made, so the test puts them there afterwards. ^/
+    private static void giveOwnHitEffects() {
+        try {
+            var field = net.minecraft.world.level.block.Block.class.getDeclaredField("renderProperties");
+            field.setAccessible(true);
+            field.set(TestHooks.OWN_EFFECTS_BLOCK, TestHooks.OWN_HIT_EFFECTS);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    *///?}
     /** Runs [call] on the game's thread with the next particle added failing; true if the call threw. */
     private static boolean failsOnce(Runnable call) {
         return Game.get(() -> {
