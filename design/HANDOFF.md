@@ -130,6 +130,12 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    waiting for CurseForge's review. Next: once Filter Core is approved, merge into main, push, tag
    `particlefilter-v1.4.0` (the `release` skill from step 4). CI notes: GitHub warns its actions run on Node 20, now
    forced onto Node 24; bump `actions/*` and `gradle/actions` to newer majors some time.
+   Filter Core approved on CurseForge 2026-12-21; then `feature/filter-core` fast-forwarded into main (pushed, Pages
+   rebuilt) and `particlefilter-v1.4.0` released by CI: GitHub release marked latest, SHA-256s checked, CurseForge files
+   10498785 (Forge) and 10498786 (NeoForge) uploaded with `filter-core` as a required dependency, under review. The
+   live CurseForge description is still 1.3.0's ("no additional mod dependencies", `/particles`): the owner pastes
+   `~/Work/notes/curseforge-description.md` by hand. Open idea, not decided: Filter Core alone shows "Nothing found";
+   a "install a filter" message would be 1.0.1.
 
 ## Gotchas
 - Never push the local branch `filter-core-prescrub`: it is `feature/filter-core` before 2026-12-19's history rewrite,
