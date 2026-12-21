@@ -28,12 +28,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.level.block.entity.BannerPatternLayers;
 import net.minecraft.world.level.block.entity.BannerPatterns;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.EnchantingTableBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
@@ -88,6 +90,12 @@ final class Mixed {
         block("minecraft:bell", (l, p) -> l.setBlock(p, Blocks.BELL.defaultBlockState(), 3)),
         block("minecraft:skull", (l, p) -> l.setBlock(p, Blocks.DRAGON_HEAD.defaultBlockState(), 3)),
         block("minecraft:decorated_pot", (l, p) -> l.setBlock(p, Blocks.DECORATED_POT.defaultBlockState(), 3)),
+        // A lectern with a book next to one without: one type whose renderer draws into its buffers for one and nothing
+        // for the other, like Mekanism's cables with and without energy. Frozen, the empty one is a copy of nothing.
+        block("minecraft:lectern", (l, p) -> {
+            l.setBlock(p, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.HAS_BOOK, true), 3);
+            l.setBlock(p.south(), Blocks.LECTERN.defaultBlockState(), 3);
+        }),
         // A continuous line of shafts turned by a creative motor (placed with the row, below).
         block("create:simple_kinetic", (l, p) -> {
             BlockState shaft = AllBlocks.SHAFT.getDefaultState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
@@ -545,6 +553,16 @@ final class Mixed {
         Bench.info("  " + Game.get(RenderFilter::status));
         Bench.check("freeze: no new recordings while nothing changes (" + (rec1 - rec0) + " in 3 s)", rec1 == rec0);
         Bench.check("freeze: frozen objects drawn from recordings (" + (rep1 - rep0) + " replays in 3 s)", rep1 > rep0);
+        // An empty lectern draws nothing, while one with a book draws into its buffers: its frozen copy is of nothing
+        // and its renderer is skipped. Mekanism's energy cube never draws into its buffers (it hands its core to its own
+        // pass later in the frame), so its empty recordings are left to its renderer, and it stays visible.
+        long blanks0 = RenderFreeze.blanks;
+        Game.ticks(20);
+        long blanks = RenderFreeze.blanks - blanks0;
+        Bench.check("freeze: the empty lecterns' copies are of nothing, their renderer skipped (" + blanks + " in 1 s)",
+            blanks > 0 && RenderFreeze.drawsIntoBuffers(BlockEntityType.LECTERN));
+        Bench.check("freeze: Mekanism's energy cube, which draws later in the frame, is left to its renderer",
+            !RenderFreeze.drawsIntoBuffers(BuiltInRegistries.BLOCK_ENTITY_TYPE.get(ResourceLocation.parse("mekanism:creative_energy_cube"))));
         Game.screenshot("f2-freeze-" + path + "-on");
         RenderProfiler.Report frozen = profile(5);
         logProfile("freeze, " + path + ", station block types frozen", frozen);

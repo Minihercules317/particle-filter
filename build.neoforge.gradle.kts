@@ -59,15 +59,20 @@ val mekanismVersion = "1.21.1-10.7.19.85"
 val renderShaders = isRender && providers.gradleProperty("shaders").getOrElse("false").toBoolean()
 val renderShaderPack = providers.gradleProperty("shaderPack").getOrElse("ComplementaryReimagined_r5.9.3.zip")
 val renderShaderPackDir = rootProject.file("render/shaderpacks")
+// -PnoFlywheel=true: the dev client runs without Flywheel and Create (Flywheel is optional), to check Render Filter
+// starts and works without them. The bench always has them: its scenes are built from Create's blocks.
+val renderNoFlywheel = isRender && providers.gradleProperty("noFlywheel").getOrElse("false").toBoolean()
 
 dependencies {
     if (core != null) implementation(project(core.path))
     if (isRender) {
         compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-1.21.1:$flywheelVersion")
-        runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-1.21.1:$flywheelVersion")
-        runtimeOnly("com.simibubi.create:create-1.21.1:$createVersion:slim") { isTransitive = false }
-        runtimeOnly("net.createmod.ponder:ponder-neoforge:$ponderVersion")
-        runtimeOnly("com.tterrag.registrate:Registrate:$registrateVersion")
+        if (!renderNoFlywheel) {
+            runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-1.21.1:$flywheelVersion")
+            runtimeOnly("com.simibubi.create:create-1.21.1:$createVersion:slim") { isTransitive = false }
+            runtimeOnly("net.createmod.ponder:ponder-neoforge:$ponderVersion")
+            runtimeOnly("com.tterrag.registrate:Registrate:$registrateVersion")
+        }
         if (renderShaders) {
             runtimeOnly("maven.modrinth:sodium:mc1.21.1-0.6.13-neoforge")
             runtimeOnly("maven.modrinth:iris:1.8.12+1.21.1-neoforge")
@@ -139,6 +144,8 @@ if (core != null) {
             register("client") {
                 gameDirectory = runDir
                 client()
+                // Render Filter's /renderfilter dev commands (test rules, A/B tests, profiling) exist only in dev runs.
+                if (isRender) systemProperty("renderfilter.dev", "true")
             }
             register(testRun) {
                 gameDirectory = gameTestDir
@@ -155,6 +162,7 @@ if (core != null) {
                     systemProperty("rfbench.mixedBlocks", providers.gradleProperty("mixedBlocks").getOrElse("4"))
                     systemProperty("rfbench.freezeTop", providers.gradleProperty("freezeTop").getOrElse("5"))
                     systemProperty("renderfilter.freezeReplay", providers.gradleProperty("freezeReplay").getOrElse("false"))
+                    systemProperty("renderfilter.dev", "true")
                 } else {
                     programArguments.addAll("--width", "1280", "--height", "720")
                     jvmArguments.add("-Xmx2G")

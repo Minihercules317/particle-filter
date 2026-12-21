@@ -21,17 +21,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Frozen but visible (prototype): a frozen block entity's renderer runs once, every vertex it writes is recorded
@@ -81,6 +84,17 @@ public final class RenderFreeze {
 
     /** Debug counts: recordings made, replays drawn, draws left to the renderer (nothing recorded or not recordable). */
     public static long records, replays, passed;
+    /** Draws skipped because the object's frozen copy is of nothing ({@link #drawBlank}). */
+    public static long blanks;
+
+    /**
+     * Block entity types whose renderer has drawn into the buffers it is given (a recording with vertices). For such a
+     * type an empty recording means it drew nothing then (an idle cable), so its frozen copy is of nothing and its
+     * renderer needn't run each frame. A type that has never drawn into them may draw later in the frame instead
+     * (Mekanism's energy cube hands its core to its own pass), so its empty recordings stay with the renderer. What a
+     * renderer does doesn't depend on the world, so this is kept for the whole game.
+     */
+    private static final Set<BlockEntityType<?>> DRAWS_INTO_BUFFERS = Collections.newSetFromMap(new IdentityHashMap<>());
     /** Why recordings were made: new, block state, light, distance band, new data from the server. */
     public static long recNew, recState, recBand, recData;
     /** Light changes seen at frozen objects, and how many of them patched and uploaded a copy again. */
@@ -100,6 +114,12 @@ public final class RenderFreeze {
     private static final long RELIGHT_NS = 2_000_000_000L;
 
     private record Draw(VertexBuffer buffer, Matrix4f pose) {}
+
+    /**
+     * A pass's draws by render type, in the order the types first came; the lists are emptied and reused each pass, so
+     * drawing allocates little per frame (render thread only).
+     */
+    private static final Map<RenderType, List<Draw>> BY_TYPE = new LinkedHashMap<>();
 
     /** Scratch for each draw's model-view matrix (render thread only). */
     private static final Matrix4f MODEL_VIEW = new Matrix4f();
@@ -200,10 +220,7 @@ public final class RenderFreeze {
         Frozen known = FROZEN.get(be);
         if (known != null && !known.stale && known.state == be.getBlockState() && (frameId + known.stagger & 7) != 0) {
             known.lastFrame = now;
-            if (known.ops.length == 0) {
-                passed++;
-                return false;
-            }
+            if (known.ops.length == 0) return drawBlank(known);
             if (gpu && known.section != null) return drawFromSection(known, be, poseStack);
         }
         BlockEntityRenderer<BlockEntity> renderer = dispatcher.getRenderer(be);
@@ -238,10 +255,7 @@ public final class RenderFreeze {
         }
         if (unchanged && (frozen.light == light || now - frozen.relitAt < RELIGHT_NS)) {
             frozen.lastFrame = now;
-            if (frozen.ops.length == 0) {
-                passed++;
-                return false;
-            }
+            if (frozen.ops.length == 0) return drawBlank(frozen);
             if (gpu && frozen.section != null) return drawFromSection(frozen, be, poseStack);
             RenderProfiler.enter(be.getType(), be, x, y, z);
             {
@@ -277,6 +291,7 @@ public final class RenderFreeze {
         }
         records++;
         Frozen made = recorder.finish(be, be.getBlockState(), light, band);
+        if (made.ops.length > 0) DRAWS_INTO_BUFFERS.add(be.getType());
         recordNs += System.nanoTime() - recordStart;
         made.lastFrame = now;
         if (frozen != null && frozen.sameAs(made)) {
@@ -315,6 +330,26 @@ public final class RenderFreeze {
             // Its old copy is still in this section's buffer only if the section wasn't emptied and closed.
             made.covered = covered && sec == oldSection;
         }
+        return true;
+    }
+
+    /** For the bench: true if objects of [type] have drawn into the buffers they were given ({@link #DRAWS_INTO_BUFFERS}). */
+    public static boolean drawsIntoBuffers(BlockEntityType<?> type) {
+        return DRAWS_INTO_BUFFERS.contains(type);
+    }
+
+    /**
+     * [f]'s recording is empty: if its renderer drew nothing (no vertices, nothing unrecordable) and its type is known to
+     * draw into its buffers, the copy is of nothing and nothing is drawn; else it is left to its renderer.
+     */
+    private static boolean drawBlank(Frozen f) {
+        if (!f.blank || !DRAWS_INTO_BUFFERS.contains(f.be.getType())) {
+            passed++;
+            return false;
+        }
+        RenderProfiler.enter(f.be.getType(), f.be, f.pos.getX() + 0.5, f.pos.getY() + 0.5, f.pos.getZ() + 0.5);
+        RenderProfiler.exit();
+        blanks++;
         return true;
     }
 
@@ -365,8 +400,9 @@ public final class RenderFreeze {
     private static void draw(List<Section> sections, Matrix4f modelView, Matrix4f projection) {
         if (sections.isEmpty()) return;
         boolean shadow = sections == SHADOW_QUEUE;
-        Map<RenderType, List<Draw>> byType = new LinkedHashMap<>();
-        for (Section sec : List.copyOf(sections)) {
+        Map<RenderType, List<Draw>> byType = BY_TYPE;
+        for (int s = 0; s < sections.size(); s++) {
+            Section sec = sections.get(s);
             // A removed object (block broken, chunk unloaded) must not stay on screen: merge without it now.
             for (Iterator<Frozen> it = sec.members.iterator(); it.hasNext(); ) {
                 Frozen f = it.next();
@@ -401,6 +437,7 @@ public final class RenderFreeze {
         sections.clear();
         Matrix4f mv = MODEL_VIEW;
         for (Map.Entry<RenderType, List<Draw>> e : byType.entrySet()) {
+            if (e.getValue().isEmpty()) continue;
             RenderType type = e.getKey();
             type.setupRenderState();
             ShaderInstance shader = RenderSystem.getShader();
@@ -421,6 +458,8 @@ public final class RenderFreeze {
             }
             type.clearRenderState();
         }
+        // Emptied now, not at the next pass, so they don't hold on to buffers a merge may close meanwhile.
+        for (List<Draw> draws : byType.values()) draws.clear();
     }
 
     /**
@@ -539,12 +578,14 @@ public final class RenderFreeze {
         final int stagger;
         final int[] ops;
         final RenderType[] types;
+        /** The renderer drew nothing into its buffers (an empty recording that isn't empty for another reason). */
+        final boolean blank;
         long lastFrame;
         /** The last data the server sent for it (hash), if any; stale: new data came, record again. */
         boolean hasData, stale;
         int dataHash, nextDataHash;
 
-        Frozen(BlockEntity be, BlockState state, int light, int band, int[] ops, RenderType[] types, int consumers) {
+        Frozen(BlockEntity be, BlockState state, int light, int band, int[] ops, RenderType[] types, int consumers, boolean blank) {
             this.be = be;
             this.pos = be.getBlockPos().immutable();
             this.stagger = System.identityHashCode(be) & 7;
@@ -554,6 +595,7 @@ public final class RenderFreeze {
             this.ops = ops;
             this.types = types;
             this.consumers = consumers;
+            this.blank = blank;
         }
 
         /** True if [other] draws exactly what this does: the same vertices, of the same render types. */
@@ -737,8 +779,10 @@ public final class RenderFreeze {
                     default -> 5;
                 };
             }
-            if (unusable || !drew || ops.size() > MAX_INTS) return new Frozen(be, state, light, band, new int[0], new RenderType[0], 0);
-            return new Frozen(be, state, light, band, ops.toIntArray(), types.toArray(RenderType[]::new), consumers);
+            if (unusable || !drew || ops.size() > MAX_INTS) {
+                return new Frozen(be, state, light, band, new int[0], new RenderType[0], 0, !unusable && !drew);
+            }
+            return new Frozen(be, state, light, band, ops.toIntArray(), types.toArray(RenderType[]::new), consumers, false);
         }
 
         /** One buffer handed out: writes go to the real buffer and into the recording, positions made block-relative. */

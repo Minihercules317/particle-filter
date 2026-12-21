@@ -34,6 +34,8 @@ import java.util.function.Consumer;
  * a zone gets an empty visual (no instances, so nothing is uploaded or drawn) while everything about the object itself
  * stays as it was. When the rules change, only the objects whose answer changed have their visual removed and re-added.
  *
+ * <p>Only {@link Flywheel} calls this class, and only when Flywheel is installed.
+ *
  * <p>Only listed types are wrapped. Counting visuals for the profiler doesn't need a wrapper: Flywheel makes one visual
  * per loaded object whose type has a visualizer, so counting loaded objects is enough.
  */
@@ -99,6 +101,17 @@ public final class FlywheelHook {
             @SuppressWarnings("unchecked") EntityVisualizer<? super T> inner = (EntityVisualizer<? super T>) hiding.inner();
             VisualizerRegistry.setVisualizer(type, inner);
         }
+    }
+
+    /** True if Flywheel draws [level]'s visualized objects (its backend is on). */
+    static boolean drawing(net.minecraft.world.level.Level level) {
+        return VisualizationManager.supportsVisualization(level);
+    }
+
+    /** The current backend's id. */
+    static String backend() {
+        return String.valueOf(dev.engine_room.flywheel.api.backend.Backend.REGISTRY.getId(
+            dev.engine_room.flywheel.api.backend.BackendManager.currentBackend()));
     }
 
     public static boolean visualized(BlockEntityType<?> type) {

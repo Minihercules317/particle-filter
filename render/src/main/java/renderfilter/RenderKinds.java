@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -33,11 +34,19 @@ public final class RenderKinds {
     public static final FilterKind FROZEN_BLOCK_ENTITY = new FilterKind("frozen_block_entity", false, false, true);
 
     public static final KindMenu BLOCK_ENTITY_MENU = new Menu(BLOCK_ENTITY, "renderfilter.kind.block_entities",
-        "renderfilter.rule.mod_block_entities", "renderfilter.rule.all_block_entities", RenderKinds::blockEntityName);
+        "renderfilter.rule.mod_block_entities", "renderfilter.rule.all_block_entities", RenderKinds::blockEntityName, null);
+    /**
+     * The Hidden page's box takes block entity types and freezes them (the safe default: nothing vanishes); the entry's
+     * Freeze/Hide button switches it. One button only, beside Particle Filter's two, so the box keeps some room at the
+     * menu's smallest width; entities are hidden from the Scan page.
+     */
     public static final KindMenu FROZEN_BLOCK_ENTITY_MENU = new Menu(FROZEN_BLOCK_ENTITY, "renderfilter.kind.frozen_block_entities",
-        "renderfilter.rule.mod_block_entities", "renderfilter.rule.all_block_entities", RenderKinds::blockEntityName);
+        "renderfilter.rule.mod_block_entities", "renderfilter.rule.all_block_entities", RenderKinds::blockEntityName,
+        new KindMenu.AddBox("renderfilter.hidden.input", "renderfilter.hidden.input_hint", List.of(new KindMenu.AddButton(
+            "renderfilter.hidden.add_frozen", "renderfilter.hidden.add_frozen.tooltip", RenderKinds::typedBlockEntityEntry)),
+            RenderKinds::typedBlockEntityEntry));
     public static final KindMenu ENTITY_MENU = new Menu(ENTITY, "renderfilter.kind.entities",
-        "renderfilter.rule.mod_entities", "renderfilter.rule.all_entities", RenderKinds::entityName);
+        "renderfilter.rule.mod_entities", "renderfilter.rule.all_entities", RenderKinds::entityName, null);
 
     private RenderKinds() {}
 
@@ -57,6 +66,15 @@ public final class RenderKinds {
         return out;
     }
 
+    /**
+     * [text] typed in the Hidden page's box as a block entity entry for everywhere: a type id or "mod:*"; null if it is
+     * neither ("*" is for zones only).
+     */
+    static String typedBlockEntityEntry(String text) {
+        EntryPattern pattern = EntryPattern.parse(FROZEN_BLOCK_ENTITY, text.trim());
+        return pattern == null || pattern.isZoneOnly() ? null : pattern.toString();
+    }
+
     /** A block entity type's name: the name of the block with the same id (most mods name them alike), else its id. */
     static String blockEntityName(String id) {
         ResourceLocation location = ResourceLocation.tryParse(id);
@@ -73,7 +91,8 @@ public final class RenderKinds {
      * One render kind in the menu: entries by the type's name, "All Create block entities" for a mod's, "All block
      * entities" for "*".
      */
-    private record Menu(FilterKind kind, String nameKey, String modGroupKey, String allKey, Function<String, String> typeName) implements KindMenu {
+    private record Menu(FilterKind kind, String nameKey, String modGroupKey, String allKey, Function<String, String> typeName,
+                        AddBox addBox) implements KindMenu {
 
         @Override
         public String entryName(String entry) {

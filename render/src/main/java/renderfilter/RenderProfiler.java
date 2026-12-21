@@ -1,9 +1,6 @@
 package renderfilter;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import dev.engine_room.flywheel.api.backend.Backend;
-import dev.engine_room.flywheel.api.backend.BackendManager;
-import dev.engine_room.flywheel.api.visualization.VisualizationManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.SectionPos;
@@ -231,7 +228,7 @@ public final class RenderProfiler {
         double seconds = frames == 0 ? 0 : (lastFrame - firstFrame) / 1e9;
         double meanMs = frames == 0 ? 0 : seconds * 1000 / frames;
         double f = Math.max(1, frames);
-        boolean flywheelOn = level != null && VisualizationManager.supportsVisualization(level);
+        boolean flywheelOn = Flywheel.drawing(level);
 
         // How many of each type are loaded around the player (Flywheel makes one visual per loaded visualized object).
         Map<Object, Integer> loaded = new HashMap<>();
@@ -259,18 +256,18 @@ public final class RenderProfiler {
             boolean visualized;
             String kind, id;
             if (type instanceof BlockEntityType<?> t) {
-                visualized = FlywheelHook.visualized(t);
+                visualized = Flywheel.visualized(t);
                 kind = "block";
                 id = String.valueOf(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(t));
             } else if (type instanceof EntityType<?> t) {
-                visualized = FlywheelHook.visualized(t);
+                visualized = Flywheel.visualized(t);
                 kind = "entity";
                 id = String.valueOf(BuiltInRegistries.ENTITY_TYPE.getKey(t));
             } else {
                 continue;
             }
             int visuals = flywheelOn && visualized ? count : -1;
-            int hidden = visuals > 0 ? FlywheelHook.hiddenVisuals(type) : 0;
+            int hidden = visuals > 0 ? Flywheel.hiddenVisuals(type) : 0;
             if (visuals > 0) {
                 if (type instanceof BlockEntityType<?>) blockVisuals += visuals;
                 else entityVisuals += visuals;
@@ -282,7 +279,7 @@ public final class RenderProfiler {
         rows.sort(Comparator.comparingDouble(Row::totalMs).reversed()
             .thenComparing(Comparator.comparingInt(Row::flywheelVisuals).reversed()).thenComparing(Row::id));
         STATS.clear();
-        String backend = String.valueOf(Backend.REGISTRY.getId(BackendManager.currentBackend()));
+        String backend = Flywheel.backend();
         return new Report(frames, seconds, meanMs, backend, shadersInUse(), mc.options.getEffectiveRenderDistance(),
             blockVisuals, entityVisuals, List.copyOf(rows));
     }

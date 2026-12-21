@@ -1,13 +1,15 @@
 package renderfilter;
 
-import dev.engine_room.flywheel.api.visualization.VisualizationManager;
 import filtercore.api.FilterKind;
 import filtercore.api.ScanResult;
+import it.unimi.dsi.fastutil.longs.Long2IntMap;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -39,8 +41,9 @@ final class RenderScan {
         long ns;
         final Set<Object> shown = Collections.newSetFromMap(new IdentityHashMap<>());
         final Set<Object> hidden = Collections.newSetFromMap(new IdentityHashMap<>());
-        final Map<BlockPos, Integer> shownBlocks = new HashMap<>();
-        final Map<BlockPos, Integer> allBlocks = new HashMap<>();
+        /** Frames drawn or hidden per block ({@link BlockPos#asLong}), kept as plain longs: this runs per object per frame. */
+        final Long2IntOpenHashMap shownBlocks = new Long2IntOpenHashMap();
+        final Long2IntOpenHashMap allBlocks = new Long2IntOpenHashMap();
         boolean flywheel;
     }
 
@@ -85,13 +88,13 @@ final class RenderScan {
     /** [object] of [type] at the point, drawn ([hidden] false) or skipped by the rules, inside the radius. */
     static void seen(Object type, Object object, double x, double y, double z, boolean hidden) {
         TypeStat stat = STATS.computeIfAbsent(type, t -> new TypeStat());
-        BlockPos block = BlockPos.containing(x, y, z);
-        if (stat.allBlocks.size() < ScanResult.MAX_BLOCKS || stat.allBlocks.containsKey(block)) stat.allBlocks.merge(block, 1, Integer::sum);
+        long block = BlockPos.asLong(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+        if (stat.allBlocks.size() < ScanResult.MAX_BLOCKS || stat.allBlocks.containsKey(block)) stat.allBlocks.addTo(block, 1);
         if (hidden) {
             stat.hidden.add(object);
         } else {
             stat.shown.add(object);
-            if (stat.shownBlocks.size() < ScanResult.MAX_BLOCKS || stat.shownBlocks.containsKey(block)) stat.shownBlocks.merge(block, 1, Integer::sum);
+            if (stat.shownBlocks.size() < ScanResult.MAX_BLOCKS || stat.shownBlocks.containsKey(block)) stat.shownBlocks.addTo(block, 1);
         }
     }
 
@@ -116,7 +119,7 @@ final class RenderScan {
     private static void addUnseen() {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
-        boolean flywheel = VisualizationManager.supportsVisualization(level);
+        boolean flywheel = Flywheel.drawing(level);
         RenderRules rules = RenderFilter.rules();
         int chunks = (int) Math.ceil(Math.sqrt(radiusSq) / 16) + 1;
         SectionPos at = SectionPos.of(BlockPos.containing(center));
@@ -126,14 +129,14 @@ final class RenderScan {
                 if (chunk == null) continue;
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
                     Vec3 pos = be.getBlockPos().getCenter();
-                    if (inRadius(pos.x, pos.y, pos.z)) unseen(be.getType(), be, pos, rules.hides(be), flywheel && FlywheelHook.visualized(be.getType()));
+                    if (inRadius(pos.x, pos.y, pos.z)) unseen(be.getType(), be, pos, rules.hides(be), flywheel && Flywheel.visualized(be.getType()));
                 }
             }
         }
         Entity camera = Minecraft.getInstance().getCameraEntity();
         for (Entity entity : level.entitiesForRendering()) {
             if (entity == camera || !inRadius(entity.getX(), entity.getY(), entity.getZ())) continue;
-            unseen(entity.getType(), entity, entity.position(), rules.hides(entity), flywheel && FlywheelHook.visualized(entity.getType()));
+            unseen(entity.getType(), entity, entity.position(), rules.hides(entity), flywheel && Flywheel.visualized(entity.getType()));
         }
     }
 
@@ -177,10 +180,18 @@ final class RenderScan {
             all.addAll(s.hidden);
             int hiddenOnly = (int) s.hidden.stream().filter(o -> !s.shown.contains(o)).count();
             if (s.flywheel) flywheelKeys.add(kind.id() + "|" + id);
-            list.add(new ScanResult(kind, id, all.size(), hiddenOnly, s.ns / 1e6 / f, box(s.allBlocks), nearest(s.allBlocks),
-                Map.copyOf(s.allBlocks), Map.copyOf(s.shownBlocks)));
+            Map<BlockPos, Integer> allBlocks = blocks(s.allBlocks);
+            list.add(new ScanResult(kind, id, all.size(), hiddenOnly, s.ns / 1e6 / f, box(allBlocks), nearest(allBlocks),
+                allBlocks, blocks(s.shownBlocks)));
         }
         return List.copyOf(list);
+    }
+
+    /** Counts per block as the core's results keep them. */
+    private static Map<BlockPos, Integer> blocks(Long2IntOpenHashMap counts) {
+        Map<BlockPos, Integer> out = new HashMap<>(counts.size() * 2);
+        for (Long2IntMap.Entry e : counts.long2IntEntrySet()) out.put(BlockPos.of(e.getLongKey()), e.getIntValue());
+        return Map.copyOf(out);
     }
 
     private static AABB box(Map<BlockPos, Integer> blocks) {

@@ -23,7 +23,7 @@ mod_info() {
       MOD_CF_ID=1760372 MOD_CF_SLUG=particle-filter
       MOD_CREDIT="the idea, design decisions, in-game testing, the screenshots and recordings, and the hand-drawn icon" ;;
     renderfilter)
-      # Not released yet (a later decision); it also needs Flywheel, which its relations will have to name.
+      # Not released yet (a later decision). Flywheel is optional (Create brings it), so it is no required relation.
       MOD_BRANCH=render MOD_NAME="Render Filter" MOD_CHANGELOG=render/CHANGELOG.md
       MOD_TARGETS="1.21.1-neoforge" MOD_REQUIRES="filtercore"
       MOD_CF_ID="" MOD_CF_SLUG=""

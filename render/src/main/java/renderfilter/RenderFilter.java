@@ -48,14 +48,21 @@ import java.util.stream.Stream;
  * only, and profiles what each type costs to render. The rules are the player's, saved by Filter Core as entries of
  * the two kinds in {@link RenderKinds}, with the core's zones, Active rules and Show All.
  *
- * <p>The bench, {@code /renderfilter test} and the other {@code /renderfilter} commands are dev tools: they set test
- * rules in memory (patterns hidden in boxes, as in the proof of concept), which replace the saved ones until
- * {@code /renderfilter saved} or {@link #useSavedRules} and are never written to the config.
+ * <p>The bench, {@code /renderfilter test} and the other {@code /renderfilter} commands (dev runs only, {@link #DEV})
+ * are dev tools: they set test rules in memory (patterns hidden in boxes, as in the proof of concept), which replace
+ * the saved ones until {@code /renderfilter saved} or {@link #useSavedRules} and are never written to the config.
  */
 @Mod(value = "renderfilter", dist = Dist.CLIENT)
 public final class RenderFilter {
 
     public static final Logger LOGGER = LoggerFactory.getLogger("Render Filter");
+
+    /**
+     * True in dev runs and the bench ({@code -Drenderfilter.dev=true}): only then is {@code /renderfilter} there. Its
+     * test rules replace the player's until {@code /renderfilter saved}, which would only confuse a player; the Scan
+     * page is the players' profiler. The bench and the world-copy driver call these tools directly.
+     */
+    static final boolean DEV = Boolean.getBoolean("renderfilter.dev");
 
     /** The test rules' types to start with: Create's small and large water wheels. */
     public static final List<String> DEFAULT_TYPES = List.of("create:water_wheel", "create:large_water_wheel");
@@ -96,7 +103,7 @@ public final class RenderFilter {
         ModuleRegistries.SCANNERS.add(RenderScanner.ENTITIES);
         ModuleRegistries.GUIDE.add("renderfilter.guide.scan");
         ModuleRegistries.TICK.add(RenderFilter::tick);
-        ModuleRegistries.COMMANDS.add(RenderFilter::register);
+        if (DEV) ModuleRegistries.COMMANDS.add(RenderFilter::register);
         NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre.class, e -> {
             Flight.onFrame();
             FrameStats.onFrame();
@@ -127,7 +134,7 @@ public final class RenderFilter {
         }
         // Mods register their Flywheel visualizers during client setup, which in a big modpack can still be running at
         // the first ticks; so look again (a few registry lookups) and wrap whatever is new, then apply the rules.
-        if (FlywheelHook.wrap(rules) > 0) recompile();
+        if (Flywheel.wrap(rules) > 0) recompile();
         if (benchUntil != 0 && System.nanoTime() >= benchUntil) {
             benchUntil = 0;
             String line = FrameStats.stop().line();
@@ -273,8 +280,8 @@ public final class RenderFilter {
     private static int recompile() {
         rules = compile();
         RenderFreeze.rulesChanged();
-        FlywheelHook.wrap(rules);
-        return FlywheelHook.refresh(rules);
+        Flywheel.wrap(rules);
+        return Flywheel.refresh(rules);
     }
 
     /** What freezing did so far: recordings and why, merges, draws. */
@@ -283,7 +290,7 @@ public final class RenderFilter {
             + " times (new " + RenderFreeze.recNew + ", state " + RenderFreeze.recState + ", distance " + RenderFreeze.recBand + ", data "
             + RenderFreeze.recData + "; " + RenderFreeze.recSame + " the same), copies relit " + RenderFreeze.recLight + ", sections merged " + RenderFreeze.merges
             + ", put off: recordings " + RenderFreeze.recDeferred + ", merges " + RenderFreeze.mergesDeferred
-            + ", left to the renderer " + RenderFreeze.passed;
+            + ", left to the renderer " + RenderFreeze.passed + ", copies of nothing " + RenderFreeze.blanks;
     }
 
     public static String status() {
@@ -300,7 +307,7 @@ public final class RenderFilter {
             : "saved rules; " + rules.blockTypes().size() + " block entity types and " + rules.entityTypes().size()
                 + " entity types hidden somewhere, " + rules.frozen().anywhere().size() + " block entity types frozen somewhere; "
                 + rules.blocks().zones().size() + " + " + rules.entities().zones().size() + " zones with rules; " + freezeStatus();
-        return "Render Filter: " + which + "; empty Flywheel visuals " + FlywheelHook.hiddenVisuals() + " block entities, " + FlywheelHook.hiddenEntityVisuals()
+        return "Render Filter: " + which + "; empty Flywheel visuals " + Flywheel.hiddenVisuals() + " block entities, " + Flywheel.hiddenEntityVisuals()
             + " entities; renderer draws skipped " + rendererSkips + " block entities, " + entitySkips + " entities";
     }
 

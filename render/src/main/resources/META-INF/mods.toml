@@ -27,10 +27,11 @@ versionRange = "[${core_version},)"
 ordering = "AFTER"
 side = "CLIENT"
 
-# Flywheel draws Create's machines (and other mods' objects) itself, so its visualizers are wrapped too.
+# Flywheel draws Create's machines (and other mods' objects) itself, so its visualizers are wrapped too. Optional:
+# Create brings it, and without it there is nothing it draws (renderfilter.Flywheel). If present, it must be 1.x.
 [[dependencies.renderfilter]]
 modId = "flywheel"
-${required}
+type = "optional"
 versionRange = "[1.0.0,2.0.0)"
 ordering = "AFTER"
 side = "CLIENT"
