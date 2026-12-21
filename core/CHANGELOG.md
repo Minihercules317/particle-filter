@@ -2,6 +2,13 @@
 
 All code in this project is written by Claude (Anthropic's AI model); see the README's "Who did what" section.
 
+## Unreleased
+
+- If saving your settings fails because another program has `config/filtercore.json` open for a moment (an antivirus scanner, a search indexer or a sync folder such as OneDrive), Filter Core now tries again instead of giving up. If saving keeps failing, it says so once in chat and keeps trying, rather than only writing to the log while your changes are lost at the next restart
+- Rules for a block tag (`*@#c:ores`) now follow the game's tags when they change, after `/reload` or when a server sends new ones. Before, they kept using the old tags until you changed a rule or switched worlds
+- A scan finishing while you type a number on the Scan page no longer resets the box you're typing in
+- Hovering a row of a big scan result no longer redoes the same work every frame, which could make the menu stutter with many zones
+
 ## 1.0.0
 
 First release. Filter Core is the shared base of Particle Filter and the filter mods built on it: one menu (opened with `/filter`, with the Scan, Hidden and Zones pages and a quick start guide), one set of zones, the rules and their Active rules switch, Hold to Show Everything, zone outlines, and the Config screen's settings. It hides nothing by itself: install it together with a filter mod such as Particle Filter. Client-side only, for NeoForge 1.21.1 and Forge 1.20.1.

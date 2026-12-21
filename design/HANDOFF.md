@@ -87,7 +87,7 @@ Details of every commit and its verification: `design/filter-core-history.md`.
 Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
 
 Unreleased fixes on main from the 2026-12-21 code review (`~/Work/notes/particle-filter-code-review-2026-12-21.md`),
-all in Filter Core, so they go in its next version's changelog: `d886182` config saves retry while the file is held
+all in Filter Core, written up for players under `## Unreleased` in `core/CHANGELOG.md` (the release skill renames it to the version): `d886182` config saves retry while the file is held
 open and tell the player once if they keep failing; `b8253ec` "#tag" rules follow `/reload` and re-sent tags;
 `89aa87c` a scan ending no longer rebuilds the Scan page under a number box being typed in, and the hovered row's
 zones are no longer worked out every frame. Verified: unit tests on both versions, `runClientTest` 33 of 33 on both

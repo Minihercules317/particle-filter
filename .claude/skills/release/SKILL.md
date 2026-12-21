@@ -20,7 +20,7 @@ Each mod is released on its own, from the tag `<mod>-v<version>` (`filtercore-v1
 - The last run of the Build workflow on main is green (`gh run list --workflow build.yml -L 1`).
 
 ## 2. Changelog
-- Add a `## <version>` section at the top of the mod's changelog (`CHANGELOG.md` for Particle Filter, `core/CHANGELOG.md` for Filter Core, `render/CHANGELOG.md` for Render Filter), below the intro, written for players: what changed and why it matters, not internal refactors. Follow the style of the earlier sections.
+- Add a `## <version>` section at the top of the mod's changelog (`CHANGELOG.md` for Particle Filter, `core/CHANGELOG.md` for Filter Core, `render/CHANGELOG.md` for Render Filter), below the intro, written for players: what changed and why it matters, not internal refactors. Follow the style of the earlier sections. If the changelog has an `## Unreleased` section (changes written down as they were made), rename it to `## <version>` and check it against the git log; the scripts read only the `## <version>` section.
 - Keep the wording broad: any source of unwanted particles (or rendering), not just machines.
 - Show the section to the user and wait for an OK. CI and CurseForge both publish it word for word.
 
