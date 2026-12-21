@@ -208,7 +208,8 @@ public class ScanPage extends Page {
             Scan.start();
             screen.refresh();
         }).tooltip(scanTooltip());
-        scanButton.active = !Scan.isRunning();
+        // Without a filter's scanner a scan could find nothing; the empty page says why.
+        scanButton.active = !Scan.isRunning() && !Scan.scanners().isEmpty();
 
         // Length and radius, always shown.
         screen.addSpinner(durationSpinnerX(), bodyTop, SPINNER_WIDTH, ScanSettings.scanSeconds(), ScanSettings.SECONDS.min(), ScanSettings.SECONDS.max(),
@@ -723,15 +724,15 @@ public class ScanPage extends Page {
 
         if (screen.panel().isEmpty()) {
             int centerY = emptyStateTop(listTop, listBottom());
-            if (Scan.isRunning()) {
-                screen.drawEmptyState(g, Component.translatable(text("empty_running")),
+            switch (EmptyTexts.scan(Scan.scanners().size(), Scan.isRunning(), Scan.target() != null)) {
+                case "empty_running" -> screen.drawEmptyState(g, Component.translatable(text("empty_running")),
                     Component.translatable(text("empty_running.body"), Scan.radius()), cx + cw / 2, centerY, cw);
-            } else if (Scan.target() == null) {
-                screen.drawEmptyState(g, Component.translatable(text("empty_first")),
+                case "empty_first" -> screen.drawEmptyState(g, Component.translatable(text("empty_first")),
                     Component.translatable(text("empty_first.body"), ScanSettings.scanRadius(), ScanSettings.scanSeconds()), cx + cw / 2, centerY, cw);
-            } else {
-                screen.drawEmptyState(g, Component.translatable(text("empty_none")),
+                case "empty_none" -> screen.drawEmptyState(g, Component.translatable(text("empty_none")),
                     Component.translatable(text("empty_none.body"), Scan.radius()), cx + cw / 2, centerY, cw);
+                default -> screen.drawEmptyState(g, Component.translatable(EmptyTexts.NO_FILTER),
+                    Component.translatable(EmptyTexts.NO_FILTER + ".body"), cx + cw / 2, centerY, cw);
             }
         } else {
             renderColumnLabels(g);

@@ -133,8 +133,11 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    10498785 (Forge) and 10498786 (NeoForge) uploaded with `filter-core` as a required dependency, approved and live 2026-12-21 (owner's screenshots: both
    files listed as releases, Filter Core shown as Required Dependency). The
    live CurseForge description is still 1.3.0's ("no additional mod dependencies", `/particles`): the owner pasted
-   `~/Work/notes/curseforge-description.md` 2026-12-21 (checked: the live text matches it). Open idea, not decided: Filter Core alone shows "Nothing found";
-   a "install a filter" message would be 1.0.1.
+   `~/Work/notes/curseforge-description.md` 2026-12-21 (checked: the live text matches it). Filter Core alone showed "Nothing found": since 2026-12-21
+   on main, the Scan and Hidden pages say "No filter installed" (Scan button off), `EmptyTexts`; checked in game with
+   the registries emptied by a temporary test. Not released: the owner won't make 1.0.1 just for this; it goes into
+   Filter Core's next release (changelog line then: "With no filter installed, the Scan and Hidden pages now say so
+   instead of showing an empty scan").
 
 ## Gotchas
 - 2026-12-19's history rewrite took three measured frame times (Render Filter numbers stay in the private repo) out of

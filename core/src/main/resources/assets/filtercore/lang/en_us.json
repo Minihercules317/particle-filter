@@ -37,6 +37,8 @@
   "filtercore.hidden.section_zone": "Zone",
   "filtercore.hidden.section_zone_elsewhere": "Zone in another world",
   "filtercore.hidden.empty": "Nothing is hidden yet",
+  "filtercore.no_filter": "No filter installed",
+  "filtercore.no_filter.body": "Filter Core is the shared base of filter mods and hides nothing on its own. Install a filter, such as Particle Filter, to scan and hide things.",
   "filtercore.hidden.empty.body": "Use Scan to find what you want gone, or type an ID above.",
   "filtercore.hidden.empty.body_scan": "Use Scan to find what you want gone.",
   "filtercore.hidden.zone_where": "Center %s · %s, %s\nWorld: %s\nDimension: %s",
