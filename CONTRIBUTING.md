@@ -204,8 +204,9 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
   `ZoneFit` work out the zones that Here makes.
 - `gui/`: the menu. `FilterMenuScreen` is the menu window (sidebar, header, current page), `BaseScreen` the base
   class every core screen shares, `gui/page/` the Scan, Hidden and Zones pages (the Scan page's controls and texts are
-  in `ScanControls` and `ScanTexts`), `ZoneEditScreen` the zone editor, `GuideScreen` the help, `SettingsScreen` the
-  settings opened from the mod list, `Theme` the colours, `widget/` the buttons, switches and lists.
+  in `ScanControls` and `ScanTexts`), `ZoneEditScreen` the zone editor, `GuideScreen` the help and `SettingsScreen` the
+  settings opened from the mod list (both small windows built on `DialogScreen`), `ConfirmDelete` the Delete buttons
+  that ask for a second press, `Theme` the colours, `widget/` the buttons, switches and lists.
 - `render/`: zone outlines drawn in the world.
 - `world/`: which world and dimension the player is in.
 - `mixin/`: one small hook, for walking while the menu is open.
@@ -234,6 +235,10 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
   test if a unit test can't reach the bug.
 - A change in behaviour updates the tests that describe that behaviour, in the same commit. Never weaken a test just
   to make it pass.
+- **A compiler warning stops the build.** Every build compiles with all of Java's checks (`-Xlint:all`) and treats a
+  warning as an error, so CI catches it. Fix the warning; if it can't be fixed, mark that one spot with
+  `@SuppressWarnings` and a comment saying why. The Forge 1.20.1 build skips three checks the shared code can't meet
+  there (see `build.forge.gradle.kts`).
 - Don't break players' saved data. The config file's format, the language keys and the keybind names
   (`key.particlefilter.*`) stay as they are, so older versions can still read the file and players keep their binds.
   The config tests include "golden" files from older versions that must keep loading.
@@ -250,6 +255,10 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
 - Drawing runs every frame, so work that compares rules with scan results is remembered until its inputs change, not
   redone each frame.
 - Pixel positions that depend on each other are named constants derived from each other, not repeated numbers.
+  Colours live in `Theme`, never written out in a widget.
+- Before writing something a second time, look for the shared piece: `ConfirmDelete` for a Delete button that asks
+  for a second press, `DialogScreen` for a small window with a title and a list, `ZoneBounds` for "is this point in
+  the zone".
 - All player-facing text goes through the language files, each key prefixed with its mod's id (`filtercore.`,
   `particlefilter.`, `renderfilter.`). Word it for any source of unwanted particles or lag, not one machine or
   modpack.
