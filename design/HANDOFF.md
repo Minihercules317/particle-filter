@@ -23,8 +23,6 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
   local for now").
 - A bare `*` entry: allowed for block entities, in zones only (owner chose "1B": hides every block entity in a zone;
   entities keep per-type and `mod:*` entries only, so no invisible mobs; never everywhere; particles still refuse it).
-- Don't push `feature/filter-core` for now (owner, 2026-12-19, after 4.3: "we're not gonna push for now"; the repo is
-  public). Asked twice (after step 3 and after 4.3); ask again only when there's a new reason, such as a release.
 - Render Filter must also be able to freeze, not only hide (owner, 2026-12-19, after the plan recap): "it is not
   really acceptable for a chest to disappear completely, but it would be fine for it to just no longer have an
   opening or closing animation"; whole machines are block entities too (most of Oritech's). This is the private
@@ -34,7 +32,7 @@ Filter Core jar and Render Filter runs as a module, with every step tested.
 - The Render page is part of the Scan page (owner chose "2C"): one Scan button measures particles, block entities and
   entities together, and the results list them with the same Everywhere and Here switches.
 
-## Done (branch `feature/filter-core`, local only)
+## Done (on branch `feature/filter-core`, merged into main 2026-12-21; the branch is deleted)
 Details of every commit and its verification: `design/filter-core-history.md`.
 - Step 0: `79ec9d8` the design doc with the looked-up build and release facts.
 - Step 1, cut the package edges (one jar): `d013455` world key and change event, `351ab64` config change listeners,
@@ -139,9 +137,9 @@ Nothing. The old untracked `benchmarks/` leftovers are not ours, leave them.
    a "install a filter" message would be 1.0.1.
 
 ## Gotchas
-- Never push the local branch `filter-core-prescrub`: it is `feature/filter-core` before 2026-12-19's history rewrite,
-  which took three measured frame times (Render Filter numbers stay in the private repo) out of every commit before the
-  branch was first pushed. Commit hashes in these notes are the rewritten ones.
+- 2026-12-19's history rewrite took three measured frame times (Render Filter numbers stay in the private repo) out of
+  every commit before the branch was first pushed; commit hashes in these notes are the rewritten ones. The backup
+  of the old history (`filter-core-prescrub`) was deleted 2026-12-21.
 - Config sections are a static registry. A test that adds one must take it out (`PfConfig.removeSection`, package-
   private), or every later parse in that JVM reads it and writes its defaults (that broke the golden tests once). Keep
   section tests in `PfConfigSectionTest`, apart from the golden files.
