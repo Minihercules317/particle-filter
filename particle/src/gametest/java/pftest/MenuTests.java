@@ -5,6 +5,7 @@ import filtercore.api.ModuleRegistries;
 import filtercore.api.SettingSwitch;
 import filtercore.config.PfConfig;
 import filtercore.gui.GuideScreen;
+import filtercore.gui.PfScreen;
 import filtercore.gui.ParticleFilterScreen;
 import filtercore.gui.SettingsScreen;
 import filtercore.gui.page.HiddenPage;
@@ -83,6 +84,27 @@ final class MenuTests {
             Menu.type("16");
             Check.equal("most zones", 16, Game.get(ScanSettings::maxZones));
             Check.equal("zones once typed", 2, Game.get(() -> PfConfig.zonesHere().size()));
+        });
+
+        test("a scan ending while a number is typed keeps the box, and the results still show", () -> {
+            Menu.open(ScanPage.ID);
+            Game.run(Scan::start);
+            Game.spawn(ParticleTypes.SMOKE, A, 5);
+            Game.ticks(2);
+            TextField length = Menu.fields().get(0);
+            Menu.click(length);
+            Menu.key(GLFW.GLFW_KEY_END);
+            Menu.type("0");
+            Game.waitFor("the scan to end", 20, () -> !Scan.isRunning());
+            Game.ticks(3);
+            Check.that("the length box lost its focus", Game.get(() -> MC.screen instanceof PfScreen screen && screen.isTyping()));
+            Check.that("the length box was replaced", Menu.fields().contains(length));
+            Check.equal("the length box", "10", Game.get(length::getValue));
+            Menu.everywhere("minecraft:smoke"); // fails unless the list shows the scan's results
+            Check.that("the scan button is still off", Menu.labelled("particlefilter.scan.button").active);
+            Game.run(() -> MC.screen.setFocused(null)); // the player leaves the box
+            Game.ticks(3);
+            Check.that("the page wasn't rebuilt once the box was left", !Menu.fields().contains(length));
         });
 
         test("the Zone options step buttons still step", () -> {

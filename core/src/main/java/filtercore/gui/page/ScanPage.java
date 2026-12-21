@@ -121,7 +121,17 @@ public class ScanPage extends Page {
     private static final int FOOTER_GAP = 16;
 
     private FlatButton scanButton;
+    /** The scan the page was built for ({@link Scan#generation}). */
     private int shownScanGeneration;
+    /** The scan the list shows, which can be newer while a box is typed in ([tick]). */
+    private int listedScanGeneration;
+    /**
+     * What [render] worked out for the hovered row: the zones hiding its keys and its Here switch. Both read every
+     * entry of the zones around it against every key under it, so they are kept while the row, the rules and the scan
+     * stay the same rather than worked out each frame.
+     */
+    private record Hover(ResultTree.Node node, int revision, int generation, ResultTree.Coverage here, List<Zone> hiding) {}
+    private Hover hover;
     private FlatButton editZoneButton;
     private Slider radiusSlider;
     private Slider mergeSlider;
@@ -194,9 +204,24 @@ public class ScanPage extends Page {
     @Override
     public void tick() {
         if (scanButton == null) return;
-        // A scan started or finished. A slider being dragged would be replaced under the mouse, so wait until it is let go.
-        if (Scan.generation() != shownScanGeneration && !screen.isDraggingSlider()) screen.refresh();
-        else if (Scan.isRunning()) scanButton.setMessage(buttonLabel());
+        int generation = Scan.generation();
+        // A scan started or finished. A slider being dragged would be replaced under the mouse, so wait until it is
+        // let go. A box being typed in would lose its focus and text, so until the player leaves it only the list and
+        // the Scan button follow; the page is rebuilt after.
+        if (generation != shownScanGeneration && !screen.isDraggingSlider()) {
+            if (!screen.isTyping()) {
+                screen.refresh();
+                return;
+            }
+            if (generation != listedScanGeneration) {
+                screen.replaceRows(rows());
+                listedScanGeneration = generation;
+            }
+            scanButton.active = !Scan.isRunning() && !Scan.scanners().isEmpty();
+            scanButton.setMessage(buttonLabel());
+        } else if (Scan.isRunning()) {
+            scanButton.setMessage(buttonLabel());
+        }
     }
 
     @Override
@@ -239,7 +264,8 @@ public class ScanPage extends Page {
 
         screen.addPanel(cx, listTop, cw, listBottom() - listTop, 3);
         screen.setRows(rows());
-        shownScanGeneration = Scan.generation();
+        shownScanGeneration = listedScanGeneration = Scan.generation();
+        hover = null;
 
         if (Scan.target() != null) {
             int editX = cx + cw - EDIT_ZONE_WIDTH;
@@ -741,11 +767,11 @@ public class ScanPage extends Page {
         if (Scan.target() == null) return;
         Zone zone = Scan.hereZone();
         if (editZoneButton != null) editZoneButton.active = editableZone() != null;
-        ResultTree.Coverage hoveredHere = hovered == null || hovered.rules.isEmpty() ? null
-            : Scan.hereCoverage(hovered);
+        Hover hoverInfo = hovered == null ? null : hover(hovered);
+        ResultTree.Coverage hoveredHere = hoverInfo == null ? null : hoverInfo.here();
         if (hovered != null) {
             // The zones hiding the hovered row's keys, or where Here would put them.
-            Outline outline = ZoneRenderer.outline().withHighlighted(zone).withHighlightedMore(Scan.zonesHiding(hovered));
+            Outline outline = ZoneRenderer.outline().withHighlighted(zone).withHighlightedMore(hoverInfo.hiding());
             if (hoveredHere != null && hoveredHere.state() != ResultTree.State.ON) outline = outline.withPreviewMore(Scan.previewFor(hovered));
             ZoneRenderer.setOutline(outline);
         } else if (!notice) {
@@ -758,6 +784,16 @@ public class ScanPage extends Page {
             ZoneRenderer.setOutline(outline);
         }
         renderHereLine(g, mouseX, mouseY, zone, hovered, hoveredHere, cw - FOOTER_BUTTONS_WIDTH - FOOTER_GAP);
+    }
+
+    /** [node]'s {@link Hover}, worked out again only when the row, the rules or the scan changed. */
+    private Hover hover(ResultTree.Node node) {
+        int revision = PfConfig.revision(), generation = Scan.generation();
+        Hover known = hover;
+        if (known != null && known.node() == node && known.revision() == revision && known.generation() == generation) return known;
+        ResultTree.Coverage here = node.rules.isEmpty() ? null : Scan.hereCoverage(node);
+        hover = new Hover(node, revision, generation, here, Scan.zonesHiding(node));
+        return hover;
     }
 
     /** Column headers above the list: what was found (PARTICLE) on the left and one label per switch column on the right. */
