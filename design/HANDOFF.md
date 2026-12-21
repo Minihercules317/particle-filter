@@ -166,10 +166,10 @@ tidied; 37 of 37 in-game tests on both versions, bench `check` passed. Not done 
 - 2026-12-19's history rewrite took three measured frame times (Render Filter numbers stay in the private repo) out of
   every commit before the branch was first pushed; commit hashes in these notes are the rewritten ones. The backup
   of the old history (`filter-core-prescrub`) was deleted 2026-12-21.
-- Config sections are a static registry. A test that adds one must take it out (`CoreConfig.removeSection`, package-
+- Config sections are a static registry. A test that adds one must take it out (`ConfigSection.remove`, package-
   private), or every later parse in that JVM reads it and writes its defaults (that broke the golden tests once). Keep
-  section tests in `CoreConfigSectionTest`, apart from the golden files.
-- `Zone.on(kind)` / `CoreConfig.Data.on(kind)` for a kind with no entries yet adds an empty `Entries` in memory; `toJson`
+  section tests in `ConfigSectionTest`, apart from the golden files.
+- `Zone.on(kind)` / `ConfigData.on(kind)` for a kind with no entries yet adds an empty `Entries` in memory; `toJson`
   drops empty kinds before writing. The particle kind is matched by id (`Entries.PARTICLE_KIND = "particle"`): its
   lists are the 1.3.0 fields. A hand-written `"particle"` under `entries`/`everywhere` is merged into them on load.
 - `KindRules` is a static registry: a test's kind stays registered for later tests (harmless; it gets rebuilt too).

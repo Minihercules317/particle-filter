@@ -196,8 +196,9 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
 
 - `FilterCore`: the core's setup. Loads the config, registers `/filter`, its own keybinds, its pages and settings.
 - `loader/`: entry points for NeoForge and Forge.
-- `config/`: the saved rules, zones and settings in `config/filtercore.json`. `CoreConfig` reads and writes the file and
-  holds the rules and zones; `Zone` is one zone.
+- `config/`: the saved rules, zones and settings in `config/filtercore.json`. `CoreConfig` holds them and is what the
+  rest of the code calls; `ConfigFile` reads and writes the file safely; `ConfigData` is the file's layout;
+  `ConfigSection` lets a module keep its own settings in the file; `Zone` is one zone.
 - `filter/`: `KindRules` compiles each kind's saved rules into a fast, read-only form.
 - `scan/`: the scan. `Scan` runs it and keeps the results; `ResultTree` sorts them into folders; `FittedZones` and
   `ZoneFit` work out the zones that Here makes.

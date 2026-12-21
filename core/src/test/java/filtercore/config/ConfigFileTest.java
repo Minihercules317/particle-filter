@@ -25,10 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Loading config/filtercore.json (and, on the first start, particlefilter.json) from disk. Each test gets its own empty folder. */
-class CoreConfigFileTest {
+class ConfigFileTest {
 
     private static final FilterKind PARTICLES = TestKinds.PARTICLE;
-    private static final CoreConfig.Replacer REAL_REPLACER = CoreConfig.replacer;
+    private static final ConfigFile.Replacer REAL_REPLACER = ConfigFile.replacer;
 
     @TempDir
     Path dir;
@@ -39,7 +39,7 @@ class CoreConfigFileTest {
     @AfterEach
     void leaveTheWorld() {
         cleanUp.forEach(Runnable::run);
-        CoreConfig.replacer = REAL_REPLACER;
+        ConfigFile.replacer = REAL_REPLACER;
         CoreConfig.clock = System::nanoTime;
         CoreConfig.setTagSource(() -> EntryPattern.TagCheck.NONE);
         WorldKey.set(null, null);
@@ -198,7 +198,7 @@ class CoreConfigFileTest {
     }
 
     /** A replacer that fails as a file held open on Windows does, [failures] times in a row, then works. */
-    private static CoreConfig.Replacer lockedFor(int failures, int[] calls) {
+    private static ConfigFile.Replacer lockedFor(int failures, int[] calls) {
         return (temp, target) -> {
             if (++calls[0] <= failures) throw new AccessDeniedException(target.toString());
             REAL_REPLACER.replace(temp, target);
@@ -210,12 +210,12 @@ class CoreConfigFileTest {
         Path file = dir.resolve("particlefilter.json");
         CoreConfig.load(file);
         int[] calls = {0};
-        CoreConfig.replacer = lockedFor(CoreConfig.REPLACE_ATTEMPTS - 1, calls);
+        ConfigFile.replacer = lockedFor(ConfigFile.REPLACE_ATTEMPTS - 1, calls);
 
         CoreConfig.setHiddenEverywhere(PARTICLES, "minecraft:smoke", true);
 
         assertTrue(Files.readString(file).contains("minecraft:smoke"), "not saved");
-        assertEquals(CoreConfig.REPLACE_ATTEMPTS, calls[0], "attempts");
+        assertEquals(ConfigFile.REPLACE_ATTEMPTS, calls[0], "attempts");
         assertFalse(CoreConfig.isSaveFailing());
     }
 
@@ -228,7 +228,7 @@ class CoreConfigFileTest {
         int[] told = {0};
         cleanUp.add(CoreConfig.onSaveFailed(() -> told[0]++));
         int[] calls = {0};
-        CoreConfig.replacer = lockedFor(Integer.MAX_VALUE, calls);
+        ConfigFile.replacer = lockedFor(Integer.MAX_VALUE, calls);
 
         CoreConfig.setHiddenEverywhere(PARTICLES, "minecraft:smoke", true);
         CoreConfig.setHiddenEverywhere(PARTICLES, "minecraft:flame", true);
@@ -237,7 +237,7 @@ class CoreConfigFileTest {
         assertFalse(Files.readString(file).contains("minecraft:smoke"), "the file changed");
         assertTrue(CoreConfig.hiddenEverywhere(PARTICLES).contains("minecraft:smoke"), "the change still applies");
 
-        CoreConfig.replacer = REAL_REPLACER;
+        ConfigFile.replacer = REAL_REPLACER;
         CoreConfig.flush();
         assertFalse(Files.readString(file).contains("minecraft:smoke"), "retried before the wait was over");
         now[0] += CoreConfig.RETRY_NANOS;
@@ -245,7 +245,7 @@ class CoreConfigFileTest {
         assertTrue(Files.readString(file).contains("minecraft:smoke") && Files.readString(file).contains("minecraft:flame"), "not saved once it worked again");
         assertFalse(CoreConfig.isSaveFailing());
 
-        CoreConfig.replacer = lockedFor(Integer.MAX_VALUE, calls);
+        ConfigFile.replacer = lockedFor(Integer.MAX_VALUE, calls);
         CoreConfig.setHiddenEverywhere(PARTICLES, "minecraft:heart", true);
         assertEquals(2, told[0], "not told when it failed again after working");
     }
@@ -431,7 +431,7 @@ class CoreConfigFileTest {
     void emptyAclIsRefusedRatherThanAppliedOrReplacedWithDefaults() {
         Path file = dir.resolve("particlefilter.json");
         IOException e = org.junit.jupiter.api.Assertions.assertThrows(IOException.class,
-                () -> CoreConfig.applicableAcl(file, List.of()));
+                () -> ConfigFile.applicableAcl(file, List.of()));
         assertTrue(e.getMessage().contains("empty"));
     }
 

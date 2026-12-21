@@ -24,7 +24,7 @@ class CoreConfigTest {
 
     @Test
     void emptyObjectGetsEveryDefault() {
-        CoreConfig.Data data = CoreConfig.parse("{}");
+        ConfigData data = ConfigFile.parse("{}");
 
         assertEquals(List.of(), data.hiddenParticles);
         assertNull(data.hiddenBlocks);
@@ -40,18 +40,18 @@ class CoreConfigTest {
     @Test
     void emptyFileGivesNothing() {
         // load() then keeps the defaults it started with.
-        assertNull(CoreConfig.parse(""));
+        assertNull(ConfigFile.parse(""));
     }
 
     @Test
     void brokenJsonIsAnError() {
-        assertThrows(JsonSyntaxException.class, () -> CoreConfig.parse("{\"hiddenParticles\": [\"minecraft:smoke\""));
+        assertThrows(JsonSyntaxException.class, () -> ConfigFile.parse("{\"hiddenParticles\": [\"minecraft:smoke\""));
     }
 
     @Test
     void oldestFormatWithRadiusZones() {
         // The first build (commit fc72b78) stored each zone as a cube of radius r around (x, y, z).
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"],
               "hiddenBlocks": ["minecraft:stone"],
@@ -75,7 +75,7 @@ class CoreConfigTest {
     @Test
     void version120Format() {
         // 1.2.0 had boxes and the Active rules mode, but no switched-off entries, colors or scan lengths.
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"],
               "hiddenBlocks": ["#minecraft:logs", "create:*"],
@@ -100,7 +100,7 @@ class CoreConfigTest {
     @Test
     void unknownModeFallsBackToAll() {
         // e.g. a mode added by a newer version
-        assertEquals(FilterMode.ALL, CoreConfig.parse("{\"mode\": \"SOMETHING_NEW\"}").mode);
+        assertEquals(FilterMode.ALL, ConfigFile.parse("{\"mode\": \"SOMETHING_NEW\"}").mode);
     }
 
     @Test
@@ -110,9 +110,9 @@ class CoreConfigTest {
             {"hiddenParticles": ["minecraft:smoke"], "addedLater": 5, "renderfilter": {"budget": [1, 2.50]},
              "zones": [{"id": "a", "locked": true, "particles": ["minecraft:flame"]}]}
             """;
-        CoreConfig.Data data = CoreConfig.parse(json);
+        ConfigData data = ConfigFile.parse(json);
 
-        String saved = CoreConfig.toJson(data);
+        String saved = ConfigFile.toJson(data);
         JsonObject tree = JsonParser.parseString(saved).getAsJsonObject();
 
         assertEquals(List.of("minecraft:smoke"), data.hiddenParticles);
@@ -121,17 +121,17 @@ class CoreConfigTest {
         JsonObject zone = tree.getAsJsonArray("zones").get(0).getAsJsonObject();
         assertEquals("true", zone.get("locked").toString());
         assertEquals("[\"minecraft:flame\"]", zone.get("particles").toString());
-        assertEquals(saved, CoreConfig.toJson(CoreConfig.parse(saved)));
+        assertEquals(saved, ConfigFile.toJson(ConfigFile.parse(saved)));
     }
 
     @Test
     void membersReplacedByNewerOnesAreNotWrittenAgain() {
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {"diagnosticSeconds": 20, "hiddenBlocks": ["minecraft:stone"], "disabledBlocks": [],
              "zones": [{"id": "a", "radius": 2}]}
             """);
 
-        String saved = CoreConfig.toJson(data);
+        String saved = ConfigFile.toJson(data);
 
         // diagnosticSeconds: development builds of 1.3.0 had a separate Diagnostic page with its own scan length.
         for (String gone : List.of("diagnosticSeconds", "hiddenBlocks", "disabledBlocks", "radius")) {
@@ -141,7 +141,7 @@ class CoreConfigTest {
 
     @Test
     void entryBothOnAndOffStaysOn() {
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"], "disabledParticles": ["minecraft:smoke", "minecraft:flame"],
               "hiddenBlocks": ["minecraft:stone"], "disabledBlocks": ["minecraft:stone"]
@@ -155,7 +155,7 @@ class CoreConfigTest {
     @Test
     void nullEntriesAndZonesAreDropped() {
         // Gson reads a trailing comma in a list as one more null, so a hand edit makes these easily.
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {
               "hiddenParticles": ["minecraft:smoke",], "disabledParticles": [null, "minecraft:flame"],
               "hiddenBlocks": ["minecraft:stone", null],
@@ -173,7 +173,7 @@ class CoreConfigTest {
     @Test
     void zoneCopiedInTheFileGetsItsOwnId() {
         // Zones are looked up by id, so a copy pasted in the file must not share the original's.
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {"zones": [{"id": "a", "name": "First"}, {"id": "a", "name": "Copy"}, {"id": "b"}, {"id": "a"}]}
             """);
 
@@ -186,7 +186,7 @@ class CoreConfigTest {
 
     @Test
     void blockEntriesBecomeEntriesForEverythingMadeFromThem() {
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {
               "hiddenParticles": ["*@minecraft:dirt"],
               "hiddenBlocks": ["minecraft:stone", " geore:* ", "#c:ores", "minecraft:dirt", ""],
@@ -202,14 +202,14 @@ class CoreConfigTest {
 
     @Test
     void invalidBlockEntryIsKeptAsWrittenSoItCanBeDeleted() {
-        CoreConfig.Data data = CoreConfig.parse("{\"hiddenBlocks\": [\"Minecraft:Stone\"]}");
+        ConfigData data = ConfigFile.parse("{\"hiddenBlocks\": [\"Minecraft:Stone\"]}");
 
         assertEquals(List.of("*@Minecraft:Stone"), data.hiddenParticles);
     }
 
     @Test
     void blockListsAreNotWrittenAgain() {
-        String saved = CoreConfig.toJson(CoreConfig.parse("{\"hiddenBlocks\": [\"minecraft:stone\"], \"disabledBlocks\": []}"));
+        String saved = ConfigFile.toJson(ConfigFile.parse("{\"hiddenBlocks\": [\"minecraft:stone\"], \"disabledBlocks\": []}"));
 
         assertFalse(saved.contains("hiddenBlocks"), saved);
         assertFalse(saved.contains("disabledBlocks"), saved);
@@ -219,13 +219,13 @@ class CoreConfigTest {
     @Test
     void windowReadsBackAndAnEmptyOneIsDropped() {
         assertEquals(new CoreConfig.Window(10, 20, 500, 300),
-            CoreConfig.parse("{\"window\": {\"x\": 10, \"y\": 20, \"width\": 500, \"height\": 300}}").window);
-        assertNull(CoreConfig.parse("{\"window\": {\"x\": 10}}").window);
+            ConfigFile.parse("{\"window\": {\"x\": 10, \"y\": 20, \"width\": 500, \"height\": 300}}").window);
+        assertNull(ConfigFile.parse("{\"window\": {\"x\": 10}}").window);
     }
 
     @Test
     void configScreenSettingsReadBack() {
-        CoreConfig.Data data = CoreConfig.parse("{\"walkInMenu\": true, \"zoneTracers\": true}");
+        ConfigData data = ConfigFile.parse("{\"walkInMenu\": true, \"zoneTracers\": true}");
 
         assertTrue(data.walkInMenu);
         assertTrue(data.zoneTracers);
@@ -233,7 +233,7 @@ class CoreConfigTest {
 
     @Test
     void savedFileReadsBackTheSame() {
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {
               "hiddenParticles": ["minecraft:smoke"], "disabledParticles": ["minecraft:flame"],
               "zones": [{"id": "a", "x": 3, "y": 4, "z": 5, "width": 2, "height": 2, "length": 2, "color": 3}],
@@ -241,9 +241,9 @@ class CoreConfigTest {
             }
             """);
 
-        String saved = CoreConfig.toJson(data);
+        String saved = ConfigFile.toJson(data);
 
-        assertEquals(saved, CoreConfig.toJson(CoreConfig.parse(saved)));
+        assertEquals(saved, ConfigFile.toJson(ConfigFile.parse(saved)));
     }
 
     // ---- files from 1.3.0, the last particle-only version ----
@@ -317,7 +317,7 @@ class CoreConfigTest {
     void version130FileIsSavedAgainExactlyAsItWas() {
         // Particle entries stay where 1.3.0 reads them, and nothing new is written while no other kind has entries,
         // so going back to 1.3.0 keeps every rule.
-        assertEquals(FILE_130, CoreConfig.toJson(CoreConfig.parse(FILE_130)));
+        assertEquals(FILE_130, ConfigFile.toJson(ConfigFile.parse(FILE_130)));
     }
 
     // ---- entries of other kinds ----
@@ -327,31 +327,31 @@ class CoreConfigTest {
     @Test
     void otherKindsAreSavedBesideTheVersion130FieldsAndReadBack() {
         // Kinds no installed mod adds are kept too: the config never asks which kinds exist.
-        CoreConfig.Data data = CoreConfig.parse(FILE_130);
+        ConfigData data = ConfigFile.parse(FILE_130);
         data.on(PLAIN).add("create:belt");
         data.off(PLAIN).add("create:*");
         data.zones.get(0).on(PLAIN).add("mekanism:*");
 
-        String saved = CoreConfig.toJson(data);
-        CoreConfig.Data read = CoreConfig.parse(saved);
+        String saved = ConfigFile.toJson(data);
+        ConfigData read = ConfigFile.parse(saved);
 
         assertEquals(List.of("create:belt"), read.on(PLAIN));
         assertEquals(List.of("create:*"), read.off(PLAIN));
         assertEquals(List.of("mekanism:*"), read.zones.get(0).on(PLAIN));
         assertEquals(List.of("minecraft:smoke", "geore:*", "*@#c:ores"), read.hiddenParticles);
         assertEquals(List.of("minecraft:flame", "minecraft:block@minecraft:stone"), read.zones.get(0).particles);
-        assertEquals(saved, CoreConfig.toJson(read));
+        assertEquals(saved, ConfigFile.toJson(read));
     }
 
     @Test
     void otherKindsHaveTheirOwnMembersSoVersion130SkipsThem() {
-        CoreConfig.Data data = CoreConfig.parse("{}");
+        ConfigData data = ConfigFile.parse("{}");
         data.on(PLAIN).add("create:belt");
         Zone zone = new Zone();
         zone.on(PLAIN).add("mekanism:*");
         data.zones.add(zone);
 
-        JsonObject saved = JsonParser.parseString(CoreConfig.toJson(data)).getAsJsonObject();
+        JsonObject saved = JsonParser.parseString(ConfigFile.toJson(data)).getAsJsonObject();
 
         assertEquals("[\"create:belt\"]", saved.getAsJsonObject("everywhere").getAsJsonObject("plain").get("on").toString());
         assertEquals("[]", saved.get("hiddenParticles").toString());
@@ -362,7 +362,7 @@ class CoreConfigTest {
 
     @Test
     void kindsWithNothingListedAreNotWritten() {
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {"everywhere": {"plain": {"on": [], "off": []}}, "zones": [{"id": "a", "entries": {"plain": {}}}]}
             """);
         data.on(PLAIN).add("create:belt");
@@ -370,7 +370,7 @@ class CoreConfigTest {
         data.zones.get(0).on(PLAIN).add("create:belt");
         data.zones.get(0).on(PLAIN).remove("create:belt");
 
-        String saved = CoreConfig.toJson(data);
+        String saved = ConfigFile.toJson(data);
 
         assertFalse(saved.contains("everywhere"), saved);
         assertFalse(saved.contains("entries"), saved);
@@ -378,12 +378,12 @@ class CoreConfigTest {
 
     @Test
     void everywhereParticleEntriesListedByKindJoinTheVersion130Lists() {
-        CoreConfig.Data data = CoreConfig.parse("""
+        ConfigData data = ConfigFile.parse("""
             {"hiddenParticles": ["minecraft:smoke"], "everywhere": {"particle": {"on": ["minecraft:flame"]}}}
             """);
 
         assertEquals(List.of("minecraft:smoke", "minecraft:flame"), data.hiddenParticles);
-        assertFalse(CoreConfig.toJson(data).contains("everywhere"));
+        assertFalse(ConfigFile.toJson(data).contains("everywhere"));
     }
 
     // ---- outline colors ----

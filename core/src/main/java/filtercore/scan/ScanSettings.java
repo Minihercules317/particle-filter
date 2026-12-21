@@ -1,10 +1,10 @@
 package filtercore.scan;
 
 import filtercore.config.IntSetting;
-import filtercore.config.CoreConfig;
+import filtercore.config.ConfigSection;
 
 /**
- * The Scan page's and Here's settings. A section of the config ({@link CoreConfig#section}), saved at the top level of
+ * The Scan page's and Here's settings. A section of the config ({@link ConfigSection#of}), saved at the top level of
  * the file, where Particle Filter 1.3.0 reads them.
  */
 public final class ScanSettings {
@@ -24,7 +24,7 @@ public final class ScanSettings {
     public static final IntSetting MERGE_PERCENT = new IntSetting(0, 100, 50);
 
     /** The settings as saved, in the order 1.3.0 wrote them. */
-    static final class Values implements CoreConfig.SectionValues {
+    static final class Values implements ConfigSection.Values {
         Integer scanSeconds = SECONDS.defaultValue();
         Integer sourceDistance = SOURCE_DISTANCE.defaultValue();
         Integer mergePercent = MERGE_PERCENT.defaultValue();
@@ -44,7 +44,7 @@ public final class ScanSettings {
         }
     }
 
-    private static final CoreConfig.Section<Values> SECTION = CoreConfig.section("scan", Values.class, true);
+    private static final ConfigSection<Values> SECTION = ConfigSection.of("scan", Values.class, true);
 
     private ScanSettings() {}
 
