@@ -25,7 +25,7 @@ Three Minecraft mods, all client-side only, built from one repository:
 |---|---|---|---|
 | **Filter Core** (`filtercore`) | `core/` | The shared part: the menu, zones, saved rules, the scan, commands and keybinds. Filters nothing on its own. | NeoForge 1.21.1, Forge 1.20.1 |
 | **Particle Filter** (`particlefilter`) | `particle/` | Hides chosen particles, everywhere or inside zones. Needs Filter Core. | NeoForge 1.21.1, Forge 1.20.1 |
-| **Render Filter** (`renderfilter`) | `render/` | Hides or freezes the drawing of chosen block entities and entities. Needs Filter Core and Flywheel. In development, not released. | NeoForge 1.21.1 only |
+| **Render Filter** (`renderfilter`) | `render/` | Hides or freezes the drawing of chosen block entities and entities. Needs Filter Core; works with Flywheel (which Create brings) but doesn't need it. In development, not released. | NeoForge 1.21.1 only |
 
 Each mod ships as its own jar, and each is released on its own.
 
@@ -80,7 +80,9 @@ mise exec -- ./gradlew :render:1.21.1-neoforge:runClient
 ```
 
 These start a development copy of Minecraft with Filter Core and that filter loaded (Render Filter's also loads
-Create, so there's something to filter). Each keeps its own game folder under `run/`, which git ignores.
+Create, so there's something to filter; add `-PnoFlywheel=true` to try it without Flywheel and Create). Each keeps its
+own game folder under `run/`, which git ignores. Render Filter's dev runs also have `/renderfilter`, its dev commands
+(test rules, A/B tests, profiling), which players' games don't get.
 
 ## Two Minecraft versions from one source (Stonecutter)
 
@@ -154,8 +156,9 @@ test-only mod that is never put in a jar. They run on their own thread: touch th
 
 ### Render Filter's bench
 
-Render Filter has no unit tests yet. Its tests are a "bench": a world built from vanilla, Create and Mekanism blocks
-that it hides, freezes and measures.
+Render Filter's few unit tests are in `render/src/test/java/renderfilter/` and run with the others. Most of it needs a
+running game, so its main test is a "bench": a world built from vanilla, Create and Mekanism blocks that it hides,
+freezes and measures.
 
 ```sh
 mise exec -- ./gradlew :render:1.21.1-neoforge:runBench -Ponly=check
@@ -223,7 +226,8 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
 ### Render Filter (`render/src/main/java/renderfilter/`)
 
 - `RenderFilter`: setup. `RenderKinds`: its three kinds (block entities, frozen block entities, entities).
-- `mixin/` and `FlywheelHook`: where drawing is skipped for hidden types.
+- `mixin/` and `FlywheelHook`: where drawing is skipped for hidden types. `Flywheel` is the only way in to
+  `FlywheelHook`, and only when Flywheel is installed, so the mod runs without it.
 - `RenderFreeze`: freezing (see the glossary). `RenderScan`, `RenderScanner`, `RenderProfiler`: measuring what each
   type costs to draw, for the Scan page.
 

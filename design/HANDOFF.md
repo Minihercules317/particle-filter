@@ -130,6 +130,29 @@ removal and processing; the few warnings there were are fixed); `4c52e89` guides
 passed, pixel compare (26 scenes: added a hovered slider and scroll bar, Delete pressed once in three places, locked
 switches) identical but for the ±1 world shading on both versions. Nothing from the 2026-12-21 review is left.
 
+Then (2026-12-21, owner: "Let's work on render filter, start doing things prior to my testing so we can cover it all
+in one go"), Render Filter readied for the owner's test, unreleased, not pushed yet:
+- Flywheel is optional (`mods.toml` `type = "optional"`): every Flywheel call goes through `Flywheel`, which calls
+  `FlywheelHook` only when Flywheel is loaded; `javap` shows no other class names a Flywheel class. Checked: the dev
+  client starts to the title screen with `-PnoFlywheel=true` (no Flywheel, no Create), no errors. Not checked in a
+  world without Flywheel (every in-world path goes through `Flywheel`).
+- `/renderfilter` exists only with `-Drenderfilter.dev=true` (`RenderFilter.DEV`; set by the dev runs and the bench).
+  The owner's ATM10 needs that JVM argument for `/renderfilter test` / `test fly`.
+- Frozen copies of nothing: an empty recording is drawn as nothing (renderer skipped, `RenderFreeze.blanks`) when its
+  type has drawn into its buffers before (`DRAWS_INTO_BUFFERS`), else left to its renderer as before (Mekanism's energy
+  cube draws in its own pass later). The idle-cable candidate from the private findings; the bench's mixed scene now
+  has lecterns with and without a book to check it. Not yet measured in the world copy.
+- Fewer per-frame allocations: scanning counts blocks as longs, freezing's draw reuses its lists.
+- The Hidden page's box: one Freeze type button (block entity type id or `mod:*`, frozen everywhere; the entry's
+  mode button switches it to Hide). Entities: Scan page only. With Particle Filter too, three buttons leave the box
+  about 100 px at the smallest window (not seen: no run loads both filters).
+- First unit tests (`render/src/test/`, 8), `render/CHANGELOG.md` drafted under `## Unreleased`, CurseForge page text
+  drafted in `~/Work/notes/renderfilter-curseforge.md` (project not created).
+Verified: `build` (all unit tests), bench `check` alone all 45 passed, `check,mixed,freeze` 200 passed and one fail
+that is only the combination (`leaving`'s setup expects the camera at the wheel grid; passes in `check` alone).
+Open for the owner: the test in ATM10; Render Filter's first version number (0.1.0 now); creating the CurseForge
+project; README section and "Who did what" for Render Filter at release.
+
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
    in the private repo). Owner, 2026-12-19: "yes keep going with freezing" (before `/filter` and 4.5): merge a chunk
