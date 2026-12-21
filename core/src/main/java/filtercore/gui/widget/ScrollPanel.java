@@ -65,11 +65,6 @@ public class ScrollPanel extends ContainerWidget {
             return this;
         }
 
-        /** Paints the row as the panel would, for rows that wrap another row's look. */
-        public void paint(GuiGraphics g, int x, int y, int width, int height, boolean hovered) {
-            painter.paint(g, x, y, width, height, hovered);
-        }
-
         /** Runs when the row's empty space (not its widgets) is clicked, e.g. to open or close a folder. */
         public Row onClick(Runnable onClick) {
             this.onClick = onClick;
@@ -93,6 +88,8 @@ public class ScrollPanel extends ContainerWidget {
     private double targetScroll;
     private long lastFrame = -1;
     private boolean draggingBar;
+    /** A mouse position no widget is at, for widgets drawn while the mouse is outside the list. */
+    private static final int OUTSIDE = -10_000;
     private Row tooltipRow;
     private long tooltipSince;
     /** The row under the mouse, outside its widgets, when the panel was last drawn; clicks there go to the row. */
@@ -183,7 +180,9 @@ public class ScrollPanel extends ContainerWidget {
                 if (hovered) hoveredRow = row;
                 row.painter.paint(g, getX(), top, contentWidth(), h, hovered);
                 for (Row.Placed p : row.placed) {
-                    p.widget.render(g, mouseX, mouseY, partialTick);
+                    // Outside the list, its widgets aren't under the mouse even where they reach past its edge (cut
+                    // off, not drawn there): 1.21.1 checks that itself, 1.20.1 would count them hovered.
+                    p.widget.render(g, mouseInside ? mouseX : OUTSIDE, mouseInside ? mouseY : OUTSIDE, partialTick);
                     if (p.widget.isHovered()) overWidget = true;
                 }
             }

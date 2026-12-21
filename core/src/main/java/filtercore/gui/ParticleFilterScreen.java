@@ -187,10 +187,18 @@ public class ParticleFilterScreen extends PfScreen {
             wy = (height - wh) / 2;
             return;
         }
-        ww = clamp(placed.width(), minWidth(), width);
-        wh = clamp(placed.height(), minHeight(), height);
-        wx = clamp(placed.x(), 0, width - ww);
-        wy = clamp(placed.y(), 0, height - wh);
+        PfConfig.Window fitted = fitted(placed);
+        wx = fitted.x();
+        wy = fitted.y();
+        ww = fitted.width();
+        wh = fitted.height();
+    }
+
+    /** Where [window] goes on this screen: between the smallest size and the screen's size, and kept on screen. */
+    private PfConfig.Window fitted(PfConfig.Window window) {
+        int w = clamp(window.width(), minWidth(), width);
+        int h = clamp(window.height(), minHeight(), height);
+        return new PfConfig.Window(clamp(window.x(), 0, width - w), clamp(window.y(), 0, height - h), w, h);
     }
 
     /** The smallest size, or less on a screen too small for it, as the default size allows. */
@@ -272,6 +280,8 @@ public class ParticleFilterScreen extends PfScreen {
         PfConfig.Window next = new PfConfig.Window(x, y, w, h);
         if (!next.equals(placed)) {
             placed = next;
+            // Pushed against a screen edge, the window stays where it is: nothing to lay out again.
+            if (!relayout && fitted(next).equals(new PfConfig.Window(wx, wy, ww, wh))) return true;
             relayout = true;
             dragChanged = true;
             lastBackgroundClick = 0; // a click right after a drag isn't the second half of a double click

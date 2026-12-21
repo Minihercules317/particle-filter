@@ -10,6 +10,8 @@ import filtercore.gui.ParticleFilterScreen;
 import filtercore.gui.SettingsScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ZonesPage;
+import filtercore.gui.widget.ScrollPanel;
+import net.minecraft.client.gui.components.AbstractWidget;
 import filtercore.gui.widget.Slider;
 import filtercore.gui.widget.TextField;
 import net.minecraft.core.particles.ParticleTypes;
@@ -186,6 +188,44 @@ final class MenuTests {
                 }
             });
             Check.equal("the window after a double click", null, Game.get(PfConfig::window));
+        });
+
+        test("the window pinned at the screen's edge isn't rebuilt while dragged further", () -> {
+            Game.run(() -> PfConfig.setWindow(new PfConfig.Window(20, 20, 540, 300)));
+            Menu.open(ZonesPage.ID);
+            // An empty part of the sidebar, dragged far past the left edge: the window stops there.
+            Menu.press(60, 130);
+            Menu.drag(60, 130, -200, 130);
+            Game.ticks(2);
+            Check.that("the window didn't reach the screen's left edge (setup)",
+                Menu.widgets(AbstractWidget.class).get(0).getX() < 20);
+            List<AbstractWidget> before = Menu.widgets(AbstractWidget.class);
+            Menu.drag(60, 130, -300, 130);
+            Game.ticks(2);
+            List<AbstractWidget> after = Menu.widgets(AbstractWidget.class);
+            Menu.release(-300, 130);
+            Check.that("the screen was built again although the window didn't move", before.size() == after.size()
+                && java.util.stream.IntStream.range(0, before.size()).allMatch(i -> before.get(i) == after.get(i)));
+        });
+
+        test("a list's control scrolled half out of view isn't hovered from outside the list", () -> {
+            Game.run(() -> PfConfig.batch(() -> net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.keySet().stream().limit(30)
+                .forEach(id -> PfConfig.setHiddenEverywhere(ParticlePattern.KIND, id.toString(), true))));
+            Menu.open(HiddenPage.ID);
+            ScrollPanel list = Menu.widgets(ScrollPanel.class).get(0);
+            AbstractWidget cut = null;
+            for (int amount = 0; amount < 300 && cut == null; amount++) {
+                int at = amount;
+                Game.run(() -> list.setScrollAmount(at));
+                Game.ticks(1);
+                cut = Game.get(() -> list.children().stream().map(c -> (AbstractWidget) c)
+                    .filter(w -> w.getY() + 1 < list.getY() && w.getY() + w.getHeight() > list.getY() + 1).findFirst().orElse(null));
+            }
+            Check.that("no control was cut by the list's top edge (setup)", cut != null);
+            AbstractWidget widget = cut;
+            // Over the part of it above the list, which isn't drawn.
+            Menu.moveMouse(widget.getX() + widget.getWidth() / 2.0, widget.getY());
+            Check.that("the part of a control scrolled out of the list still counts as hovered", !Game.get(widget::isHovered));
         });
 
         test("every screen draws at the smallest and largest window", () -> {
