@@ -4,10 +4,12 @@ import filtercore.api.MenuPage;
 import filtercore.api.ModuleRegistries;
 import filtercore.api.SettingSwitch;
 import filtercore.config.CoreConfig;
+import filtercore.config.Zone;
 import filtercore.gui.GuideScreen;
 import filtercore.gui.BaseScreen;
 import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.SettingsScreen;
+import filtercore.gui.ZoneEditScreen;
 import filtercore.gui.page.HiddenPage;
 import filtercore.gui.page.ZonesPage;
 import filtercore.gui.widget.ScrollPanel;
@@ -51,6 +53,22 @@ final class MenuTests {
         Menu.drag(start, Menu.middleY(slider), end, Menu.middleY(slider));
         Check.equal("the slider while dragging", to, Game.get(slider::intValue));
         return end;
+    }
+
+    /**
+     * Opens [where] with [open], presses the first button labelled [deleteKey] and checks that it now asks to
+     * [confirmKey] with the zone still there, then presses again and checks that [zonesLeft] zones are left.
+     */
+    private static void confirmDelete(String where, Runnable open, String deleteKey, String confirmKey, int zonesLeft) {
+        open.run();
+        Game.ticks(2);
+        int before = Game.get(() -> CoreConfig.zones().size());
+        Menu.click(Menu.labelled(deleteKey));
+        Game.ticks(2);
+        Check.equal(where + ": zones after the first press", before, Game.get(() -> CoreConfig.zones().size()));
+        Menu.click(Menu.labelled(confirmKey));
+        Game.ticks(2);
+        Check.equal(where + ": zones after the second press", zonesLeft, Game.get(() -> CoreConfig.zones().size()));
     }
 
     static void register() {
@@ -226,6 +244,22 @@ final class MenuTests {
             // Over the part of it above the list, which isn't drawn.
             Menu.moveMouse(widget.getX() + widget.getWidth() / 2.0, widget.getY());
             Check.that("the part of a control scrolled out of the list still counts as hovered", !Game.get(widget::isHovered));
+        });
+
+        // ---- deleting a zone takes a second press: the first only turns the button into a confirmation
+        test("deleting a zone asks for a second press on the Zones and Hidden pages and in the zone editor", () -> {
+            Game.run(() -> {
+                CoreConfig.createZone(0, 90, 0, 3, 3, 3);
+                Zone listed = CoreConfig.createZone(5, 90, 0, 3, 3, 3);
+                CoreConfig.setHiddenInZone(listed, ParticlePattern.KIND, "minecraft:flame", true);
+                CoreConfig.createZone(10, 90, 0, 3, 3, 3);
+            });
+            Check.equal("zones made", 3, Game.get(() -> CoreConfig.zones().size()));
+            confirmDelete("the Zones page", () -> Menu.open(ZonesPage.ID), "filtercore.delete", "filtercore.confirm", 2);
+            confirmDelete("the Hidden page", () -> Menu.open(HiddenPage.ID), "filtercore.zone.delete", "filtercore.confirm", 1);
+            confirmDelete("the zone editor", () -> Game.run(() -> MC.setScreen(new ZoneEditScreen(new FilterMenuScreen(null, ZonesPage.ID),
+                CoreConfig.zones().get(0)))), "filtercore.zone.delete", "filtercore.zone.delete_confirm", 0);
+            Check.that("the zone editor goes back to the menu after deleting", Game.get(() -> MC.screen instanceof FilterMenuScreen));
         });
 
         test("every screen draws at the smallest and largest window", () -> {

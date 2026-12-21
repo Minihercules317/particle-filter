@@ -5,6 +5,7 @@ import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import filtercore.gui.KindGroups;
+import filtercore.gui.ConfirmDelete;
 import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.BaseScreen.Piece;
 import filtercore.gui.Theme;
@@ -41,8 +42,8 @@ public class ZonesPage extends Page {
     /** Space above a zone card's name, and the same below its details. */
     private static final int TEXT_Y = 6;
 
-    /** Zone whose Delete button was pressed once and now waits for confirmation. */
-    private Zone confirmingDelete;
+    /** Zone Delete buttons, which take a second press. */
+    private final ConfirmDelete<Zone> confirmDelete = new ConfirmDelete<>();
 
     /** The page's id, to open the menu on it. */
     public static final String ID = "zones";
@@ -74,7 +75,7 @@ public class ZonesPage extends Page {
 
     @Override
     public void shown() {
-        confirmingDelete = null;
+        confirmDelete.reset();
     }
 
     @Override
@@ -115,14 +116,9 @@ public class ZonesPage extends Page {
                 zone.coordsText(), KindGroups.onCount(ModuleRegistries.KINDS.all(), zone::on)));
             row.add(screen.rowButton(Style.SECONDARY, Component.translatable("filtercore.edit"), EDIT_WIDTH,
                 () -> minecraft.setScreen(new ZoneEditScreen(screen, zone))), editX);
-            boolean confirming = zone == confirmingDelete;
+            boolean confirming = confirmDelete.isArmed(zone);
             row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "filtercore.confirm" : "filtercore.delete"), DELETE_WIDTH, () -> {
-                if (confirmingDelete == zone) {
-                    CoreConfig.deleteZone(zone);
-                    confirmingDelete = null;
-                } else {
-                    confirmingDelete = zone;
-                }
+                confirmDelete.press(zone, () -> CoreConfig.deleteZone(zone));
                 screen.refreshNextTick();
             }).selected(confirming), deleteX);
             rows.add(row);

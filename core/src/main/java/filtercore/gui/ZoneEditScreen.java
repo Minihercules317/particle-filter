@@ -50,7 +50,8 @@ public class ZoneEditScreen extends BaseScreen {
     private static final int DONE_WIDTH = 72;
 
     private final Zone zone;
-    private boolean confirmingDelete;
+    /** The Delete button, which takes a second press. */
+    private final ConfirmDelete<Zone> confirmDelete = new ConfirmDelete<>();
     private int dx, dw;
     private int titleX;
     /** Lines the zone's name takes at the top; the list below moves down when it wraps further while typing. */
@@ -153,16 +154,12 @@ public class ZoneEditScreen extends BaseScreen {
         setRows(rows);
 
         int footerY = footerTop();
-        button(Style.DANGER, Component.translatable(confirmingDelete ? "filtercore.zone.delete_confirm" : "filtercore.zone.delete"),
+        boolean confirming = confirmDelete.isArmed(zone);
+        button(Style.DANGER, Component.translatable(confirming ? "filtercore.zone.delete_confirm" : "filtercore.zone.delete"),
             dx + PAD, footerY, 104, BUTTON_HEIGHT, () -> {
-                if (confirmingDelete) {
-                    CoreConfig.deleteZone(zone);
-                    onClose();
-                } else {
-                    confirmingDelete = true;
-                    refresh();
-                }
-            }).selected(confirmingDelete).tooltip(Component.translatable("filtercore.zone.delete.tooltip"));
+                if (confirmDelete.press(zone, () -> CoreConfig.deleteZone(zone))) onClose();
+                else refresh();
+            }).selected(confirming).tooltip(Component.translatable("filtercore.zone.delete.tooltip"));
         button(Style.PRIMARY, Component.translatable("gui.done"), dx + dw - PAD - DONE_WIDTH, footerY, DONE_WIDTH, BUTTON_HEIGHT, this::onClose);
     }
 

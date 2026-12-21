@@ -8,6 +8,7 @@ import filtercore.config.CoreConfig;
 import filtercore.config.Zone;
 import filtercore.config.ZoneColors;
 import filtercore.gui.KindGroups;
+import filtercore.gui.ConfirmDelete;
 import filtercore.gui.FilterMenuScreen;
 import filtercore.gui.BaseScreen.Piece;
 import filtercore.gui.Theme;
@@ -58,8 +59,8 @@ public class HiddenPage extends Page {
 
     private TextField idInput;
     private String idInputText = "";
-    /** Zone whose Delete button was pressed once and now waits for confirmation. */
-    private Zone confirmingDelete;
+    /** Zone Delete buttons, which take a second press. */
+    private final ConfirmDelete<Zone> confirmDelete = new ConfirmDelete<>();
 
     /** The page's id, to open the menu on it. */
     public static final String ID = "hidden";
@@ -93,7 +94,7 @@ public class HiddenPage extends Page {
 
     @Override
     public void shown() {
-        confirmingDelete = null;
+        confirmDelete.reset();
     }
 
     @Override
@@ -261,14 +262,9 @@ public class HiddenPage extends Page {
             row.add(screen.rowButton(Style.GHOST, Component.translatable("filtercore.edit"), ZONE_EDIT_WIDTH,
                 () -> screen.minecraft().setScreen(new ZoneEditScreen(screen, zone))), editX, buttonY);
         }
-        boolean confirming = zone == confirmingDelete;
+        boolean confirming = confirmDelete.isArmed(zone);
         row.add(screen.rowButton(Style.DANGER, Component.translatable(confirming ? "filtercore.confirm" : "filtercore.zone.delete"), ZONE_DELETE_WIDTH, () -> {
-            if (confirmingDelete == zone) {
-                CoreConfig.deleteZone(zone);
-                confirmingDelete = null;
-            } else {
-                confirmingDelete = zone;
-            }
+            confirmDelete.press(zone, () -> CoreConfig.deleteZone(zone));
             screen.refreshNextTick();
         }).selected(confirming).tooltip(Component.translatable("filtercore.zone.delete.tooltip")), deleteX, buttonY);
         return row;
