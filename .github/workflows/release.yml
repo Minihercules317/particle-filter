@@ -19,14 +19,17 @@ jobs:
       mod: ${{ steps.tag.outputs.mod }}
       version: ${{ steps.tag.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: |
             17
             21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # The open-source cache (actions/cache); the default one is proprietary, with its own terms.
+          cache-provider: basic
 
       - name: Check the tag matches the mod's version
         id: tag
@@ -70,7 +73,7 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/$VERSION/*.jar \
             --title "$MOD_NAME $VERSION" --notes-file release-notes.md --latest=$latest
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-jars
           # The CurseForge job puts these back in build/libs/<version>/, where the script looks.
@@ -87,9 +90,9 @@ jobs:
       - name: Skip without a CurseForge token
         if: env.CURSEFORGE_TOKEN == ''
         run: echo "CURSEFORGE_TOKEN secret not set; upload to CurseForge manually with scripts/publish-curseforge.sh $MOD $VERSION."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.CURSEFORGE_TOKEN != ''
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         if: env.CURSEFORGE_TOKEN != ''
         with:
           name: release-jars
