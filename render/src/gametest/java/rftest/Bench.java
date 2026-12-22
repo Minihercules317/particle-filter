@@ -25,6 +25,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -188,6 +191,7 @@ final class Bench {
     private static void checks() {
         if (SHADERS) {
             shaderChecks();
+            shaderSwitchChecks();
             return;
         }
         RenderFilter.clearZones();
@@ -524,6 +528,63 @@ final class Bench {
         before = RenderFilter.rendererSkips;
         Game.ticks(20);
         check("shaders: switching off draws every wheel again", RenderFilter.rendererSkips == before);
+    }
+
+    /**
+     * Shaders switched off and on while wheels are frozen, with a frozen chest beside one (the owner's report,
+     * 2026-12-21): off, Flywheel draws the wheels moving, so their still copies must go at once, though the chest keeps
+     * their chunk section's copies drawn; on again, the wheels must come back from new copies.
+     */
+    private static void shaderSwitchChecks() {
+        BlockPos chest = SPIN_IN.above(3);
+        Game.server(level -> level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3));
+        BlockEntityType<?> wheel = BuiltInRegistries.BLOCK_ENTITY_TYPE.get(ResourceLocation.parse("create:water_wheel"));
+        RenderFilter.clearZones();
+        RenderFilter.addZone(DEMO_A, DEMO_B);
+        RenderFilter.setTypes(List.of(), List.of(), List.of("create:water_wheel", "minecraft:chest"));
+        RenderFilter.setEnabled(true);
+        Game.ticks(100);
+        check("shaders: frozen wheels are drawn from copies (setup)", copiesDrawnIn(40) > 0 && copies(wheel) > 0);
+        Game.screenshot("3-shaders-frozen");
+        for (int round = 1; round <= 2; round++) {
+            setShaders(false);
+            check("shaders off: Flywheel draws (setup)", Game.get(BackendManager::isBackendOn));
+            int soon = copies(wheel);
+            Game.screenshot("4-shaders-off-frozen-" + round);
+            check("shaders off (" + round + "): the frozen chest is still drawn from its copy (setup)",
+                copiesDrawnIn(40) > 0 && copies(BlockEntityType.CHEST) == 1);
+            check("shaders off (" + round + "): no frozen copy of a wheel stays beside the moving ones (" + soon + " did)", soon == 0);
+            setShaders(true);
+            check("shaders on again (" + round + "): the frozen wheels are drawn from copies", copiesDrawnIn(40) > 0 && copies(wheel) > 0);
+            Game.screenshot("5-shaders-on-frozen-" + round);
+        }
+        Game.server(level -> level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3));
+        RenderFilter.setTypes(RenderFilter.DEFAULT_TYPES, List.of(), List.of());
+    }
+
+    private static int copies(BlockEntityType<?> type) {
+        return Game.get(() -> RenderFreeze.copiesOf(type));
+    }
+
+    /** How many merged copies are drawn in the next [ticks] ticks. */
+    private static long copiesDrawnIn(int ticks) {
+        long before = Game.get(() -> RenderFreeze.sectionDraws);
+        Game.ticks(ticks);
+        return Game.get(() -> RenderFreeze.sectionDraws) - before;
+    }
+
+    /** Switches the shader pack on or off as Iris's own key and screen do. */
+    private static void setShaders(boolean on) {
+        Game.run(() -> {
+            try {
+                Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                Object config = api.getMethod("getConfig").invoke(api.getMethod("getInstance").invoke(null));
+                Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig").getMethod("setShadersEnabledAndApply", boolean.class).invoke(config, on);
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        Game.ticks(60); // meshes and visuals rebuilt; well within the time unused copies are kept
     }
 
     /** The active Iris shader pack, read by reflection so the bench still compiles without Iris. */

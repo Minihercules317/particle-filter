@@ -7,7 +7,8 @@
     "BlockEntityRenderDispatcherMixin",
     "ClientPacketListenerMixin",
     "EntityRenderDispatcherMixin",
-    "IrisShadowMixin"
+    "IrisShadowMixin",
+    "LevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

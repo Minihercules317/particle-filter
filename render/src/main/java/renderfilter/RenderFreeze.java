@@ -61,8 +61,8 @@ public final class RenderFreeze {
     private static final Map<Long, Section> SECTIONS = new java.util.HashMap<>();
     /** This frame's sections to draw, main pass and Iris's shadow pass, each with its pose. */
     private static final List<Section> QUEUE = new ArrayList<>(), SHADOW_QUEUE = new ArrayList<>();
-    /** Set from any thread when the rules change: every recording is dropped at the next frame. */
-    private static volatile boolean rulesChanged;
+    /** Set from any thread by {@link #dropAll}: every recording is dropped at the next frame. */
+    private static volatile boolean dropAll;
     private static long frameId;
     /** Debug counts: section merges (uploads), and draws made from merged buffers. */
     public static long merges, sectionDraws;
@@ -114,9 +114,12 @@ public final class RenderFreeze {
     /** Scratch for each draw's model-view matrix (render thread only). */
     private static final Matrix4f MODEL_VIEW = new Matrix4f();
 
-    /** The rules changed (any thread): frozen objects may now be hidden or drawn as usual, so drop every recording. */
-    public static void rulesChanged() {
-        rulesChanged = true;
+    /**
+     * Drops every recording at the next frame (any thread): the rules changed, so frozen objects may now be hidden or drawn
+     * as usual, or the game rebuilds what it draws, so something else may draw them now, or their textures changed.
+     */
+    public static void dropAll() {
+        dropAll = true;
     }
 
     private RenderFreeze() {}
@@ -152,8 +155,8 @@ public final class RenderFreeze {
         recordNs = mergeNs = 0;
         QUEUE.clear();
         SHADOW_QUEUE.clear();
-        if (rulesChanged && RenderSystem.isOnRenderThread()) {
-            rulesChanged = false;
+        if (dropAll && RenderSystem.isOnRenderThread()) {
+            dropAll = false;
             clear();
         }
         if (now - lastSweep < 2_000_000_000L) return;
@@ -182,6 +185,13 @@ public final class RenderFreeze {
 
     public static int size() {
         return FROZEN.size();
+    }
+
+    /** For the bench: how many objects of [type] have a copy in the sections drawn from. */
+    public static int copiesOf(BlockEntityType<?> type) {
+        int n = 0;
+        for (Section sec : SECTIONS.values()) for (Frozen f : sec.members) if (f.be.getType() == type) n++;
+        return n;
     }
 
     /** Ints held by every recording (4 bytes each). */

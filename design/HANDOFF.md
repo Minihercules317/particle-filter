@@ -179,6 +179,13 @@ Checked and left, so they needn't be raised again:
 Verified: `build`, `runClientTest` 41 of 41 on both versions, pixel compare identical but for the sky's shading, bench `check`
 and `mixed,freeze` all passed (new check: unrelated changes keep the frozen copies).
 
+The owner's ATM10 test, 2026-12-21:
+- "When I turned shaders off, a frozen copy of the wheel remained while it continued to animate. Rejoining fixed the
+  problem." Reproduced in the shader bench: Flywheel took over the wheels, but another frozen object in the same chunk
+  section kept the section's old copies drawn until the 10 s sweep. Fixed: every copy is dropped on `allChanged`.
+- Mekanism pipes: their pack has `opaqueTransmitters` on, so freezing them saves next to nothing there; not a test.
+- Steps 1, 3 and 4 (Scan's Freeze, the Hidden page's box, the smallest window) not reported on yet.
+
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
    in the private repo). Owner, 2026-12-19: "yes keep going with freezing" (before `/filter` and 4.5): merge a chunk

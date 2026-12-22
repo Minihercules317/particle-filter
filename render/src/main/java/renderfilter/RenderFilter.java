@@ -279,7 +279,7 @@ public final class RenderFilter {
     /** Compiles a new snapshot, wraps any newly listed visualized type, and rebuilds the visuals whose answer changed. */
     private static int recompile() {
         rules = compile();
-        RenderFreeze.rulesChanged();
+        RenderFreeze.dropAll();
         Flywheel.wrap(rules);
         return Flywheel.refresh(rules);
     }
