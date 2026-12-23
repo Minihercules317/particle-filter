@@ -184,7 +184,10 @@ The owner's ATM10 test, 2026-12-21:
   problem." Reproduced in the shader bench: Flywheel took over the wheels, but another frozen object in the same chunk
   section kept the section's old copies drawn until the 10 s sweep. Fixed: every copy is dropped on `allChanged`.
 - Mekanism pipes: their pack has `opaqueTransmitters` on, so freezing them saves next to nothing there; not a test.
-- Steps 1, 3 and 4 (Scan's Freeze, the Hidden page's box, the smallest window) not reported on yet.
+- 2026-12-23, with `-dev-b0f1ffc`: "All tests pass, but don't push quite yet". Asked of them: shaders off and on over a
+  frozen wheel, Freeze from a scan on a type that isn't a Mekanism pipe, the Hidden page's Freeze type box, and the
+  smallest window. They gave no FPS numbers. Everything up to `b0f1ffc` was already on GitHub's main by then; nothing
+  after it is pushed, and nothing is released, until they say so.
 
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
