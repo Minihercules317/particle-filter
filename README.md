@@ -79,12 +79,12 @@ Settings are stored in `config/filtercore.json` (`config/particlefilter.json` up
 ## Compatibility
 
 - Minecraft 1.21.1 with NeoForge 21.1+, or Minecraft 1.20.1 with Forge 47+. Download the jar for your version and loader. Client-side only: install it on your client; servers don't need it.
-- Needs Filter Core (1.0.0 or newer for Particle Filter 1.4.0), for the same Minecraft version and loader. Without it, the game says so at start-up and doesn't load.
+- Needs Filter Core (1.0.1 or newer for Particle Filter 1.4.1), for the same Minecraft version and loader. Without it, the game says so at start-up and doesn't load.
 - Works alongside particle optimization mods such as Particle Core and Sodium (tested on 1.21.1).
 
 ## Limitations
 
-- Zones are tied to the server address you connect with; connecting through a different address won't show them.
+- Zones are tied to the server address you connect with; connecting through a different address won't show them. A world joined from the multiplayer screen's LAN list goes by its host's and world's name instead, so its zones stay when its address changes.
 - Effects that mods draw with their own renderers, rather than the particle system, can't be filtered.
 - Tested so far on one large modpack (All the Mods 10: To the Sky) and in a minimal development setup. Expect rough edges with other mods; bug reports are welcome.
 

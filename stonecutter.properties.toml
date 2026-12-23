@@ -3,11 +3,11 @@
 # overrides properties for one Minecraft version and loader.
 [core]
 mod.id = "filtercore"
-mod.version = "1.0.0"
+mod.version = "1.0.1"
 
 [particle]
 mod.id = "particlefilter"
-mod.version = "1.4.0"
+mod.version = "1.4.1"
 
 [render]
 mod.id = "renderfilter"

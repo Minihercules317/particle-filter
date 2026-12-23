@@ -2,7 +2,9 @@
 
 All code in this project is written by Claude (Anthropic's AI model); see the README's "Who did what" section.
 
-## Unreleased
+## 1.4.1
+
+Needs **Filter Core 1.0.1** or newer, so update both mods. Filter Core's own fixes, such as zones on a friend's LAN world no longer getting lost, are in its changelog.
 
 - Hiding firework particles (`minecraft:firework` or `minecraft:flash`, or all of Minecraft's) no longer crashes the game when a firework explodes (reported and fixed by [SpysyWeeb](https://github.com/SpysyWeeb), using Claude)
 - If another mod hides particles too, such as Sodium Extra with some of its particle settings off, Particle Filter no longer misses other particles made in the same moment or names them after the wrong block (reported and fixed by [SpysyWeeb](https://github.com/SpysyWeeb), using Claude)
