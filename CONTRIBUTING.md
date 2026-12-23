@@ -219,6 +219,8 @@ reaching around it, and treat any change to the API as a big deal. Tests and the
 - `ParticleFilter`: adds the particle kind, its scanner, keybinds and help sections to the core's registries.
 - `mixin/ParticleEngineMixin`: the hook in the game's particle engine where every particle is checked as it spawns,
   and hidden ones are never created.
+- `mixin/FireworkStarterMixin`: lets fireworks explode while their particles are hidden, as the game's code for them
+  expects every particle it asks for.
 - `filter/`: the particle rules (`FilterRules`), particle names (`ParticleKey`) and particle entries
   (`ParticlePattern`).
 - `scan/ParticleScanner`: the particle rows of the Scan page.

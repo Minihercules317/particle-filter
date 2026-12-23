@@ -7,7 +7,8 @@
     "FailingParticleMixin",
     "HiddenWindowMixin",
     "MouseHandlerAccess",
-    "MovementHookMixin"
+    "MovementHookMixin",
+    "SkippedCallsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -2,6 +2,7 @@ package pftest;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.particle.FireworkParticles;
 import net.minecraft.client.particle.TerrainParticle;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,13 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 import org.lwjgl.glfw.GLFW;
+//? if >1.20.1 {
+import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.world.item.component.FireworkExplosion;
+//?} else {
+/*import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+*///?}
 //? if neoforge {
 import net.neoforged.neoforge.client.ClientCommandHandler;
 //?} else {
@@ -36,6 +44,10 @@ import filtercore.scan.Scan;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import static pftest.Runner.test;
 import static pftest.Spots.A;
@@ -285,6 +297,93 @@ final class BasicTests {
                 stopWatching.run();
                 Game.run(() -> Game.MC.level.setBlock(pos, Blocks.AIR.defaultBlockState(), 0));
             }
+        });
+
+        test("a firework whose particles are hidden explodes without crashing", () -> {
+            // The game's own code colors each particle of an explosion as soon as it asked for it.
+            Check.equal("what an explosion shows with no rules", Set.of("minecraft:firework", "minecraft:flash"), explodeFirework());
+            Map<String, Set<String>> shownWith = Map.of(
+                "minecraft:firework", Set.of("minecraft:flash"),
+                "minecraft:flash", Set.of("minecraft:firework"),
+                "minecraft:*", Set.of());
+            shownWith.forEach((rule, shown) -> {
+                Game.run(() -> CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, rule, true));
+                Check.equal("what an explosion shows with " + rule + " hidden", shown, explodeFirework());
+                Game.run(() -> CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, rule, false));
+            });
+        });
+
+        test("another mod skipping a particle call doesn't stop the filter", () -> {
+            BlockPos block = Spots.FIRST;
+            Map<String, Runnable> calls = Map.of(
+                "createParticle", () -> Game.MC.particleEngine.createParticle(ParticleTypes.SMOKE, block.getX() + 0.5, block.getY() + 1.5, block.getZ() + 0.5, 0, 0, 0),
+                "destroy", () -> Game.MC.particleEngine.destroy(block, Blocks.STONE.defaultBlockState()),
+                "crack", () -> Game.MC.particleEngine.crack(block, Direction.UP));
+            Map<String, Set<String>> seen = new TreeMap<>();
+            calls.forEach((name, call) -> {
+                seen.put(name, shownDuring(() -> {
+                    TestHooks.skipCalls = true;
+                    try {
+                        call.run();
+                    } finally {
+                        TestHooks.skipCalls = false;
+                    }
+                    // In the same tick: what a call left behind is forgotten at the next one.
+                    Game.MC.particleEngine.add(new TerrainParticle(Game.MC.level, block.getX() + 0.5, block.getY() + 1.5,
+                        block.getZ() + 0.5, 0, 0, 0, Blocks.GOLD_BLOCK.defaultBlockState()));
+                }));
+                Game.ticks(1);
+            });
+            Set<String> added = Set.of(TerrainParticle.class.getName());
+            Check.equal("what the filter saw of a particle added after each skipped call",
+                Map.of("createParticle", added, "destroy", added, "crack", added), seen);
+        });
+    }
+
+    /** Explodes a firework at {@link Spots#A} and plays it to its end; returns the particles that weren't hidden. */
+    private static Set<String> explodeFirework() {
+        return shownDuring(() -> {
+            //? if >1.20.1 {
+            var explosions = List.of(new FireworkExplosion(FireworkExplosion.Shape.SMALL_BALL, IntList.of(0xFF0000), IntList.of(0x0000FF), false, true));
+            //?} else {
+            /*CompoundTag explosion = new CompoundTag();
+            explosion.putIntArray("Colors", new int[] {0xFF0000});
+            explosion.putIntArray("FadeColors", new int[] {0x0000FF});
+            explosion.putBoolean("Flicker", true);
+            ListTag list = new ListTag();
+            list.add(explosion);
+            CompoundTag explosions = new CompoundTag();
+            explosions.put("Explosions", list);
+            *///?}
+            // Ticked here rather than by the particle engine, where a failure would end the game and the test run with it.
+            var firework = new FireworkParticles.Starter(Game.MC.level, A.getX() + 0.5, A.getY() + 0.5, A.getZ() + 0.5, 0, 0, 0,
+                Game.MC.particleEngine, explosions);
+            for (int tick = 0; tick < 100 && firework.isAlive(); tick++) firework.tick();
+            Check.that("the firework never ended", !firework.isAlive());
+        });
+    }
+
+    /** The keys of the particles that spawn while [call] runs on the game's thread and aren't hidden. */
+    private static Set<String> shownDuring(Runnable call) {
+        return Game.get(() -> {
+            Set<String> shown = new TreeSet<>();
+            Runnable stopWatching = SpawnObservers.add(new SpawnObservers.Observer() {
+                @Override
+                public boolean isObserving() {
+                    return true;
+                }
+
+                @Override
+                public void spawned(String key, boolean typed, double x, double y, double z, boolean hidden) {
+                    if (!hidden) shown.add(key);
+                }
+            });
+            try {
+                call.run();
+            } finally {
+                stopWatching.run();
+            }
+            return shown;
         });
     }
 
