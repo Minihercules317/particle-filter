@@ -10,15 +10,17 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * The world and dimension the player is in, which zones are kept under: the server's address, or the save's folder
- * name in singleplayer, and the dimension id. Both are null outside a world. {@link GameWorld} reads them from the game
- * every tick; this class only holds them and tells listeners when they change, so it works without the game.
+ * The world and dimension the player is in, which zones are kept under: the server's address (a LAN world's name,
+ * {@link #setServer}), or the save's folder name in singleplayer, and the dimension id. Both are null outside a world.
+ * {@link GameWorld} reads them from the game every tick; this class only holds them and tells listeners when they
+ * change, so it works without the game.
  */
 public final class WorldKey {
 
     /**
-     * One change of world or dimension. [legacyKey] is the key this world's zones had before 1.3.0, if they should
-     * move to [world] ({@link #legacyKey}); null otherwise, and always null when only the dimension changed.
+     * One change of world or dimension. [legacyKey] is the key this world's zones had in earlier versions, if they
+     * should move to [world] ({@link #legacyKey}, or a LAN world's address); null otherwise, and always null when only
+     * the dimension changed.
      */
     public record Change(String oldWorld, String oldDimension, String world, String dimension, String legacyKey) {
         public boolean worldChanged() {
@@ -36,7 +38,7 @@ public final class WorldKey {
 
     private WorldKey() {}
 
-    /** Server address, or the save's folder name in singleplayer. Null when not in a world. */
+    /** Server address or LAN world's name, or the save's folder name in singleplayer. Null when not in a world. */
     public static String world() {
         return world;
     }
@@ -57,14 +59,14 @@ public final class WorldKey {
         return () -> listeners.remove(listener);
     }
 
-    /** {@link #set(String, String, Supplier)} for a world with no key from before 1.3.0. */
+    /** {@link #set(String, String, Supplier)} for a world with no key from earlier versions. */
     public static Change set(String newWorld, String newDimension) {
         return set(newWorld, newDimension, () -> null);
     }
 
     /**
      * Makes [newWorld] and [newDimension] current and tells the listeners. Returns the change, or null if both were
-     * already current. [legacyKey] gives the world's key from before 1.3.0 ({@link #legacyKey}); it may look at the
+     * already current. [legacyKey] gives the world's key from earlier versions ({@link Change}); it may look at the
      * disk, and this runs every tick, so it is asked only when the world changes.
      */
     public static Change set(String newWorld, String newDimension, Supplier<String> legacyKey) {
@@ -75,6 +77,15 @@ public final class WorldKey {
         dimension = newDimension;
         for (Consumer<Change> listener : listeners) listener.accept(change);
         return change;
+    }
+
+    /**
+     * {@link #set(String, String, Supplier)} for a server: its key is its [address], or for a [lan] world its [name],
+     * which the game makes of the host's name and the world's. A LAN world gets another port each time it is opened, so
+     * its address, its key up to 1.0.0, doesn't last.
+     */
+    public static Change setServer(String address, String name, boolean lan, String newDimension) {
+        return lan ? set("LAN: " + name, newDimension, () -> address) : set(address, newDimension);
     }
 
     /**

@@ -158,4 +158,31 @@ class WorldKeyTest {
         // No other save can own zones under a name the file system refuses.
         assertEquals("a\0b", WorldKey.legacyKey(saves.resolve("World"), "a\0b"));
     }
+
+    // ---- the key of a server ----
+
+    @Test
+    void aServerIsKnownByItsAddress() {
+        WorldKey.Change change = WorldKey.setServer("play.example.net", "My favorite server", false, "minecraft:overworld");
+
+        assertEquals("play.example.net", change.world());
+        assertEquals("minecraft:overworld", change.dimension());
+        assertNull(change.legacyKey());
+    }
+
+    @Test
+    void aLanWorldKeepsItsKeyWhenItsAddressChanges() {
+        // Each time a world is opened to LAN it gets another port, and its host may get another address.
+        String monday = WorldKey.setServer("192.168.1.5:54321", "Steve - My World", true, "minecraft:overworld").world();
+        WorldKey.set(null, null);
+        String tuesday = WorldKey.setServer("192.168.1.7:61234", "Steve - My World", true, "minecraft:overworld").world();
+
+        assertEquals("LAN: Steve - My World", monday);
+        assertEquals(monday, tuesday);
+    }
+
+    @Test
+    void aLanWorldsZonesMoveFromItsAddress() {
+        assertEquals("192.168.1.5:54321", WorldKey.setServer("192.168.1.5:54321", "Steve - My World", true, "minecraft:overworld").legacyKey());
+    }
 }

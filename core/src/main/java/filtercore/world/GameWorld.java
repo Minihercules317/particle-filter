@@ -24,11 +24,14 @@ public final class GameWorld {
         String dimension = null;
         Supplier<String> legacyKey = () -> null;
         if (mc.level != null) {
+            dimension = mc.level.dimension().location().toString();
             ServerData server = mc.getCurrentServer();
             IntegratedServer local = mc.getSingleplayerServer();
             if (server != null) {
-                world = server.ip;
-            } else if (local != null) {
+                WorldKey.setServer(server.ip, server.name, server.isLan(), dimension);
+                return;
+            }
+            if (local != null) {
                 Path folder = local.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
                 world = folder.getFileName().toString();
                 String name = local.getWorldData().getLevelName();
@@ -36,7 +39,6 @@ public final class GameWorld {
             } else {
                 world = "unknown";
             }
-            dimension = mc.level.dimension().location().toString();
         }
         WorldKey.set(world, dimension, legacyKey);
     }
