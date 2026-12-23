@@ -33,6 +33,9 @@ import particlefilter.filter.SpawnObservers;
  * Particles made from a block (block dust, and whatever destroy or crack adds) are named with their block too
  * ({@link ParticleKey}), so rules and scans can tell one block's apart from another's. What a call is in the middle
  * of, for the particles it adds, is kept in {@link SpawnContext}.
+ *
+ * <p>The hooks that set it come after every other hook at the call's head (HEAD, shifted AFTER). Another mod may cancel
+ * the call there to hide particles itself; after ours, that would skip the return, where the context is cleared.
  */
 @Mixin(ParticleEngine.class)
 public abstract class ParticleEngineMixin {
@@ -45,7 +48,7 @@ public abstract class ParticleEngineMixin {
         return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
     }
 
-    @Inject(method = "createParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "createParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At(value = "HEAD", shift = At.Shift.AFTER), cancellable = true)
     private void particlefilter$filterTyped(ParticleOptions options, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, CallbackInfoReturnable<Particle> cir) {
         boolean rules = FilterRules.hasParticleRules();
         boolean observed = SpawnObservers.anyObserving();
@@ -84,7 +87,7 @@ public abstract class ParticleEngineMixin {
         if (hidden) ci.cancel();
     }
 
-    @Inject(method = "destroy(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "destroy(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V", at = @At(value = "HEAD", shift = At.Shift.AFTER), cancellable = true)
     private void particlefilter$filterBreaking(BlockPos pos, BlockState state, CallbackInfo ci) {
         particlefilter$startBreaking(state, ci);
     }
@@ -94,7 +97,7 @@ public abstract class ParticleEngineMixin {
         SpawnContext.endBreaking();
     }
 
-    @Inject(method = "crack(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "crack(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V", at = @At(value = "HEAD", shift = At.Shift.AFTER), cancellable = true)
     private void particlefilter$filterMining(BlockPos pos, Direction side, CallbackInfo ci) {
         if (level == null) return;
         particlefilter$startBreaking(level.getBlockState(pos), ci);
@@ -104,7 +107,7 @@ public abstract class ParticleEngineMixin {
      * The loader's method, so its name isn't remapped; it calls crack unless the block's mod draws the particles itself.
      * Not required: on a loader version without it, only those mods' mining particles go without their block's name.
      */
-    @Inject(method = "addBlockHitEffects", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    @Inject(method = "addBlockHitEffects", at = @At(value = "HEAD", shift = At.Shift.AFTER), cancellable = true, remap = false, require = 0)
     private void particlefilter$filterHitEffects(BlockPos pos, BlockHitResult target, CallbackInfo ci) {
         if (level == null) return;
         particlefilter$startBreaking(level.getBlockState(pos), ci);

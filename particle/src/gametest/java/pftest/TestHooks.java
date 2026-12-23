@@ -19,6 +19,8 @@ public final class TestHooks {
 
     /** Makes the next particle the engine adds throw, as a broken mod's particle code would. */
     public static volatile boolean failNextAdd;
+    /** Skips every particle call that makes, breaks or mines, as a mod that hides particles by itself would. */
+    public static volatile boolean skipCalls;
     /** How many times the movement tick reached its end: what another mod's hook there would see. */
     public static volatile long movementTicksEnded;
 

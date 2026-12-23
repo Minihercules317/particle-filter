@@ -46,6 +46,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import static pftest.Runner.test;
@@ -310,6 +311,32 @@ final class BasicTests {
                 Check.equal("what an explosion shows with " + rule + " hidden", shown, explodeFirework());
                 Game.run(() -> CoreConfig.setHiddenEverywhere(ParticlePattern.KIND, rule, false));
             });
+        });
+
+        test("another mod skipping a particle call doesn't stop the filter", () -> {
+            BlockPos block = Spots.FIRST;
+            Map<String, Runnable> calls = Map.of(
+                "createParticle", () -> Game.MC.particleEngine.createParticle(ParticleTypes.SMOKE, block.getX() + 0.5, block.getY() + 1.5, block.getZ() + 0.5, 0, 0, 0),
+                "destroy", () -> Game.MC.particleEngine.destroy(block, Blocks.STONE.defaultBlockState()),
+                "crack", () -> Game.MC.particleEngine.crack(block, Direction.UP));
+            Map<String, Set<String>> seen = new TreeMap<>();
+            calls.forEach((name, call) -> {
+                seen.put(name, shownDuring(() -> {
+                    TestHooks.skipCalls = true;
+                    try {
+                        call.run();
+                    } finally {
+                        TestHooks.skipCalls = false;
+                    }
+                    // In the same tick: what a call left behind is forgotten at the next one.
+                    Game.MC.particleEngine.add(new TerrainParticle(Game.MC.level, block.getX() + 0.5, block.getY() + 1.5,
+                        block.getZ() + 0.5, 0, 0, 0, Blocks.GOLD_BLOCK.defaultBlockState()));
+                }));
+                Game.ticks(1);
+            });
+            Set<String> added = Set.of(TerrainParticle.class.getName());
+            Check.equal("what the filter saw of a particle added after each skipped call",
+                Map.of("createParticle", added, "destroy", added, "crack", added), seen);
         });
     }
 

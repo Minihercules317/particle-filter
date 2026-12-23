@@ -5,6 +5,7 @@ All code in this project is written by Claude (Anthropic's AI model); see the RE
 ## Unreleased
 
 - Hiding firework particles (`minecraft:firework` or `minecraft:flash`, or all of Minecraft's) no longer crashes the game when a firework explodes
+- If another mod hides particles too, such as Sodium Extra with some of its particle settings off, Particle Filter no longer misses other particles made in the same moment or names them after the wrong block
 - If another mod's particle code fails in a way that disconnects you instead of crashing the game, Particle Filter keeps working afterwards. Before, some particles could go unfiltered, or be named after the wrong block, until you restarted the game
 - Mining particles that a block's mod draws itself, as some mods do for blocks that copy another block's look, now count as made from that block: a scan names it, and hiding the block's particles hides them. Before, only the particles of breaking it did
 - The mod's icon takes less room; it looks exactly the same
