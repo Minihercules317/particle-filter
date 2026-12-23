@@ -186,12 +186,12 @@ The owner's ATM10 test, 2026-12-21:
 - Mekanism pipes: their pack has `opaqueTransmitters` on, so freezing them saves next to nothing there; not a test.
 - 2026-12-23, with `-dev-b0f1ffc`: "All tests pass, but don't push quite yet". Asked of them: shaders off and on over a
   frozen wheel, Freeze from a scan on a type that isn't a Mekanism pipe, the Hidden page's Freeze type box, and the
-  smallest window. They gave no FPS numbers. Everything up to `b0f1ffc` was already on GitHub's main by then; nothing
-  after it is pushed, and nothing is released, until they say so.
+  smallest window. They gave no FPS numbers. Pushed 2026-12-23 on their OK; nothing is released until they
+  say so.
 
 Pull requests #1 (firework crash, hooks after other mods', `/filter` in the description) and #2 (LAN worlds' zones kept
-under their name) by SpysyWeeb, 2026-12-23: reviewed, merged into main locally with their commits, not pushed (owner:
-"don't push quite yet"); pushing main marks both merged on GitHub. #1's `@Redirect` of the flash's coloring crashed the
+under their name) by SpysyWeeb, 2026-12-23: reviewed, merged into main with their commits, pushed on the owner's OK the
+same day (CI passed) and answered on GitHub. #1's `@Redirect` of the flash's coloring crashed the
 game at the first firework beside Sodium Extra, which redirects and requires the same call (reproduced with
 `pftest/mixin/FireworkColorMixin` on both versions); replaced by `StandInParticle`. The released 1.4.0 has the firework
 crash, so a Particle Filter fix release is worth making soon. At Filter Core's release, say in `README.md`,
