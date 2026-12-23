@@ -189,6 +189,17 @@ The owner's ATM10 test, 2026-12-21:
   smallest window. They gave no FPS numbers. Everything up to `b0f1ffc` was already on GitHub's main by then; nothing
   after it is pushed, and nothing is released, until they say so.
 
+Pull requests #1 (firework crash, hooks after other mods', `/filter` in the description) and #2 (LAN worlds' zones kept
+under their name) by SpysyWeeb, 2026-12-23: reviewed, merged into main locally with their commits, not pushed (owner:
+"don't push quite yet"); pushing main marks both merged on GitHub. #1's `@Redirect` of the flash's coloring crashed the
+game at the first firework beside Sodium Extra, which redirects and requires the same call (reproduced with
+`pftest/mixin/FireworkColorMixin` on both versions); replaced by `StandInParticle`. The released 1.4.0 has the firework
+crash, so a Particle Filter fix release is worth making soon. At Filter Core's release, say in `README.md`,
+`docs/index.html` and the CurseForge text (known limitations: zones and server addresses) that LAN worlds go by name.
+Verified: `build`, `runClientTest` 41 of 41 on both versions, and its 7 particle tests beside the real Sodium Extra 0.9.5 on
+1.21.1 (without `FireworkColorMixin`, and with `mixin.reduce_resolution_on_mac=false` in `config/sodium-extra.properties`,
+which clashes with the hidden test window). Not tested: a real LAN with two computers; Sodium Extra on 1.20.1.
+
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
    in the private repo). Owner, 2026-12-19: "yes keep going with freezing" (before `/filter` and 4.5): merge a chunk

@@ -108,6 +108,10 @@ Settings are stored in `config/filtercore.json` (`config/particlefilter.json` up
 
 - Ran a detailed review of the 1.3.0 code with Claude, outside this project, and shared its findings and suggested fixes. More than twenty of the problems it found were fixed before release, with fixes written anew in this repository.
 
+**[SpysyWeeb](https://github.com/SpysyWeeb): bug fixes and keeping LAN zones, written with Claude.**
+
+- Found and fixed a crash when a firework explodes while its particles are hidden, and particles missed when another mod hides some too. Asked for zones on a LAN world to survive its address changing. Claude wrote the code, in SpysyWeeb's own sessions.
+
 The code was tested in game, but no human has reviewed it line by line.
 
 ## Relationship to Particle Core

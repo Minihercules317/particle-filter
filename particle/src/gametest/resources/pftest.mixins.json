@@ -5,6 +5,7 @@
   "compatibilityLevel": "${java}",
   "client": [
     "FailingParticleMixin",
+    "FireworkColorMixin",
     "HiddenWindowMixin",
     "MouseHandlerAccess",
     "MovementHookMixin",
