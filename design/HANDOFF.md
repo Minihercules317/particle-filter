@@ -198,7 +198,12 @@ crash, so a Particle Filter fix release is worth making soon. At Filter Core's r
 `docs/index.html` and the CurseForge text (known limitations: zones and server addresses) that LAN worlds go by name.
 Verified: `build`, `runClientTest` 41 of 41 on both versions, and its 7 particle tests beside the real Sodium Extra 0.9.5 on
 1.21.1 (without `FireworkColorMixin`, and with `mixin.reduce_resolution_on_mac=false` in `config/sodium-extra.properties`,
-which clashes with the hidden test window). Not tested: a real LAN with two computers; Sodium Extra on 1.20.1.
+which clashes with the hidden test window). Not tested: Sodium Extra on 1.20.1.
+LAN zones checked 2026-12-23 with two games on this laptop, host and guest, joining through the real LAN list, on both
+versions: the zone is there and hides after the world is reopened on another port and the rules are read from the file
+again; a zone made by typed address moves over; another world of the same host has none. With the change switched off
+the second round fails (0 zones). To run it again: `git apply ~/Work/notes/particle-filter/lan-check.patch`, then
+`bash ~/Work/notes/particle-filter/lan-check.sh <mc>-<loader>`; take the patch out afterwards.
 
 ## Next steps
 0. Freeze but keep visible: the prototype works (design/filter-core.md, step 4, "Freeze but keep visible"; numbers
