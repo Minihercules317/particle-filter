@@ -432,11 +432,11 @@ public final class CoreConfig {
         return moved;
     }
 
-    /** Moves a save's zones from the key they had before 1.3.0 when the player joins it ({@link WorldKey#legacyKey}). */
+    /** Moves a world's zones from the key they had in earlier versions when the player joins it ({@link WorldKey.Change}). */
     public static void onWorldChange(WorldKey.Change change) {
         if (!change.worldChanged() || change.legacyKey() == null) return;
         int moved = moveZones(change.legacyKey(), change.world());
-        if (moved > 0) LOGGER.info("Moved {} zones from world name \"{}\" to save folder \"{}\"", moved, change.legacyKey(), change.world());
+        if (moved > 0) LOGGER.info("Moved {} zones from world \"{}\" to world \"{}\"", moved, change.legacyKey(), change.world());
     }
 
     public static boolean isInCurrentWorld(Zone zone) {

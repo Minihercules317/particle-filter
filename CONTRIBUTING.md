@@ -328,7 +328,7 @@ swapped in whole, and every check reads whichever snapshot is current, without l
 **Legacy key.** A name kept from an older version so that old data still works. Two kinds show up in the code:
 - `WorldKey.legacyKey`: before 1.3.0, a singleplayer world's zones were saved under the world's display name; now they
   are saved under its save folder. When a player joins a world, zones still saved under the old name are moved to the
-  new one.
+  new one. A LAN world's zones move the same way, from its address to its name (`WorldKey.setServer`).
 - The keybind names `key.particlefilter.*`: Filter Core's own keybinds still use Particle Filter's old names, so binds
   players saved in `options.txt` before the split keep working. They must not be renamed.
 

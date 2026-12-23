@@ -4,6 +4,7 @@ All code in this project is written by Claude (Anthropic's AI model); see the RE
 
 ## Unreleased
 
+- Zones you make on a friend's LAN world are still there the next time it's opened to LAN. Before, they were kept under its address, which changes each time. They now belong to the host's and world's name, as the multiplayer screen lists it, so two worlds of the same name from the same host share them. Zones kept under the address the world has when you next join it from that list move over. Joining by typing an address still goes by that address
 - If saving your settings fails because another program has `config/filtercore.json` open for a moment (an antivirus scanner, a search indexer or a sync folder such as OneDrive), Filter Core now tries again instead of giving up. If saving keeps failing, it says so once in chat and keeps trying, rather than only writing to the log while your changes are lost at the next restart
 - Rules for a block tag (`*@#c:ores`) now follow the game's tags when they change, after `/reload` or when a server sends new ones. Before, they kept using the old tags until you changed a rule or switched worlds
 - A scan finishing while you type a number on the Scan page no longer resets the box you're typing in
